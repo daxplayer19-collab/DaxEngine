@@ -60,9 +60,9 @@ User-facing behaviour lives in [formats.md](formats.md#dolby-vision-signaling), 
 - `preferDualLayerDolbyVision` is accepted and changes nothing.
 - The route decision reports `not taken (built without the DualLayerDolbyVision trait)` and every Profile 7 source takes the native route.
 
-Everything below describes a build with the trait. These need it too: `aetherctl play --fel`, `--cycle-el`, `--dv-pin`, `aetherctl feltest` and the DEBUG pin test (`armDolbyVisionPinTest`). The pulse probe links the engine with it through `Probes/DolbyVisionPulse/Device/PulseEngine`.
+Everything below describes a build with the trait. These need it too: `daxctl play --fel`, `--cycle-el`, `--dv-pin`, `daxctl feltest` and the DEBUG pin test (`armDolbyVisionPinTest`). The pulse probe links the engine with it through `Probes/DolbyVisionPulse/Device/PulseEngine`.
 
-**Platforms.** Nothing in the route or the composer is tvOS-specific. The two VideoToolbox decoders and the Metal kernels are the same on iOS, iPadOS and macOS, the route has no platform gate, and `aetherctl play --fel --surface` runs it on a Mac. What differs per platform is the display half:
+**Platforms.** Nothing in the route or the composer is tvOS-specific. The two VideoToolbox decoders and the Metal kernels are the same on iOS, iPadOS and macOS, the route has no platform gate, and `daxctl play --fel --surface` runs it on a Mac. What differs per platform is the display half:
 
 - On tvOS it is established that the system reads the per-frame Profile 8.1 attachment and applies Dolby Vision display management (§4.1).
 - On iOS, iPadOS and macOS the composed picture is correct, but how the system presents its attached metadata has not been measured.
@@ -276,7 +276,7 @@ Each row is a symptom seen during development and the rule that prevents it.
 
 ### 4.5 Consumption test assets
 
-The consumption test needs a frame whose metadata differs a lot from the rest of the title. `aetherctl dvsurvey` finds one: it ranks frames by L1 distance from the title's median, so the pin test can pin a frame whose metadata is a large lie. On the three local test clips:
+The consumption test needs a frame whose metadata differs a lot from the rest of the title. `daxctl dvsurvey` finds one: it ranks frames by L1 distance from the title's median, so the pin test can pin a frame whose metadata is a large lie. On the three local test clips:
 
 | Clip | Result |
 |---|---|
@@ -291,7 +291,7 @@ The consumption question is whether the panel uses the RPU the engine attaches, 
 
 Clip generator, device host, harness scripts and analysis are in [`Probes/DolbyVisionPulse`](../Probes/DolbyVisionPulse/README.md).
 
-**Verdict.** The route is real Dolby Vision: the panel follows the RPU the engine attaches, not a static HDR10 curve. Measured on an Apple TV 4K (2nd generation, tvOS 27) into an LG C1 ([AE#702](https://github.com/superuser404notfound/AetherEngine/issues/702#issuecomment-6017430221)):
+**Verdict.** The route is real Dolby Vision: the panel follows the RPU the engine attaches, not a static HDR10 curve. Measured on an Apple TV 4K (2nd generation, tvOS 27) into an LG C1 (AE#702 (upstream issue #702)):
 
 - the FEL route's arm pulsed like AVPlayer's on every patch (for example -55% against -55% at 10 nit),
 - its L1 arm reproduced AVPlayer's different L1 shape,
@@ -376,7 +376,7 @@ The `el_type` probe costs a packet scan and a seek, so it runs only once checks 
 - A base layer whose width or height is unknown (not positive) is refused rather than budgeted at zero.
 - A 24p UHD FEL master needs 80% of the budget. UHD at 60 fps (200%) and 8K fall back.
 
-What is measured: the Mac soak runs in the PR description (M2 Pro, debug `aetherctl`), and, from earlier development builds on an Apple TV 4K 2nd generation, the composer's GPU time of 12.9-14.3 ms per frame against a 41.7 ms frame at 23.976 fps (§4.2; a debug build and a previous iteration of the pipeline, not this stack). The 311 Mpx/s ceiling, and 30 fps as a margin above 24p, are an assumption until the Apple TV run of this stack.
+What is measured: the Mac soak runs in the PR description (M2 Pro, debug `daxctl`), and, from earlier development builds on an Apple TV 4K 2nd generation, the composer's GPU time of 12.9-14.3 ms per frame against a 41.7 ms frame at 23.976 fps (§4.2; a debug build and a previous iteration of the pipeline, not this stack). The 311 Mpx/s ceiling, and 30 fps as a margin above 24p, are an assumption until the Apple TV run of this stack.
 
 **Split sources.** Some sources carry the enhancement layer separately:
 
@@ -394,13 +394,13 @@ The dual-layer route reads one track, so the demuxer joins the two (`Demuxer.ena
 **The diagnostic line.** A Profile 7 load logs exactly one line, whichever way it goes. Other sources log nothing here.
 
 ```
-[AetherEngine] DV P7 dual-layer route: taken (el_type=FEL, 3840x2160@23.976, budget 80%)
-[AetherEngine] DV P7 dual-layer route: not taken (el_type=MEL, nothing to compose), keeps the native route (8.1 where the display takes Dolby Vision)
-[AetherEngine] DV P7 dual-layer route: not taken (preferDualLayerDolbyVision is off), keeps the native route (8.1 where the display takes Dolby Vision)
-[AetherEngine] DV P7 dual-layer route: not taken (built without the DualLayerDolbyVision trait), keeps the native route (8.1 where the display takes Dolby Vision)
-[AetherEngine] DV P7 dual-layer route: not taken (over the real-time budget, 3840x2160@60 needs 200% of it), keeps the native route (8.1 where the display takes Dolby Vision)
-[AetherEngine] DV P7 dual-layer route: not taken (base-layer size unknown), keeps the native route (8.1 where the display takes Dolby Vision)
-[AetherEngine] DV P7 dual-layer route: not taken (enhancement layer on its own PID or track, only its RPUs are folded in), keeps the native route (8.1 where the display takes Dolby Vision)
+[DaxEngine] DV P7 dual-layer route: taken (el_type=FEL, 3840x2160@23.976, budget 80%)
+[DaxEngine] DV P7 dual-layer route: not taken (el_type=MEL, nothing to compose), keeps the native route (8.1 where the display takes Dolby Vision)
+[DaxEngine] DV P7 dual-layer route: not taken (preferDualLayerDolbyVision is off), keeps the native route (8.1 where the display takes Dolby Vision)
+[DaxEngine] DV P7 dual-layer route: not taken (built without the DualLayerDolbyVision trait), keeps the native route (8.1 where the display takes Dolby Vision)
+[DaxEngine] DV P7 dual-layer route: not taken (over the real-time budget, 3840x2160@60 needs 200% of it), keeps the native route (8.1 where the display takes Dolby Vision)
+[DaxEngine] DV P7 dual-layer route: not taken (base-layer size unknown), keeps the native route (8.1 where the display takes Dolby Vision)
+[DaxEngine] DV P7 dual-layer route: not taken (enhancement layer on its own PID or track, only its RPUs are folded in), keeps the native route (8.1 where the display takes Dolby Vision)
 ```
 
 The last line only appears when the demuxer could not join split layers (see above).
@@ -441,8 +441,8 @@ A host that needs any of these for a Profile 7 title leaves the flag off for it,
 | Base layer and audio | `AVPlayer` plays the engine's loopback HLS stream: the base layer with the RPU converted to Profile 8.1 and the enhancement layer dropped, as on the native route, plus the audio. The item owns the clock. The forward-buffer window of the session is capped at 10 segments (the default) on this route, see the ring below. | the native route, unchanged |
 | Base-layer frames | An `AVPlayerItemVideoOutput` asks for biplanar 10-bit (`x420`) buffers with no colour conversion, and the player's own picture is hidden with `suppressesPlayerRendering` (public API). Frames are taken 0.15 s ahead of the item clock, one per frame interval, never replaced by a later one. | |
 | Enhancement layer | `VideoPacketTap` sees each source packet in the segment producer's single read, before the 8.1 conversion strips the enhancement layer, and again once the segment muxer has written it, with the instant the stream shows it. No second connection and no second demuxer. The packets go to a bounded on-disk ring (`VideoPacketHistory`, 1 GiB at most, unlinked at once so nothing outlives the process) that keeps the newest bytes, so a seek back into content the ring still holds finds its enhancement layer. The feed restarts at the nearest held keyframe at or before the clock whenever the clock jumps. The producer runs up to the forward-buffer window ahead of the playhead, and that lead is spent from the ring first. That is why the window is capped: a lead longer than the ring would leave the playhead without an enhancement layer. | the producer's read |
-| Pairing, composition, metadata | `DualLayerVideoDecoder.openExternalBaseLayer(...)` takes frames from the host instead of decoding the base layer. From there everything is the code the software host runs: the packet split, the enhancement-layer decoder, the pairing by presentation time, `DoviFelComposer` (the Metal kernels), the per-frame RPU and display metadata, the ordered delivery. The composer writes in place into the buffer the video output handed over, as it does into VideoToolbox's buffers on the software host. It takes the engine's output pool only for a frame it cannot compose in place (the same `canComposeInPlace` check). No API contract says the player's buffers are writable. On the Mac the video output vends converted copies (below) and the in-place result is bit-identical to the pool's. Whether a tvOS player ever vends a buffer it still reads is the same open question as the software host's copy opt-out; `AETHER_FEL_OUTPUT_INPLACE=0` turns it off for that comparison. | all of it |
-| Display | `SampleBufferRenderer` feeds an `AVSampleBufferDisplayLayer` whose control timebase is a child of the item's timebase, so a pause, a rate change or a seek of the item moves both. The layer is an overlay above the `AVPlayerLayer` in `AetherPlayerView`. | the software host's renderer |
+| Pairing, composition, metadata | `DualLayerVideoDecoder.openExternalBaseLayer(...)` takes frames from the host instead of decoding the base layer. From there everything is the code the software host runs: the packet split, the enhancement-layer decoder, the pairing by presentation time, `DoviFelComposer` (the Metal kernels), the per-frame RPU and display metadata, the ordered delivery. The composer writes in place into the buffer the video output handed over, as it does into VideoToolbox's buffers on the software host. It takes the engine's output pool only for a frame it cannot compose in place (the same `canComposeInPlace` check). No API contract says the player's buffers are writable. On the Mac the video output vends converted copies (below) and the in-place result is bit-identical to the pool's. Whether a tvOS player ever vends a buffer it still reads is the same open question as the software host's copy opt-out; `DAX_FEL_OUTPUT_INPLACE=0` turns it off for that comparison. | all of it |
+| Display | `SampleBufferRenderer` feeds an `AVSampleBufferDisplayLayer` whose control timebase is a child of the item's timebase, so a pause, a rate change or a seek of the item moves both. The layer is an overlay above the `AVPlayerLayer` in `DaxPlayerView`. | the software host's renderer |
 
 **Dither is the one difference from the software host.** The compose kernels dither on the parity of a frame index.
 
@@ -465,7 +465,7 @@ So the two routes are not bit-identical: they share the maths and differ in the 
 
 - When an AirPlay video receiver or an external display holds the picture (at load, or when the route changes during the session), the route is stopped and AVPlayer shows its own picture: the Profile 8.1 base layer without the enhancement layer. The log carries `[DualLayerOutputRoute] another screen ...`.
 - The route is decided again at the next load or rebuild of the session, not when the receiver goes away.
-- Picture in Picture is not offered while the route runs (`nativePlayerLayer` is nil, there is no `softwarePiPSource`). The composed picture is a layer of `AetherPlayerView`, so a window built on AVPlayer's own layer would be blank.
+- Picture in Picture is not offered while the route runs (`nativePlayerLayer` is nil, there is no `softwarePiPSource`). The composed picture is a layer of `DaxPlayerView`, so a window built on AVPlayer's own layer would be blank.
 - Subtitles were not checked on this route.
 - A host that draws video in its own `AVPlayerViewController` gets no picture from the route and should leave the option off.
 
@@ -473,7 +473,7 @@ So the two routes are not bit-identical: they share the maths and differ in the 
 
 - Gives up: after a seek the clock runs while the enhancement layer is still decoding up to the target, so a few frames after a seek can go out as the base layer (up to 5 after one seek, and 0 to 9 in ten short seeks, forward and back, over four runs on the Mac). The software host holds its clock for this.
 - Gains: AVPlayer's audio routes (the Atmos trade-off of §3.1 does not apply), the native seek and rate behaviour, and no software-host audio pipeline.
-- Memory is higher than on the software host. Measured on the Mac (M2 Pro) on a 4K 23.976 fps Profile 7 FEL clip, release `aetherctl`, `footprint` at 50 s of playback, the process and `VTDecoderXPCService` together:
+- Memory is higher than on the software host. Measured on the Mac (M2 Pro) on a 4K 23.976 fps Profile 7 FEL clip, release `daxctl`, `footprint` at 50 s of playback, the process and `VTDecoderXPCService` together:
 
 | Run | Process | Decoder service | Total |
 |---|---|---|---|
@@ -565,12 +565,12 @@ The count `K` also sets how far back the picture alignment will restamp (`maxBac
 
 #### Chroma sampling (experimental switch)
 
-The composition is defined on the 4:2:0 sites, where the base layer's chroma sits. 4:2:0 is the output unless `AETHER_FEL_CHROMA` says otherwise.
+The composition is defined on the 4:2:0 sites, where the base layer's chroma sits. 4:2:0 is the output unless `DAX_FEL_CHROMA` says otherwise.
 
 - `422` and `444` step that result up by co-sited means: a copy on a site, and the mean of the sites either side between them (the four around a sample in 4:4:4).
 - **4:2:2** composes each step-up site again from its neighbours, so it does about four times the chroma work of 4:2:0. A pass that composes the 4:2:0 sites once into a scratch texture would remove that; it has not been done.
 - **4:4:4** does not recompute. Its kernel works on 16 x 16 blocks of output samples and composes the 9 x 9 sites a block needs once into threadgroup memory. Every sample then takes the mean of its one to four stored sites with the same rounding, clamping and dither as before, so the output is byte-identical to the per-sample version. That is 81 site evaluations per 256 samples instead of 1024 (0.32 per sample against 4, and 0.25 for 4:2:0).
-- The Mac's mean GPU time for a 4:4:4 frame went from 21.0 to 3.8 ms (the pool path, a 4:4:4 FEL test clip played for 60 s with the debug `aetherctl` build, mean of the once-a-second summary lines after the first three; the 4:2:0 kernel measured 2.8 ms on the same Mac before and after). The A12 numbers are in §4.7. Both take the pool path, since in-place composition is 4:2:0 only.
+- The Mac's mean GPU time for a 4:4:4 frame went from 21.0 to 3.8 ms (the pool path, a 4:4:4 FEL test clip played for 60 s with the debug `daxctl` build, mean of the once-a-second summary lines after the first three; the 4:2:0 kernel measured 2.8 ms on the same Mac before and after). The A12 numbers are in §4.7. Both take the pool path, since in-place composition is 4:2:0 only.
 - The kernel needs threadgroups of exactly 16 x 16, so a pipeline that allows fewer than 256 threads refuses the frame with a logged compose failure. The per-window GPU time line carries the limit it saw.
 - 4:4:4 is experimental: the spec has no 4:4:4 reconstruction.
 
@@ -585,10 +585,10 @@ It is used when all of these hold; anything else takes the pool path unchanged:
 - the frame's luma curve is not MMR,
 - the device binds the planes as `read_write` textures: `readWriteTextureSupport` is tier 2, which the 16-bit luma plane needs (the chroma plane is bound as 32-bit texels, one Cb and Cr pair each, which tier 1 covers).
 
-The in-place kernels are the pool kernels' bodies, with one `read_write` binding per plane. They are compiled only on a tier 2 device, as a separate block of the shader source, so a device below tier 2 builds no `read_write` text. If a tier 2 driver refuses either in-place pipeline, every frame takes the pool path. The tier and whether in-place is on are logged once at the default level when the composer is created. Setting `AETHER_FEL_INPLACE=0` turns it off for an A/B run.
+The in-place kernels are the pool kernels' bodies, with one `read_write` binding per plane. They are compiled only on a tier 2 device, as a separate block of the shader source, so a device below tier 2 builds no `read_write` text. If a tier 2 driver refuses either in-place pipeline, every frame takes the pool path. The tier and whether in-place is on are logged once at the default level when the composer is created. Setting `DAX_FEL_INPLACE=0` turns it off for an A/B run.
 
 - *Why no scratch buffer.* The chroma kernel reads the base-layer luma around each chroma sample (other threads' pixels) but only its own chroma sample. The luma kernel reads only its own luma sample. So chroma runs first, while all the luma is still the decoded base layer, and each thread overwrites just the chroma sample it has read. Luma runs second, each thread overwriting just its own sample, and nothing reads luma any more. A serial encoder and a texture barrier between the passes make the second wait for the first. A luma MMR curve would read chroma in the luma pass, after chroma was overwritten, so such a frame uses the pool (no stream seen so far has one).
-- *Exclusive buffer.* The decoder hands the buffer to the composition when it pairs the frame, keeps no other reference that reads pixels, and delivers it to the renderer only from the completion. The composer refuses a second composition of a buffer while one is outstanding. That request is dropped and counted as lost; it does not take the pool path, which would read pixels the first one is still writing. The residual measurement (`AETHER_FEL_MEASURE`), which composes the base layer again from another queue, runs on the pool path.
+- *Exclusive buffer.* The decoder hands the buffer to the composition when it pairs the frame, keeps no other reference that reads pixels, and delivers it to the renderer only from the completion. The composer refuses a second composition of a buffer while one is outstanding. That request is dropped and counted as lost; it does not take the pool path, which would read pixels the first one is still writing. The residual measurement (`DAX_FEL_MEASURE`), which composes the base layer again from another queue, runs on the pool path.
 - *Failure.* A frame that cannot be set up is untouched and goes out as its base layer, as before. A command buffer that fails after it started leaves a mix of base layer and composed pixels in the buffer. That frame is dropped (`OrderedDelivery.skip` keeps its place in line), counted as a compose failure and as `inPlaceDropped` in the summary, and nothing retries it.
 - *After a failure.* The first such frame turns in-place off for the rest of the decoder's life, `flush()` included, and logs it once at the default level. Every later frame takes the pool path, so a frame that fails there goes out as its base layer with the mapping RPU instead of being dropped. The reason is AE#1055: on an Apple TV 4K (A12) one GPU fault was followed by tvOS refusing the process's GPU work. Every later in-place command buffer failed too, every frame was dropped, and the sound played on over a frozen picture. The pool costs memory again (§5.10), which the A12 handles (§4.7). The composer's refusal of a buffer that is already being composed reports the same result and turns in-place off as well; it is a guard that no stream has hit.
 - *Attachments.* The buffer already holds the base layer's attachments, which is what the pool path copies over. The attachments that do not propagate are removed, so the result carries the same set a pool buffer would. The Dolby Vision attachment is set on delivery as for any frame.
@@ -597,7 +597,7 @@ The in-place kernels are the pool kernels' bodies, with one `read_write` binding
 
 - **Texture cache** is flushed from the 1 Hz tick, which releases textures for buffers no longer in use.
 - **Colour attachments** are copied from the base layer when encoding, on the calling thread, not on Metal's completion queue.
-- **Pipelines** are compiled once per process, lazily on first composition (a shared `MTLLibrary` and pipeline states). A MEL or bypassed stream never compiles, and a second decoder instance does not recompile. A cold compile is about 300 ms on an M4 Pro (almost all of it source to library; the pipeline states take a millisecond or two), then about 0.4 ms from Metal's shader cache. A host takes it off the first frame with `AetherEngine.prewarmDualLayerDolbyVision()` at launch or on selecting a Profile 7 title; it fills the same shared cache.
+- **Pipelines** are compiled once per process, lazily on first composition (a shared `MTLLibrary` and pipeline states). A MEL or bypassed stream never compiles, and a second decoder instance does not recompile. A cold compile is about 300 ms on an M4 Pro (almost all of it source to library; the pipeline states take a millisecond or two), then about 0.4 ms from Metal's shader cache. A host takes it off the first frame with `DaxEngine.prewarmDualLayerDolbyVision()` at launch or on selecting a Profile 7 title; it fills the same shared cache.
 - **Kernels:**
   - a per-frame 1024-entry luma prediction table replaces piece selection and polynomial evaluation per pixel whenever luma is polynomial (it is a pure function of the 10-bit base code),
   - residual evaluation is skipped per component when that component's NLQ is inactive,
@@ -611,7 +611,7 @@ An `OrderedDelivery` object owned by the decoder, not the composer:
 
 ```swift
 final class OrderedDelivery {
-    private let queue = DispatchQueue(label: "de.superuser404.dovi.delivery", qos: .userInteractive)
+    private let queue = DispatchQueue(label: "com.daxengine.dovi.delivery", qos: .userInteractive)
     // Confined to `queue`: no lock.
     private var epoch: UInt64 = 0
     private var nextToEmit: UInt64 = 0
@@ -692,7 +692,7 @@ A closed decoder refuses `open` (single use) rather than being half reusable.
 | Median | 841 and 903 MB | 708 and 744 MB | about 147 MB less |
 | Peak | 936 and 965 MB | 761 and 817 MB | about 161 MB less |
 
-Our process alone falls by about 300 MB; the decoder service gains about 170 MB. The numbers are approximate and noisy: another aetherctl ran on the same machine during these runs.
+Our process alone falls by about 300 MB; the decoder service gains about 170 MB. The numbers are approximate and noisy: another daxctl ran on the same machine during these runs.
 
 **CPU** per composed frame:
 
@@ -729,7 +729,7 @@ Our process alone falls by about 300 MB; the decoder service gains about 170 MB.
 `[DoviFelComposer] gpu … ms/frame` is the same kind of line, once per 120 composed frames. Both are `.verbose`: they go to OSLog's debug level and never reach the host handler, so they cost nothing unless the category's debug level is on:
 
 ```
-log stream --level debug --predicate 'subsystem == "de.superuser404.AetherEngine" && category == "sw.playback"'
+log stream --level debug --predicate 'subsystem == "com.daxengine.DaxEngine" && category == "sw.playback"'
 ```
 
 **Session totals (default level).** A second line, `[DualLayerVideoDecoder] totals: composed=…, bypassDeadline=…, bypassHeldWall=…, bypassBackstop=…`, goes out at the default level, so a host's log carries it without a debug build. It is the session-wide count of composed frames and of the base frames released by the deadline, the held-wall bound and the backstop. It is sent at most every 10 s and only when one of the counts moved since the last one, so a device run is judged from it.
@@ -785,7 +785,7 @@ swift test --filter "Dovi|DualLayer|OrderedDelivery|FrameSideDataRing"
 | `DoviShaderSyncTests` | every kernel present, parameter block size, one pipeline per process |
 | `DoviRpuConverterTests` | NAL surgery, framing, degradation to HDR10 |
 
-**CLI** ([cli.md](cli.md)): `aetherctl feltest` (pixel and metadata verdicts, exit codes 0 to 5), `dvsurvey`, `dovitest`, and `play --cycle-el` to flip the residual on a timer.
+**CLI** ([cli.md](cli.md)): `daxctl feltest` (pixel and metadata verdicts, exit codes 0 to 5), `dvsurvey`, `dovitest`, and `play --cycle-el` to flip the residual on a timer.
 
 **Device.** With `DEVELOPER_DIR` pointing at an Xcode that has `devicectl`:
 
@@ -796,15 +796,15 @@ xcrun devicectl device copy from --device <name> --domain-type appDataContainer 
 # crash reports, including backboardd's
 xcrun devicectl device info files --device <name> --domain-type systemCrashLogs --no-recurse
 # live Dolby Vision diagnostics (text logs; the signposts are categories dovi.compose and dovi.delivery)
-log stream --predicate 'subsystem == "de.superuser404.AetherEngine" AND category == "sw.playback"'
+log stream --predicate 'subsystem == "com.daxengine.DaxEngine" AND category == "sw.playback"'
 ```
 
 `info files` takes `--subdirectory` and accepts `--username`; `copy from` takes `--source` and rejects `--username`. The absence of a `JetsamEvent` for the day rules out a memory kill.
 
 **Consumption test.**
 
-1. Pick a pin with `aetherctl dvsurvey`.
-2. Arm a DEBUG build with `AetherEngine.armDolbyVisionPinTest("maxpq>=4095,period:2")` (an `@_spi(Diagnostics)` hook; on the Mac, `aetherctl play --fel --surface --dv-pin`) against that asset.
+1. Pick a pin with `daxctl dvsurvey`.
+2. Arm a DEBUG build with `DaxEngine.armDolbyVisionPinTest("maxpq>=4095,period:2")` (an `@_spi(Diagnostics)` hook; on the Mac, `daxctl play --fel --surface --dv-pin`) against that asset.
 3. Watch the panel with its own dynamic picture processing switched off.
 
 The substitution happens after composition, so a visible pulse can only come from the metadata.
@@ -899,13 +899,13 @@ A GOP with a picture that has neither a PTS nor a DTS keeps the stream's mapping
 
 **Measured** against the composed FEL picture at every keyframe, Delta E ITP median over frames (whole picture / letterbox excluded):
 
-| Sample | Profile 8.1 conversion without the fold | with the fold (`aetherctl felcurves`) |
+| Sample | Profile 8.1 conversion without the fold | with the fold (`daxctl felcurves`) |
 |---|---|---|
 | UHD Blu-ray FEL A, 60 s, 28 scene cuts | 2.46 / 3.28 | 1.49 / 2.00 |
 | UHD Blu-ray FEL B, 60 s, dark, 11 scene cuts | 8.90 / 12.12 | 0.81 / 1.03 |
 | UHD Blu-ray FEL C, 120 s, no scene marks, a new mapping every frame | 4.83 / 6.91 | 2.10 / 3.00 |
 
-On macOS, `AVPlayerLayer` shows the folded stream served by `aetherctl serve` pixel-identical to the folded RPUs injected offline. On an M1 debug build the pass folds 60 s of FEL in 6 to 12 s.
+On macOS, `AVPlayerLayer` shows the folded stream served by `daxctl serve` pixel-identical to the folded RPUs injected offline. On an M1 debug build the pass folds 60 s of FEL in 6 to 12 s.
 
 **Where the folded RPU reaches the picture** (AE#1018). Measured on an Apple TV 4K (3rd generation, tvOS 27.2) at an HDR10 television without Dolby Vision, with a Profile 8.1 clip whose RPU darkens every other 2 s block, paused screenshots against the unedited clip:
 

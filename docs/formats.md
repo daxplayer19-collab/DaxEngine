@@ -33,7 +33,7 @@ The audio columns describe the native path. The software host decodes every trac
 | Raw live MPEG-TS over HTTP | Yes | [Raw live MPEG-TS](#raw-live-mpeg-ts-and-the-live-join) |
 | MPEG-DASH | On-demand only | Static, one Period, `SegmentBase`, unencrypted ([MPEG-DASH](#mpeg-dash-on-demand)) |
 | DVD and Blu-ray ISO images and folders | Decrypted only | No menus, BD-J or multi-angle ([Disc](#disc-dvd--blu-ray-iso)) |
-| SMB shares | Yes | With the `AetherEngineSMB` product, SMB 2.0.2 and 2.1 ([Network sources](#network-sources-smb)) |
+| SMB shares | Yes | With the `DaxEngineSMB` product, SMB 2.0.2 and 2.1 ([Network sources](#network-sources-smb)) |
 | Custom byte source (`IOReader`) | Yes | [Custom byte sources](#custom-byte-sources-ioreader) |
 
 ### Video codecs
@@ -317,7 +317,7 @@ H.264 High 4:2:2 / 4:4:4 / High-10 and HEVC Rext (4:2:2 / 4:4:4 / 12-bit), on ha
 
 AVPlayer accepts these at the HLS CODECS level and the item reaches `readyToPlay`, but the native path then renders nothing. So at load the engine tries a `VTDecompressionSession` for the exact format (`VTCapabilityProbe.canHardwareDecode`). When that fails, it routes the source to libavcodec, which decodes it (#2). Apple Silicon has hardware decoders for all of these and keeps them native.
 
-The probe only judges a config record that carries its parameter sets out of band (in the record itself). A source with in-band VPS/SPS/PPS only (`hev1`, `numOfArrays = 0`) gives VideoToolbox no SPS to build a session from. A failed session there says nothing about hardware support, so those sources keep the native path (AetherPlayer#2).
+The probe only judges a config record that carries its parameter sets out of band (in the record itself). A source with in-band VPS/SPS/PPS only (`hev1`, `numOfArrays = 0`) gives VideoToolbox no SPS to build a session from. A failed session there says nothing about hardware support, so those sources keep the native path (reference player issue #2).
 
 #### 3D Blu-ray MVC
 
@@ -341,7 +341,7 @@ When the linked FFmpegBuild has no `bwdif_videotoolbox`, or its graph fails to b
 
 What the graph costs the decoder's thread is logged as `[Deinterlace] timing` every 240 input frames ([architecture › Deinterlace timing log](architecture-software.md#deinterlace-timing-log-ae1112)).
 
-`AetherEngine.load` decides the route (`VideoRoutingPolicy`), per source, from `VTCapabilityProbe`, the codec id, the declared field order, and on VOD the decode sample that verifies it.
+`DaxEngine.load` decides the route (`VideoRoutingPolicy`), per source, from `VTCapabilityProbe`, the codec id, the declared field order, and on VOD the decode sample that verifies it.
 
 #### Inverse telecine
 
@@ -439,7 +439,7 @@ Broadcast HLG (BBC iPlayer, UK DVB-T2 UHD) names HLG only in the `alternative_tr
 
 A stream with no colour description at all cannot be told from SDR, so it plays as BT.709 (AE#654). A host that knows such a stream is HDR sets `LoadOptions.untaggedVideoColor` (AE#1103). The demuxer then marks the stream the same way as the HLG case above, so every later reader agrees. It only touches a stream of at least 10 bit that declares none of primaries, transfer and matrix and is not Dolby Vision. Details: [api › `untaggedVideoColor`](api.md#untaggedvideocolor).
 
-By default AetherEngine does not tone-map (convert HDR to SDR, or to a dimmer display) on the host. It tells the system "this is BT.2020 PQ" (or DV, or HLG) through the HLS-fMP4 sample description. AVPlayer and the system compositor then map HDR to SDR as the connected display needs. tvOS / iOS pick the right path.
+By default DaxEngine does not tone-map (convert HDR to SDR, or to a dimmer display) on the host. It tells the system "this is BT.2020 PQ" (or DV, or HLG) through the HLS-fMP4 sample description. AVPlayer and the system compositor then map HDR to SDR as the connected display needs. tvOS / iOS pick the right path.
 
 **On the software host** there is no HLS sample description, so the same signal travels on each decoded frame. Both decoders (libavcodec and VideoToolbox) attach the colour primaries, transfer (PQ, HLG) and matrix to every pixel buffer. HDR10+ metadata goes out per frame as `kCMSampleAttachmentKey_HDR10PlusPerFrameData`. So an AV1 or VP9 HDR10 or HDR10+ source keeps its HDR and its dynamic metadata off the native route too. `videoFormat` moves to `.hdr10Plus` on the first frame that carries it.
 
@@ -660,7 +660,7 @@ It gives up what the software host gives up: AVPlayer's PiP, I-frame thumbnails,
 
 **Single-layer conversion (the default).** No Apple platform has a Profile 7 decoder, so the engine converts the stream to single-layer **Profile 8.1** live during muxing:
 
-- The RPU of each video packet is rewritten with [libdovi](https://github.com/superuser404notfound/LibDovi) (`dovi_convert_rpu_with_mode`, mode 2, the same transform as `dovi_tool -m 2`).
+- The RPU of each video packet is rewritten with [libdovi](https://github.com/daxplayer19-collab/LibDovi) (`dovi_convert_rpu_with_mode`, mode 2, the same transform as `dovi_tool -m 2`).
 - The enhancement-layer NALs are dropped, and the container `dvvC` is set to Profile 8.1.
 - The conversion runs on every display, and the result is served exactly as a Profile 8.1 is.
   - On a DV-capable display this means real Dolby Vision (`dvh1.08/db1p` supplemental) instead of the plain HDR10 base.
@@ -966,7 +966,7 @@ The box then describes a bare 5.1 bed, and an Atmos receiver reports multichanne
 
 **The problem.** Apple TV cannot bitstream TrueHD, and no Apple platform hands a third-party app a compressed bitstream output. So the audio bridge decodes a TrueHD track and re-encodes its 7.1 channel presentation (`audioBridgeMode`). For TrueHD Atmos that loses every height and every object position before the audio leaves the engine.
 
-**The option.** `LoadOptions.objectAudioRendering = .render(layout)` keeps them (AetherEngine#731). The engine builds the `SpatialSpeakerLayout` bed the host names (5.1.2, 5.1.4, 7.1.2, 7.1.4 or 9.1.6, as `SpatialSpeaker` positions in CoreAudio's channel order) out of the stream's own lossless 7.1 (or 5.1) presentation, steered by its Atmos object presentation (see [How the bed is built](#how-the-bed-is-built)), and hands that bed to the system as PCM, or as APAC over AirPlay ([PCM or APAC](#pcm-or-apac)). tvOS sends it to an Atmos receiver or soundbar as Dolby MAT, the same way it delivers its own spatial content. iOS plays it as Spatial Audio.
+**The option.** `LoadOptions.objectAudioRendering = .render(layout)` keeps them (DaxEngine#731). The engine builds the `SpatialSpeakerLayout` bed the host names (5.1.2, 5.1.4, 7.1.2, 7.1.4 or 9.1.6, as `SpatialSpeaker` positions in CoreAudio's channel order) out of the stream's own lossless 7.1 (or 5.1) presentation, steered by its Atmos object presentation (see [How the bed is built](#how-the-bed-is-built)), and hands that bed to the system as PCM, or as APAC over AirPlay ([PCM or APAC](#pcm-or-apac)). tvOS sends it to an Atmos receiver or soundbar as Dolby MAT, the same way it delivers its own spatial content. iOS plays it as Spatial Audio.
 
 **Why it is opt-in.** It is a trade: the rendered bed, PCM or lossy APAC at several Mbit/s, in place of the lossless 7.1 the channel bridge delivers.
 
@@ -996,7 +996,7 @@ The bed leaves the engine as 24-bit PCM or as Apple Positional Audio (`SpatialBe
 
 #### How the bed is built
 
-**Decoding.** [LibTrueHD](https://github.com/superuser404notfound/LibTrueHD) decodes two presentations from every access unit:
+**Decoding.** [LibTrueHD](https://github.com/daxplayer19-collab/LibTrueHD) decodes two presentations from every access unit:
 
 - the stream's highest channel-based presentation, Dolby's own lossless 7.1 (or 5.1) rendering of the mix;
 - the object presentation: the bed elements and up to 15 dynamic objects with their object audio metadata.
@@ -1322,7 +1322,7 @@ External subtitle files register with the engine and appear in `subtitleTracks` 
   - Tracks sharing a URL and headers are filled from a SINGLE pass over the container, so N tracks cost one fetch, not N (#266).
   - `TrackInfo.codec` is still derived from the URL extension, so a container URL reports `subrip`. Set `formatHint: "ass"` when the streams are ASS and the host drives a styled renderer.
 - **VobSub (`.idx` + `.sub`).** Only from a local file URL, since FFmpegBuild 3.8.0. The `vobsub` demuxer reads the `.idx` it is handed and opens the `.sub` itself, by the `.idx`'s own name through the file protocol. So the two files have to sit side by side on disk. Over HTTP the engine opens a sidecar through its own `AVIOReader` without a path, so the demuxer has no name to derive the `.sub` from, and the open fails. A host that serves VobSub remotely downloads both files first.
-- **Identity.** External `TrackInfo.id`s are synthetic: `AetherEngine.externalSubtitleTrackIDBase` (100 000) + registration ordinal, monotonic per load. Load-declared tracks get `base + array index`, in order. `TrackInfo.isExternal` distinguishes them from AVStream-indexed embedded tracks.
+- **Identity.** External `TrackInfo.id`s are synthetic: `DaxEngine.externalSubtitleTrackIDBase` (100 000) + registration ordinal, monotonic per load. Load-declared tracks get `base + array index`, in order. `TrackInfo.isExternal` distinguishes them from AVStream-indexed embedded tracks.
 - **Selection.** `selectSubtitleTrack(index:)` and `selectSecondarySubtitleTrack(index:)` accept external ids and route onto the whole-file decode internally. `activeSubtitleTrackIndex` publishes the external id like any other selection. `removeExternalSubtitleTrack(id:)` unregisters (an active selection is cleared).
 - **Renditions.** Load-declared external tracks join the native WebVTT renditions ([below](#native-subtitle-renditions-webvtt-for-pip-airplay-and-external-display)).
   - Their store is filled by one whole-file decode at load (one pass per container, covering every track pointing at it) and marked finished.
@@ -1525,7 +1525,7 @@ The renditions ship `DEFAULT=NO,AUTOSELECT=NO`, so AVKit never engages one on it
 
 #### Selection: host-driven API
 
-These members on `AetherEngine` drive the native renditions programmatically:
+These members on `DaxEngine` drive the native renditions programmatically:
 
 ```swift
 // true once cues from at least one text track are decoded into the native stores
@@ -1597,7 +1597,7 @@ Three properties to know when reading `[LiveSubs]` log lines:
 - **The fetch is anchored at the playhead, not at the head of the playlist.** A rendition playlist is not a handful of segments (a two-hour DVR window is 3600 entries), so everything older than 120 s behind the playhead is marked seen without being fetched. Enabling subtitles and jumping back a little still lands in covered ground.
 - **A producer seam republishes the source-axis shift.** Cues already placed then refer to an axis that no longer exists. The loop watches its own pairing and re-anchors, so a long session does not drift further out the longer it runs (6.21.1).
 
-`aetherctl play --live-ingest --subs <lang>` exercises this against a real channel. It is the only CLI route that does; without it, #359 stayed invisible for a long time.
+`daxctl play --live-ingest --subs <lang>` exercises this against a real channel. It is the only CLI route that does; without it, #359 stayed invisible for a long time.
 
 ### Authored ASS styling
 
@@ -1615,9 +1615,9 @@ Measured on a 970 MB MKV with 14 fonts and about 5 Mbit/s of video and audio, ov
 
 `ASSScriptBuilder` reassembles raw event cues + header into a complete script for whole-file renderers such as swift-ass-renderer's `loadTrack(content:)`. It is hardened against real-world Matroska tracks: it synthesizes an `[Events]` section, strips NULs, and dedupes by content, since real files hardcode `ReadOrder: 0`.
 
-**ASS and SSA only (AE#587).** The flag reaches ASS and SSA tracks only, on the embedded and the sidecar path alike. libavcodec normalises SubRip, WebVTT and mov_text into event lines of the same shape (through `ff_ass_add_rect`). So those rects carry an ASS payload the engine could emit, and it deliberately never does. No header is surfaced for them (`TrackInfo.assHeader` is ASS/SSA-only), which would leave a host stripping the nine leading fields by hand. A session that mixes an ASS track with a SubRip one therefore needs no reload to switch between them, and `aetherctl play --preserve-ass-markup --subs <track>` shows which of the two a given track is.
+**ASS and SSA only (AE#587).** The flag reaches ASS and SSA tracks only, on the embedded and the sidecar path alike. libavcodec normalises SubRip, WebVTT and mov_text into event lines of the same shape (through `ff_ass_add_rect`). So those rects carry an ASS payload the engine could emit, and it deliberately never does. No header is surfaced for them (`TrackInfo.assHeader` is ASS/SSA-only), which would leave a host stripping the nine leading fields by hand. A session that mixes an ASS track with a SubRip one therefore needs no reload to switch between them, and `daxctl play --preserve-ass-markup --subs <track>` shows which of the two a given track is.
 
-**Where the header arrives (AetherEngine#48).**
+**Where the header arrives (DaxEngine#48).**
 
 - Embedded tracks carry it on `TrackInfo.assHeader`.
 - External `.ass` / `.ssa` sidecars loaded through `selectSidecarSubtitle(url:)` under the same `preserveASSMarkup` flag carry it on `engine.sidecarASSHeader` (extracted from the file's subtitle-stream extradata; nil for SRT / VTT and when preservation is off).
@@ -1732,7 +1732,7 @@ Neither disc format carries a track language in the stream. A title demuxed on i
 - **Blu-ray:** from every PlayItem's STN table (the ISO 639-2 codes beside each stream's PID, first declaration winning).
 - **DVD:** from the VTS IFO audio and subpicture attribute tables, with the title's main program chain naming the substream each attribute is actually carried as. A stream the chain marks absent is dropped. Without a readable chain the attribute's position is used, which is how the great majority of discs are authored.
 
-Only an undetermined track is filled in: a language the container really declares stays authoritative. `aetherctl disc-inspect` prints what a disc declares per title, so a disc whose tracks stay undetermined can be told apart from a disc that declares nothing (#527).
+Only an undetermined track is filled in: a language the container really declares stays authoritative. `daxctl disc-inspect` prints what a disc declares per title, so a disc whose tracks stay undetermined can be told apart from a disc that declares nothing (#527).
 
 ### Subpicture streams and the probe
 
@@ -1769,7 +1769,7 @@ Raw container times are on the `sourceTime` axis instead.
 
 ## Network sources (SMB)
 
-The optional `AetherEngineSMB` product plays media off an SMB share (SMB 2.0.2 and 2.1, read-only, NTLMv2 or guest) as a seekable `IOReader`, so track switching, subtitles and scrub previews work as on a URL. No SMB3 encryption or signing, so an SMB3-only server does not connect. Setup and limits: [guide › SMB shares](guide.md#smb-shares).
+The optional `DaxEngineSMB` product plays media off an SMB share (SMB 2.0.2 and 2.1, read-only, NTLMv2 or guest) as a seekable `IOReader`, so track switching, subtitles and scrub previews work as on a URL. No SMB3 encryption or signing, so an SMB3-only server does not connect. Setup and limits: [guide › SMB shares](guide.md#smb-shares).
 
 ## Live ingest, AES-128, SSAI
 
@@ -1801,7 +1801,7 @@ SSAI (ads spliced into the stream by the server) plays through the direct path i
 
 ### Validation
 
-The live path's sliding-window eviction (which bounds resident memory) and DVR rewind are confirmed on Apple TV against a real broadcast feed: `behindLiveSeconds` holds at real-time pacing, and the resident footprint stays bounded within the tvOS jetsam budget. The same behavior is exercised off-device through the `aetherctl live` / `hlsfixture` harnesses (sliding-window retention, real-time pacing, mid-stream reconnect, program-boundary discontinuities, DVR timeshift).
+The live path's sliding-window eviction (which bounds resident memory) and DVR rewind are confirmed on Apple TV against a real broadcast feed: `behindLiveSeconds` holds at real-time pacing, and the resident footprint stays bounded within the tvOS jetsam budget. The same behavior is exercised off-device through the `daxctl live` / `hlsfixture` harnesses (sliding-window retention, real-time pacing, mid-stream reconnect, program-boundary discontinuities, DVR timeshift).
 
 ### Raw live MPEG-TS and the live join
 
@@ -1826,7 +1826,7 @@ With a fixed 4 s lead instead, the buffer runs dry before every 10 s segment and
 
 **Reads on a live source return what has arrived (AE#1076).** FFmpeg reads a network source through a 256 KB buffer. On a live source the reader hands back whatever bytes are there instead of waiting until that buffer is full, the way a socket read does. Waiting for the full 256 KB cost 4 s per read on a 0.5 Mbit/s tuner sub-channel. That showed up as a 1.7 to 2.9 s `open_input` and as a live edge that moved in 3 s steps. A VOD read still fills its request.
 
-Measured with `aetherctl play --live` against an origin that sends MPEG-2 + AC-3 in real time, PAT and PMT in the first packets: `open_input` went from 3.07 s to 20 ms at 0.68 Mbit/s and from 0.44 s to 2 ms at 4.8 Mbit/s.
+Measured with `daxctl play --live` against an origin that sends MPEG-2 + AC-3 in real time, PAT and PMT in the first packets: `open_input` went from 3.07 s to 20 ms at 0.68 Mbit/s and from 0.44 s to 2 ms at 4.8 Mbit/s.
 
 **A PAT program that never sends its PMT.** The TS demuxer only knows its stream list is complete once every program its PAT lists has sent a PMT. Until then `avformat_find_stream_info` cannot take its "all info found" exit. Some IPTV panels and restreamers pass on a multiplex fragment whose PAT still lists a program they do not carry. Without a release, such a channel reads the whole playback budget (50 MiB / 60 s) after every stream it has is resolved.
 
@@ -1837,7 +1837,7 @@ Measured with `aetherctl play --live` against an origin that sends MPEG-2 + AC-3
 - A TS whose programs all send their PMT, and every other format, are untouched.
 - A PMT that first arrives after the release adds its streams during playback, as a PMT version change does.
 
-Measured through `aetherctl play --live` on a live-paced synthetic channel, median of 5: the stream analysis went from 58.7 s (32 MB, three requests, because the reader reconnects at the end of the 30 s fixture and the pass runs on to its 60 s cap) to 2.5 s (1.6 MB, one request), with both tracks. With audio that starts 5 s late it takes 4.9 s, and with a join 3 s into a 10 s GOP 7.6 s, the same as those channels without the silent program.
+Measured through `daxctl play --live` on a live-paced synthetic channel, median of 5: the stream analysis went from 58.7 s (32 MB, three requests, because the reader reconnects at the end of the 30 s fixture and the pass runs on to its 60 s cap) to 2.5 s (1.6 MB, one request), with both tracks. With audio that starts 5 s late it takes 4.9 s, and with a join 3 s into a 10 s GOP 7.6 s, the same as those channels without the silent program.
 
 **A data track the PMT does not name (AE#1087).** The engine keeps such a track out of the stream analysis, so it no longer holds the video back. ATSC 3.0 channels from an HDHomeRun carry their STPP captions this way, as a private stream (stream_type 0x06) with no descriptor.
 
@@ -1847,7 +1847,7 @@ Measured through `aetherctl play --live` on a live-paced synthetic channel, medi
 - The engine sets such a track to `AVDISCARD_ALL` for the analysis and restores it after, so its packets never enter the queue. Playback already discarded it.
 - What this gives up is the content check itself. An audio track in such a mux would stay `bin_data` instead of being recognised as DTS or AC-3. FFmpeg names every descriptor-carrying form (AC-3, E-AC-3, DTS, AC-4, Opus, teletext, DVB subtitles), so only a broken mux loses anything.
 
-Measured with `aetherctl play --live` on a synthetic channel shaped like the report (HEVC Main 10 720p59.94, two AC-4 tracks, one caption track whose first packet comes before the first picture), paced at 7.3 Mbit/s. Before, the analysis had not finished after 40 s and 36 MB. After, it took 366 ms and 329 KB, and the session played.
+Measured with `daxctl play --live` on a synthetic channel shaped like the report (HEVC Main 10 720p59.94, two AC-4 tracks, one caption track whose first packet comes before the first picture), paced at 7.3 Mbit/s. Before, the analysis had not finished after 40 s and 36 MB. After, it took 366 ms and 329 KB, and the session played.
 
 ### Live AC-3 that changes layout
 
@@ -1865,9 +1865,9 @@ Things that work today but have a documented edge case, or are deferred behind a
 
 - **The channel bridge drops TrueHD Atmos objects and DTS:X heights.** TrueHD / MLP and DTS-HD sources route through the AudioBridge. FFmpeg's EAC3 encoder does not produce JOC, and FLAC has no object channels, so bed channels and surround layout survive but objects and heights do not. `LoadOptions.objectAudioRendering = .render(layout)` keeps them, in a build with the `TrueHDObjectAudio` / `DTSXObjectAudio` package traits (off by default, [Installation › Optional components](installation.md#optional-components)). They are built into a speaker bed from the stream's own lossless 7.1 and delivered as 24-bit PCM, or APAC over AirPlay, which tvOS sends to an Atmos receiver as Dolby MAT ([TrueHD Atmos with heights](#truehd-atmos-with-heights), [DTS:X with heights](#dtsx-with-heights)). EAC3+JOC stream copy from MKV / MP4 sources is intact either way.
 - **`.surroundCompat` audio bridge caps 7.1 sources to 5.1.** FFmpeg's EAC3 encoder currently caps at 6 channels. Once [FFmpeg PR 21668](https://code.ffmpeg.org/FFmpeg/FFmpeg/pulls/21668) lands, the cap and the dynamic bitrate auto-scale to 1024 kbps engage without a code change here. Use `.lossless` (FLAC) today if 7.1 matters.
-- **Now Playing and the audio session.** On the HLS-loopback path of tvOS 26, manual `MPNowPlayingInfoCenter` writes race the player; a host with a custom transport lets the engine own the card instead (`ownsVideoNowPlayingSession`). The engine activates the audio session per playback, not at launch, so tvOS can negotiate the HDMI channel count (AetherEngine#24). Both are host contracts: [api › Now Playing and the audio session](api.md#now-playing-and-the-audio-session).
+- **Now Playing and the audio session.** On the HLS-loopback path of tvOS 26, manual `MPNowPlayingInfoCenter` writes race the player; a host with a custom transport lets the engine own the card instead (`ownsVideoNowPlayingSession`). The engine activates the audio session per playback, not at launch, so tvOS can negotiate the HDMI channel count (DaxEngine#24). Both are host contracts: [api › Now Playing and the audio session](api.md#now-playing-and-the-audio-session).
 - **AV1 on Apple TV is software-decoded.** No current Apple TV chip ships hardware AV1. The `SoftwarePlaybackHost` + dav1d path handles it, but CPU use is clearly higher than with hardware HEVC. For 10-bit AV1, film grain and the P010 conversion run on the GPU, so what stays on the CPU is dav1d's decode. A Profile 10.1 source keeps its Dolby Vision there ([Dolby Vision signaling](#dolby-vision-signaling)). Where the chip decodes AV1 (A17 Pro, M3 and later), Main profile AV1 takes the native route; High and Professional stay on software. Future Apple TV chips with hardware AV1 will be picked up automatically by `VTCapabilityProbe`.
-- **AV1 Dolby Vision Profile 10.0 does not play on the software path.** dav1d / libavcodec cannot decode the proprietary DV colour space, so a Profile 10.0 source (DV-only, no fallback base layer) would show a green / purple picture there. The load fails instead, with `AetherEngineError.dolbyVisionUnplayableOnSoftwarePath` and the error kind `.dolbyVisionRequiresHardware`. HEVC Profile 5 is refused the same way when it reaches the software path (#176). Profiles 10.1 and 10.4 are unaffected, because they carry an HDR10 / HLG base layer. Profile 10.0 only plays through the native AVPlayer path on hosts with hardware AV1 decode.
+- **AV1 Dolby Vision Profile 10.0 does not play on the software path.** dav1d / libavcodec cannot decode the proprietary DV colour space, so a Profile 10.0 source (DV-only, no fallback base layer) would show a green / purple picture there. The load fails instead, with `DaxEngineError.dolbyVisionUnplayableOnSoftwarePath` and the error kind `.dolbyVisionRequiresHardware`. HEVC Profile 5 is refused the same way when it reaches the software path (#176). Profiles 10.1 and 10.4 are unaffected, because they carry an HDR10 / HLG base layer. Profile 10.0 only plays through the native AVPlayer path on hosts with hardware AV1 decode.
 - **Software decode stops at 8192x8192 pixels.** The software host and frame extraction refuse a picture larger than that, which still covers 8K UHD (7680x4320) and DCI 8K (8192x4320). The cap keeps a hostile stream from making the decoder allocate gigabytes.
 - **Dolby Vision Profile 5 / AV1 Profile 10.0 thumbnails need the `DolbyVisionStillReshaping` trait.** Without it such a source yields no still ([Frame extraction](#frame-extraction)). A frame that carries no DV metadata falls back to the standard path.
 

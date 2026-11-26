@@ -7,7 +7,7 @@
 # is committed so that running the probe needs Xcode and nothing else.
 name: HDR10PassThrough
 options:
-  bundleIdPrefix: de.superuser404.hdr10passthrough
+  bundleIdPrefix: com.daxengine.hdr10passthrough
   createIntermediateGroups: true
   deploymentTarget:
     tvOS: "18.0"
@@ -19,11 +19,11 @@ settings:
     CODE_SIGN_STYLE: Automatic
     # If a team cannot register this id, override it on the command line
     # (HDR10_BUNDLE_PREFIX=com.example.hdr10); the app's id is $(HDR10_BUNDLE_PREFIX).host.
-    HDR10_BUNDLE_PREFIX: de.superuser404.hdr10passthrough
+    HDR10_BUNDLE_PREFIX: com.daxengine.hdr10passthrough
     ENABLE_USER_SCRIPT_SANDBOXING: YES
 
 packages:
-  AetherEngine:
+  DaxEngine:
     path: ../../..
 
 targets:
@@ -35,8 +35,8 @@ targets:
         excludes:
           - Info.plist
     dependencies:
-      - package: AetherEngine
-        product: AetherEngine
+      - package: DaxEngine
+        product: DaxEngine
     info:
       path: Host/Info.plist
       properties:

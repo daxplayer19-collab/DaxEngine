@@ -150,7 +150,7 @@ Values found later, in a key frame, go into a new description and session at tha
 - On a later key frame (the values were only in its SEI), its leading pictures can be lost once, as after a seek.
 - If VideoToolbox refuses the new session, the old one stays and those frames go on by copy.
 
-At `close()` the decoder logs how each frame went: `output metadata over N frames: A as decoded, B in place, C copied, D copy failed`. Copies on every frame mean the description and the normalizer disagree. Numbers: [measurements.md](measurements.md#per-frame-cost-of-the-software-path-ae957); to time it on a device, [`aetherctl bench`](cli.md#bench).
+At `close()` the decoder logs how each frame went: `output metadata over N frames: A as decoded, B in place, C copied, D copy failed`. Copies on every frame mean the description and the normalizer disagree. Numbers: [measurements.md](measurements.md#per-frame-cost-of-the-software-path-ae957); to time it on a device, [`daxctl bench`](cli.md#bench).
 
 **The renderer's format description follows the HDR10 values.** `SampleBufferRenderer` reuses one format description while the frames look the same. Its cache key includes the frame's mastering display and content light level bytes, so a change of those values at the same size and colour gets a new description (`FormatDescriptionFollowsHDR10MetadataTests`).
 
@@ -233,7 +233,7 @@ A seek closes the arm again. Why both conditions:
 
 So `AudioLookaheadPolicy.clockAction` pauses the clock at `underrunPauseLeadSeconds`, refills, and resumes at `rebufferResumeLeadSeconds`. This mirrors AVPlayer's stall handling on the native path.
 
-**Seek landings near the frontier.** A host app seek does not trigger that rebuffer on purpose. A software live landing closer to the reader's frontier than `rebufferResumeLeadSeconds` is held that far back (`AetherEngine.softwareLiveLanding`, Sodalite#104).
+**Seek landings near the frontier.** A host app seek does not trigger that rebuffer on purpose. A software live landing closer to the reader's frontier than `rebufferResumeLeadSeconds` is held that far back (`DaxEngine.softwareLiveLanding`, Sodalite#104).
 
 Why: on a real-time source the lead arrives exactly as slowly as it is deep. A landing at the frontier would park the clock for that long, then resume at the same distance behind as the held-back landing starts from.
 
@@ -259,7 +259,7 @@ So the feeder watches a resume with the join's rule (`SoftwareLiveJoinPolicy`, m
 - An ordinary resume on a segmented source, up to its cushion plus one unit behind, is inside that band and is never followed by a seek.
 - A source that skipped is left where it resumed.
 
-Diagnose with `aetherctl play --audio-stats` (see [cli.md](cli.md)).
+Diagnose with `daxctl play --audio-stats` (see [cli.md](cli.md)).
 
 ### Software renderer retirement
 
@@ -273,7 +273,7 @@ Retirement is how a stopped host lets go of its renderers safely. Each software 
 
 ### Low-resolution upscaling
 
-With `LoadOptions.upscalesLowResolutionVideo` (#846, AE#1039), `load()` asks `UpscaleRouteDecision` once, from the probe, the display size and the device (`AetherEngine+Upscale.swift`). The decision is a pure function and logs one line.
+With `LoadOptions.upscalesLowResolutionVideo` (#846, AE#1039), `load()` asks `UpscaleRouteDecision` once, from the probe, the display size and the device (`DaxEngine+Upscale.swift`). The decision is a pure function and logs one line.
 
 **When the route is taken.** All of these must hold:
 
@@ -298,7 +298,7 @@ With `LoadOptions.upscalesLowResolutionVideo` (#846, AE#1039), `load()` asks `Up
 - A further overrun, or three failures in a row of anything else, disables the stage for the session.
 - If only the stage had put a URL VOD session on the software path, the session is then rebuilt on the native path (`upscaleDisableReturnsToNative`).
 
-`$activeUpscale` publishes what runs. See [api.md, `upscalesLowResolutionVideo`](api.md#upscaleslowresolutionvideo). To time each plan on a device, [`aetherctl bench`](cli.md#bench) runs the real stage (`UpscaleBenchmarkStage`) for 480p and 720p automatic, 720p MetalFX only, both line-art rungs at 1080p, and Lanczos at 1080p.
+`$activeUpscale` publishes what runs. See [api.md, `upscalesLowResolutionVideo`](api.md#upscaleslowresolutionvideo). To time each plan on a device, [`daxctl bench`](cli.md#bench) runs the real stage (`UpscaleBenchmarkStage`) for 480p and 720p automatic, 720p MetalFX only, both line-art rungs at 1080p, and Lanczos at 1080p.
 
 **The frame chain** (`FrameChain`, AE#957) is what the line-art scaler runs on. It turns the 4:2:0 frame into a half-float RGB texture, runs its stages, and turns the result back into the input's format at the target size, all in one command buffer.
 
@@ -334,7 +334,7 @@ With `LoadOptions.upscalesLowResolutionVideo` (#846, AE#1039), `load()` asks `Up
 
 ### Picture processing
 
-With `LoadOptions.videoProcessing` (#957), `load()` asks `VideoProcessingRouteDecision` once, from the probe and the display (`AetherEngine+VideoProcessing.swift`). The decision is a pure function and logs one `[VideoProcessing]` line. Its one stage today is the [HDR10 tone map](#hdr10-tone-map) above.
+With `LoadOptions.videoProcessing` (#957), `load()` asks `VideoProcessingRouteDecision` once, from the probe and the display (`DaxEngine+VideoProcessing.swift`). The decision is a pure function and logs one `[VideoProcessing]` line. Its one stage today is the [HDR10 tone map](#hdr10-tone-map) above.
 
 **When the route is taken.** All of these must hold:
 
@@ -432,9 +432,9 @@ Waiting for each frame held a 1080p 10-bit episode below its 24 frames a second 
 
 A measurement switch for AE#957, not a feature. It checks whether HDR10 metadata the engine attaches to a frame of its own reaches the television. tvOS has no `CAEDRMetadata`, so the attachments on the buffer given to `AVSampleBufferDisplayLayer` are the only lever. Tone mapping to a panel's peak depends on the answer.
 
-It is off unless `AETHER_HDR10_PROBE` is set (`HDR10PassThroughProbe.swift`). The variable is read at every software-path load, so a test host can switch it between loads. It never runs with an upscale plan or on the dual-layer decoder.
+It is off unless `DAX_HDR10_PROBE` is set (`HDR10PassThroughProbe.swift`). The variable is read at every software-path load, so a test host can switch it between loads. It never runs with an upscale plan or on the dual-layer decoder.
 
-| `AETHER_HDR10_PROBE` | each decoded frame |
+| `DAX_HDR10_PROBE` | each decoded frame |
 |---|---|
 | `log` | unchanged; the first frame's colour tags and HDR10 metadata are logged |
 | `meta` | the decoder's buffer gets the probe's mastering display and content light level values |
@@ -442,12 +442,12 @@ It is off unless `AETHER_HDR10_PROBE` is set (`HDR10PassThroughProbe.swift`). Th
 | `chain+meta` | both: the engine's own buffer, with the probe's values |
 | `pulse` | as `meta`, but every 72 frames the values switch to a 4000 nit set (MaxCLL 4000, MaxFALL 1000) and back |
 | `chain+pulse` | as `chain+meta`, switching the same way |
-| `chain+tonemap` | through the frame chain with the tone-map stage, from the frame's own HDR10 peak to `AETHER_HDR10_PROBE_TARGET` nit (600 by default), with the metadata the stage declares |
+| `chain+tonemap` | through the frame chain with the tone-map stage, from the frame's own HDR10 peak to `DAX_HDR10_PROBE_TARGET` nit (600 by default), with the metadata the stage declares |
 
-- `AETHER_HDR10_PROBE_META` sets the values, as `maxcll=345,maxfall=123,peak=777,min=0.005` (the default). They share no number with a real master, so an analyser shows whose metadata a television got, and a MaxCLL of 345 changes the television's tone mapping visibly (`Probes/HDR10PassThrough`). A value out of range turns the probe off with one `[HDR10Probe] ignored:` line.
+- `DAX_HDR10_PROBE_META` sets the values, as `maxcll=345,maxfall=123,peak=777,min=0.005` (the default). They share no number with a real master, so an analyser shows whose metadata a television got, and a MaxCLL of 345 changes the television's tone mapping visibly (`Probes/HDR10PassThrough`). A value out of range turns the probe off with one `[HDR10Probe] ignored:` line.
 - `meta` changes the attachments of VideoToolbox's buffer in place. Attachments are not pixels, so reference frames decode the same, but it is a probe, not the output-metadata policy above.
 - The chain runs on OS 26 and later on a device. Elsewhere, and on a frame the chain cannot take, the chain modes deliver the frame unchanged, without the probe's values.
-- `chain+tonemap` is for timing the real tone-map kernel in playback (the 59.94 fps pacing number). A frame that is not PQ, carries no HDR10 metadata, or whose peak is not above the target passes through unchanged. When `AETHER_HDR10_PROBE_META` is set, a frame with no metadata of its own is mapped as if it carried those values, so a test clip without any still times the kernel (its cost does not depend on the values). The chain's log line names the curve: source peak and where it came from, target, knee, the output metadata, and whether it runs as one kernel.
+- `chain+tonemap` is for timing the real tone-map kernel in playback (the 59.94 fps pacing number). A frame that is not PQ, carries no HDR10 metadata, or whose peak is not above the target passes through unchanged. When `DAX_HDR10_PROBE_META` is set, a frame with no metadata of its own is mapped as if it carried those values, so a test clip without any still times the kernel (its cost does not depend on the values). The chain's log line names the curve: source peak and where it came from, target, knee, the output metadata, and whether it runs as one kernel.
 - The pulse modes need no instrument. The pixels stay the same and only the metadata changes, so a television that reads it tone-maps the bright parts brighter and dimmer every 3 s at 23.976 fps. The first four switches are logged. The renderer makes a new format description for each switch ([VideoToolbox output metadata](#videotoolbox-output-metadata)).
 - The log lines start with `[HDR10Probe]`: the first frame before and after, the format description built from the output, and the GPU time over each 48-frame window (the first ten). Three chain failures in a row turn the probe off for the session.
 
@@ -471,7 +471,7 @@ The channel layout and timestamp rules of the PCM decode are under [Audio channe
 
 The audio tap gives the host app a copy of the audio that is playing. `installAudioTap()` (#95) returns an `AsyncStream<AudioTapBuffer>` of decoded playback audio:
 
-- Format: mono Float32 48 kHz (`AetherEngine.audioTapFormat`).
+- Format: mono Float32 48 kHz (`DaxEngine.audioTapFormat`).
 - Timestamps: source-PTS seconds (`sourceTime`, same axis as `engine.sourceTime`).
 - A `discontinuity` flag on any gap (seek, eviction, track switch, drops under pressure).
 
@@ -577,7 +577,7 @@ Ordinary live software playback with audio uses `DirectLiveAudioReadAhead` on th
 
 **Rebuffer on a dry source (AE#1121).** When the forward FIFO is empty and the audio lead falls under `underrunPauseLeadSeconds` (0.15 s), the loop pauses the clock and publishes `isRebuffering`. It resumes at `rebufferResumeLeadSeconds` (2 s). This is the DVR feeder's [edge rebuffer](#live-audio-look-ahead-and-edge-rebuffer) rule, with the empty FIFO standing in for the dry ring (`AudioLookaheadPolicy.directLiveClockAction`).
 
-- Without it, a source slower than real time let the clock run past every sample it had. Sound stopped, every late frame was dropped, and the phase stayed `.playing` until the host reloaded. Measured with `aetherctl play --live --sw` on a paced 1080p25 TS origin, a 6 s stall left audio and video 3.5 s behind the clock for the rest of the session, and an origin at 80 % speed lost 0.2 s per second without end. With the rule the stall costs one rebuffer, the 80 % origin one rebuffer every 10 s, and neither drops a frame.
+- Without it, a source slower than real time let the clock run past every sample it had. Sound stopped, every late frame was dropped, and the phase stayed `.playing` until the host reloaded. Measured with `daxctl play --live --sw` on a paced 1080p25 TS origin, a 6 s stall left audio and video 3.5 s behind the clock for the rest of the session, and an origin at 80 % speed lost 0.2 s per second without end. With the rule the stall costs one rebuffer, the 80 % origin one rebuffer every 10 s, and neither drops a frame.
 - Unlike the VOD loop there is no pause arm. A queue to read dryness off already separates a dry source from decode lag, and the live join starts with about 2.5 s of lead, so a source that delivers in exactly real time never comes near 0.15 s.
 - The consumer is the only thread that can pause the clock. While the clock runs, its wait on an empty source ends where the clock would reach the underrun point (`directLiveSourceWaitSeconds`), so a full stall is caught too. While the clock stands (paused, held for the rebuffer, not armed yet) the wait has no limit, so an empty source still does not poll. Background audio never takes the pause (it paces on its own renderer), so it sleeps the same way.
 - A host `play()` or `setRate` during the hold starts the clock while the hold is still on. Such a running clock is judged by the underrun rule again, so a source that is still dry pauses it once more.

@@ -2,8 +2,8 @@ version: 1
 builder:
   configs:
     - platform: ios
-      scheme: AetherEngine
+      scheme: DaxEngine
     - platform: tvos
-      scheme: AetherEngine
+      scheme: DaxEngine
     - platform: macos
-      scheme: AetherEngine
+      scheme: DaxEngine

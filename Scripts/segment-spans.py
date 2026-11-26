@@ -6,7 +6,7 @@ they overlap, or do they leave a hole, and on which track. Pass the files in
 playback order; each segment is compared against the previous end of the same
 track id.
 
-    swift run aetherctl segverify --from 0 --count 12 --dump /tmp/segs <url>
+    swift run daxctl segverify --from 0 --count 12 --dump /tmp/segs <url>
     python3 Scripts/segment-spans.py /tmp/segs/segverify_seg{0..11}.mp4
 
 `segverify --dump` writes init.mp4 prefixed to each segment, so the timescales

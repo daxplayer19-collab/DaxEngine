@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 r"""A live HLS origin whose DELIVERY RHYTHM is scripted (AE#684).
 
-`aetherctl hlsfixture` publishes on a metronome, and a metronome is the one thing no IPTV origin is:
+`daxctl hlsfixture` publishes on a metronome, and a metronome is the one thing no IPTV origin is:
 the defect this was written for only exists when a delivery arrives later than the segment is long.
 This serves a sliding playlist over pre-cut TS segments and publishes segment k at
 
@@ -22,7 +22,7 @@ t=fill:enable='lt(mod(t,1),0.039)',format=yuv420p" \
            -hls_flags independent_segments -hls_segment_filename 'seg6/seg%d.ts' seg6/out.m3u8
 
     Scripts/hls-burst-origin.py --dir seg6 --delays 0,0.3,2.6,0.2,0.6,2.4,0.1,0.5 &
-    aetherctl play --live --live-ingest --fast-zap --seconds 180 http://127.0.0.1:8684/live.m3u8
+    daxctl play --live --live-ingest --fast-zap --seconds 180 http://127.0.0.1:8684/live.m3u8
 
 Threaded and HTTP/1.0 on purpose: the ingest fetches up to four segments at once, and a
 keep-alive connection would hide which request paid for what.

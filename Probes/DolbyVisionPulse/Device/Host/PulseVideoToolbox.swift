@@ -4,7 +4,7 @@ import CoreMedia
 import UIKit
 
 // The AVPlayer and VideoToolbox arms of the pulse harness: the hosts the engine's own route is
-// compared against. None of this touches AetherEngine.
+// compared against. None of this touches DaxEngine.
 
 final class PulseHostView: UIView {
 
@@ -149,7 +149,7 @@ nonisolated private final class PulseFrameCopier: @unchecked Sendable {
 
     /// `vt`: unchanged. `vtcopy` / `vtstrip`: pixels copied into our own pool buffer, propagated
     /// attachments copied across (minus the two Dolby Vision keys for `vtstrip`), new sample buffer
-    /// built from the image buffer the way AetherEngine's renderer builds its own.
+    /// built from the image buffer the way DaxEngine's renderer builds its own.
     func transform(_ sb: CMSampleBuffer, mode: String) -> CMSampleBuffer? {
         if mode == "vt" { return sb }
         guard let src = CMSampleBufferGetImageBuffer(sb), let dst = copyPixels(src) else { return nil }

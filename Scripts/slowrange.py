@@ -22,7 +22,7 @@ of twenty-four seeks, is reproduced with:
     python3 Scripts/mkv-cue-fixture.py /tmp/ae418/tc-drought.mkv /tmp/ae418/tc-cues-lie.mkv \
         "$(python3 -c 'print(",".join(str(i) for i in range(1,120)))')"
     python3 Scripts/slowrange.py /tmp/ae418/tc-cues-lie.mkv 8871 3200 0.1 &
-    aetherctl play --seconds 62 --start-position 53 --picture-probe --seek-every 2 --seek-count 24 \
+    daxctl play --seconds 62 --start-position 53 --picture-probe --seek-every 2 --seek-count 24 \
       --seek-pattern 65,60,70,58,75,50,85,45,90,40,95,35,100,30,105,25,110,22,64,59,69,57,74,49 \
       http://127.0.0.1:8871/tc-cues-lie.mkv
 

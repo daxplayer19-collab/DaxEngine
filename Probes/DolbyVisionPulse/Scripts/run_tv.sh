@@ -12,7 +12,7 @@
 #
 # Required: DEVICE, a `xcrun devicectl list devices` name or identifier.
 # Optional: TEAM (development team id, for signing), PULSE_BUNDLE_PREFIX (default
-#           de.superuser404.dolbyvisionpulse), PULSE_OUT (clip directory, default ../out),
+#           com.daxengine.dolbyvisionpulse), PULSE_OUT (clip directory, default ../out),
 #           PORT (default 8765), DD (derived data path, default ../.dd, gitignored),
 #           IFACE (network interface whose address the Apple TV fetches the clips from; default: the
 #           first of en0, en1 that has an address).
@@ -22,7 +22,7 @@ HERE=${0:A:h}
 ROOT=${HERE:h}
 : "${DEVICE:?set DEVICE to a devicectl name or id (xcrun devicectl list devices)}"
 xcrun --find xcodebuild >/dev/null 2>&1 || { echo "no Xcode found: install it or run xcode-select -s <Xcode.app>/Contents/Developer"; exit 1; }
-PREFIX=${PULSE_BUNDLE_PREFIX:-de.superuser404.dolbyvisionpulse}
+PREFIX=${PULSE_BUNDLE_PREFIX:-com.daxengine.dolbyvisionpulse}
 BUNDLE=$PREFIX.host
 OUT=${PULSE_OUT:-$ROOT/out}
 PORT=${PORT:-8765}

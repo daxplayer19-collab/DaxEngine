@@ -3,7 +3,7 @@
 
 The source map is the one place that says which file owns what. It only stays useful if
 it is complete: a docs audit on 2026-11-12 found 202 of 471 files missing from it, the
-whole aetherctl target and two folders without a section, because nothing noticed when a
+whole daxctl target and two folders without a section, because nothing noticed when a
 new file landed.
 
 The check is deliberately loose about WHERE a file is named: any backticked mention of

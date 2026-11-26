@@ -6,7 +6,7 @@ The badge cannot tell those apart. A pulse can.
 
 **Verdict so far: the FEL route is real Dolby Vision.** Measured on an Apple TV 4K (2nd generation,
 tvOS 27) into an LG C1, with the arms of the `main` sequence, reported in
-[AE#702](https://github.com/superuser404notfound/AetherEngine/issues/702#issuecomment-6017430221):
+AE#702 (upstream issue #702):
 T pulsed like P on every patch (for example -55% against -55% at 10 nit, -45% against -42% at
 10,000 nit), T1 reproduced P1's different L1 shape, and N and S stayed flat. V1 and V2 matched, so the
 display layer does not care where the buffer came from, and S shows the pulse comes from the attached
@@ -104,10 +104,10 @@ Nothing is touched during the run.
 | V1 | `vt` | `pulse_l2` | AVAssetReader (VideoToolbox) into an `AVSampleBufferDisplayLayer`, Apple's attachments | pulses if the display layer carries Dolby Vision at all |
 | V2 | `vtcopy` | `pulse_l2` | as V1, every frame copied into our own IOSurface pool, Apple's RPU bytes re-attached | pulses if buffer origin does not matter |
 | S | `vtstrip` | `pulse_l2` | as V2 with no Dolby attachments | steady; this is what HDR10-in-Dolby-Vision looks like |
-| T | `engine` | `p7fel_l2` | AetherEngine FEL route (`preferDualLayerDolbyVision: true`) | **the question** |
-| N | `engine` | `p7fel_null` | AetherEngine FEL route, metadata never changes | steady (camera and TV drift only) |
+| T | `engine` | `p7fel_l2` | DaxEngine FEL route (`preferDualLayerDolbyVision: true`) | **the question** |
+| N | `engine` | `p7fel_null` | DaxEngine FEL route, metadata never changes | steady (camera and TV drift only) |
 | P1 | `avplayer` | `pulse_l1` | AVPlayer, `max_pq` switches | pulses (highlights) |
-| T1 | `engine` | `p7fel_l1` | AetherEngine FEL route | the same as P1 |
+| T1 | `engine` | `p7fel_l1` | DaxEngine FEL route | the same as P1 |
 | TE | `engine` | `p7fel_el` | FEL route, only the residual switches | pulses on the six patches only if the composed pixels reach the panel |
 | NE | `enginenofel` | `p7fel_el` | `preferDualLayerDolbyVision: false`: native 8.1 route, EL dropped | steady |
 | T (count) | `engine` | `p7fel_count_null` | FEL route on the counter clip, constant RPU | "BL nnnn" and "EL nnnn" show the same number |
@@ -142,7 +142,7 @@ The dual-layer route is an optional component of the engine, compiled only with 
 `DualLayerDolbyVision` package trait. The host gets it through `Device/PulseEngine/Package.swift`, which
 depends on the engine with that trait set, because XcodeGen cannot set a package's traits itself. Without
 the trait every `engine` and `soak` arm would play the native route, so the host checks
-`AetherEngine.OptionalComponent.dualLayerDolbyVision.isBuiltIn` before the first arm, shows a slate
+`DaxEngine.OptionalComponent.dualLayerDolbyVision.isBuiltIn` before the first arm, shows a slate
 saying the trait is missing, logs an `ERROR` line and exits with status 70.
 
 The host app takes its arms from the environment variable `PULSE_ARMS`:
@@ -166,7 +166,7 @@ DEVICE="<devicectl name or id>" TEAM=<team id> Scripts/run_tv.sh
 | --- | --- | --- |
 | `DEVICE` | required | the Apple TV |
 | `TEAM` | none | development team id for signing |
-| `PULSE_BUNDLE_PREFIX` | `de.superuser404.dolbyvisionpulse` | the app's id is `<prefix>.host`; set it when a team cannot register the default |
+| `PULSE_BUNDLE_PREFIX` | `com.daxengine.dolbyvisionpulse` | the app's id is `<prefix>.host`; set it when a team cannot register the default |
 | `SEQ` | `main` | `main`, `el`, `vt`, `count` or `soak` |
 | `SOAK_URL`, `SOAK_MIN`, `SOAK_SEEKS` | none, 5, `60@1800,150@600,240@3000` | the soak arm: a URL or a file under `out/`, minutes, `at@to` seek schedule in seconds |
 | `PULSE_OUT` | `out/` | where the clips are |

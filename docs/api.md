@@ -2,7 +2,7 @@
 
 This file lists every public surface a host app uses, and the contracts where the host has to act. The README shows the shape of an integration; this file is what you check an integration against.
 
-Every public symbol is part of the [stability contract](installation.md#stability-and-versioning). `Tests/AetherEngineTests/PublicAPIDocumentationTests.swift` fails the build when a host-facing public declaration is named nowhere in the docs, so this file cannot fall behind the code unnoticed.
+Every public symbol is part of the [stability contract](installation.md#stability-and-versioning). `Tests/DaxEngineTests/PublicAPIDocumentationTests.swift` fails the build when a host-facing public declaration is named nowhere in the docs, so this file cannot fall behind the code unnoticed.
 
 The host contracts come first. A mistake there costs a shipped app a bug report, not a compile error. A working example of the live contracts, compiled against the engine: [`Examples/LiveHost/LiveChannelHost.swift`](../Examples/LiveHost/LiveChannelHost.swift).
 
@@ -70,8 +70,8 @@ The event subjects below (`liveSourceReset`, `liveSourceReplayExhausted`, `liveR
 | The Task awaiting it was cancelled while it ran (Sodalite#173) | throws `CancellationError` | `.idle`; the native host is kept for the next load, as with a newer `load()` |
 | AVPlayer refused the media during startup, and the engine rebuilt the session on the software path (AE#561) | keeps waiting, then returns (or throws what the rebuild threw) | whatever the rebuilt session reaches; `softwarePathEscalations` fires with `duringStartup` |
 | A custom `IOReader` whose initial probe failed | throws | `.error` |
-| Dolby Vision with no compatible base layer on the software path | throws `AetherEngineError.dolbyVisionUnplayableOnSoftwarePath(profile:)` | `.error` |
-| An HLS playlist handed to the raw live path by a custom reader | throws `AetherEngineError.hlsPlaylistOnRawLivePath` | `.error` |
+| Dolby Vision with no compatible base layer on the software path | throws `DaxEngineError.dolbyVisionUnplayableOnSoftwarePath(profile:)` | `.error` |
+| An HLS playlist handed to the raw live path by a custom reader | throws `DaxEngineError.hlsPlaylistOnRawLivePath` | `.error` |
 | The session died after the load returned (source loss, a reload that never became ready, a track switch that failed) | already returned | `.error(message)` only |
 | A live session the engine cannot revive | already returned | no `.error`; `liveSourceReset` fires instead |
 
@@ -191,10 +191,10 @@ Both keep the underlying `HLSIngestError`; for diagnosis, use the optional subre
 
 #### FFmpeg error codes
 
-`PlaybackErrorInfo.ffmpegErrorCode` optionally carries the original negative FFmpeg result of a demux failure, also through an NSError wrapper. It is separate from `underlyingCode`, where the historical `AetherEngine.DemuxerError` case codes remain
+`PlaybackErrorInfo.ffmpegErrorCode` optionally carries the original negative FFmpeg result of a demux failure, also through an NSError wrapper. It is separate from `underlyingCode`, where the historical `DaxEngine.DemuxerError` case codes remain
 0 (open), 1 (stream information), and 2 (read).
 
-- A thrown demux NSError carries the same FFmpeg value under `AetherFFmpegErrorCode` in `userInfo`.
+- A thrown demux NSError carries the same FFmpeg value under `DaxFFmpegErrorCode` in `userInfo`.
 - Missing or invalid metadata leaves the field nil. The existing error domain, message and case code keep their meaning.
 - For FFmpeg-specific diagnostics or compatibility decisions, use this field. Do not read a case code as an FFmpeg result.
 
@@ -369,7 +369,7 @@ options.escalatesToSoftwarePath  // default true; false declines the rebuild
 
 **Live joins.** A live join takes the same step when the source delivers video for the whole keyframe wait (15 s), but no picture the native route can start a segment on: no IDR, and no recovery point with `recovery_frame_cnt` 0. A feed that carries only gradual intra refresh looks like this (AE#627). Reopening would join the same bitstream, so the first join does not spend its reopen cycles on it.
 
-- The absorbed failure carries the domain `AetherEngine.LiveJoin`.
+- The absorbed failure carries the domain `DaxEngine.LiveJoin`.
 - With `escalatesToSoftwarePath = false`, or when the step is not on offer, the join ends as `liveSourceReset` right there. The reopen cycles would have ended it the same way a minute later.
 - A starvation after the session has produced segments keeps its reopens.
 
@@ -452,14 +452,14 @@ Both refusals are thrown BEFORE any teardown, so a refused correction leaves the
 
 | Thrown | When |
 | --- | --- |
-| `AetherEngineError.loadIdentityNotCorrectable(fields:)` | the closure changed `isLive`, `audioOnly`, `nativeRemoteHLS`, `sequentialOrigin`, `heldSourceConnection`, `sharedOutputRole` or `sourceDiagnosticsContext`. Load the source again instead. See note 1. |
-| `AetherEngineError.sessionNotReloadable(_:)` | there is no session, or the source is a custom `IOReader` that reported itself non-seekable and cannot be reopened at the current position. Its `SessionReloadRefusal` says which (`.noActiveSession` / `.customSourceNotSeekable`); a correction can also throw the cases below. |
-| `AetherEngineError.sessionNotReloadable(.softwarePathCannotRepresentSource)` | the correction moves a native session onto the software path, and the source's only signal is IPT-PQ-c2 (Dolby Vision HEVC Profile 5 or 20, AV1 Profile 10.0). The software decoders pass that on as YCbCr, so the picture would render green/purple. |
-| `AetherEngineError.sessionNotReloadable(.dualLayerRouteNeedsFreshLoad)` | the correction changes `preferDualLayerDolbyVision` (or `dolbyVisionHandling` or `dualLayerRoute` while the preference is on) on a custom `IOReader` Profile 7 session. The in-place rebuild keeps the route the session was loaded with; call `load()` again with the new option. |
-| `AetherEngineError.sessionNotReloadable(.upscaleRouteNeedsFreshLoad)` | the correction turns `upscalesLowResolutionVideo` or `upscalesFullHDVideo` on, or changes `upscaleScaler` while the former is on (AE#1039), for a custom `IOReader` session. Call `load()` again with the new option. See note 2. |
-| `AetherEngineError.sessionNotReloadable(.videoProcessingRouteNeedsFreshLoad)` | the correction turns `videoProcessing` on, or changes its target while it is on, for a custom `IOReader` session (#957). Call `load()` again with the new option. See note 2. |
-| `AetherEngineError.sessionNotReloadable(.untaggedVideoColorNeedsFreshLoad)` | the correction changes `untaggedVideoColor` for a custom `IOReader` session (AE#1103). Call `load()` again with the new option. See note 2. |
-| `AetherEngineError.sessionNotReloadable(.demuxedAudioLiveIsNativeOnly)` | the correction moves a demuxed-audio live session onto the software path. The side-audio merge does not exist there, so it would play silent. |
+| `DaxEngineError.loadIdentityNotCorrectable(fields:)` | the closure changed `isLive`, `audioOnly`, `nativeRemoteHLS`, `sequentialOrigin`, `heldSourceConnection`, `sharedOutputRole` or `sourceDiagnosticsContext`. Load the source again instead. See note 1. |
+| `DaxEngineError.sessionNotReloadable(_:)` | there is no session, or the source is a custom `IOReader` that reported itself non-seekable and cannot be reopened at the current position. Its `SessionReloadRefusal` says which (`.noActiveSession` / `.customSourceNotSeekable`); a correction can also throw the cases below. |
+| `DaxEngineError.sessionNotReloadable(.softwarePathCannotRepresentSource)` | the correction moves a native session onto the software path, and the source's only signal is IPT-PQ-c2 (Dolby Vision HEVC Profile 5 or 20, AV1 Profile 10.0). The software decoders pass that on as YCbCr, so the picture would render green/purple. |
+| `DaxEngineError.sessionNotReloadable(.dualLayerRouteNeedsFreshLoad)` | the correction changes `preferDualLayerDolbyVision` (or `dolbyVisionHandling` or `dualLayerRoute` while the preference is on) on a custom `IOReader` Profile 7 session. The in-place rebuild keeps the route the session was loaded with; call `load()` again with the new option. |
+| `DaxEngineError.sessionNotReloadable(.upscaleRouteNeedsFreshLoad)` | the correction turns `upscalesLowResolutionVideo` or `upscalesFullHDVideo` on, or changes `upscaleScaler` while the former is on (AE#1039), for a custom `IOReader` session. Call `load()` again with the new option. See note 2. |
+| `DaxEngineError.sessionNotReloadable(.videoProcessingRouteNeedsFreshLoad)` | the correction turns `videoProcessing` on, or changes its target while it is on, for a custom `IOReader` session (#957). Call `load()` again with the new option. See note 2. |
+| `DaxEngineError.sessionNotReloadable(.untaggedVideoColorNeedsFreshLoad)` | the correction changes `untaggedVideoColor` for a custom `IOReader` session (AE#1103). Call `load()` again with the new option. See note 2. |
+| `DaxEngineError.sessionNotReloadable(.demuxedAudioLiveIsNativeOnly)` | the correction moves a demuxed-audio live session onto the software path. The side-audio merge does not exist there, so it would play silent. |
 
 1. **Identity fields.** These name the session rather than tune it: each opens the source on a different pipeline or gives the session a different role. Changing one makes a different item, not a correction.
    - The engine writes `nativeRemoteHLS` and `sequentialOrigin` itself.
@@ -639,12 +639,12 @@ These take effect inside `load` itself. To change one on a playing session, use 
 
 **What the host must do:** drive the engine from the main actor. Call `probe` from a background queue, and make the frame-time observers and log handlers thread-safe.
 
-`AetherEngine` is `@MainActor`. Every method and property in this reference is main-actor isolated unless it says otherwise. A host drives it from the main actor and receives its published values there.
+`DaxEngine` is `@MainActor`. Every method and property in this reference is main-actor isolated unless it says otherwise. A host drives it from the main actor and receives its published values there.
 
 The notable exceptions:
 
-- **`AetherEngine.probe(...)` and `probeDetectingAtmos(...)` are `nonisolated` and synchronous**, and they open the source: a HEAD plus an initial range on a network URL, and a real decode pass for the Atmos variant. Call them from a detached task or a background queue. On the main actor they block it as long as the origin takes, which on a slow origin is seconds. The same holds for `probeDolbyVisionEnhancementLayer(url:options:)`.
-- **The prewarm statics are `nonisolated`**: `prewarm(url:httpHeaders:byteBudget:)`, `isPrewarmed(url:)`, `discardPrewarmedSources()` and `prewarmDualLayerDolbyVision()`. So is `AetherEngine.version`. `defaultPrewarmByteBudget` is not; it is read on the main actor.
+- **`DaxEngine.probe(...)` and `probeDetectingAtmos(...)` are `nonisolated` and synchronous**, and they open the source: a HEAD plus an initial range on a network URL, and a real decode pass for the Atmos variant. Call them from a detached task or a background queue. On the main actor they block it as long as the origin takes, which on a slow origin is seconds. The same holds for `probeDolbyVisionEnhancementLayer(url:options:)`.
+- **The prewarm statics are `nonisolated`**: `prewarm(url:httpHeaders:byteBudget:)`, `isPrewarmed(url:)`, `discardPrewarmedSources()` and `prewarmDualLayerDolbyVision()`. So is `DaxEngine.version`. `defaultPrewarmByteBudget` is not; it is read on the main actor.
 - **`presentationAxisMap` is `nonisolated`**, so a compositor pairing samples off the main actor can convert without hopping actors.
 - **The two frame-time observers are `@Sendable` and run on the pipeline's own threads.** `NativeVideoFrameTimeObserver` runs on the producer pump, in decode order. `SoftwareVideoFrameTimeObserver` runs on the software decode thread, inline with the handover to the renderer, in presentation order. Neither may block or assume the main actor.
 - **`EngineLog.handler` and `EngineLog.structuredHandler` fire on whatever thread emitted the line** (demuxer, producer, local server, audio bridge). Hop onto your own queue before writing anywhere.
@@ -668,7 +668,7 @@ Every engine keeps decoding its audio, so switching the audible one is a volume 
 - The role is fixed for a session, but a later `load()` may change it. As an identity field it only blocks corrections (Sodalite#175).
 - A host that opted into `ownsVideoNowPlayingSession` and changes the role without a `stop()` keeps the native host's original Now Playing ownership until the next stop.
 
-**What the engines share.** Each `AetherEngine` has its own loopback server, caches and lifecycle, so two or more can play side by side (a multiview grid). They share the process: the audio session, its channel preference, and the panel's display criteria. The engine keeps one internal record of who is still playing (`SharedOutputCoordinator`) and acts on it:
+**What the engines share.** Each `DaxEngine` has its own loopback server, caches and lifecycle, so two or more can play side by side (a multiview grid). They share the process: the audio session, its channel preference, and the panel's display criteria. The engine keeps one internal record of who is still playing (`SharedOutputCoordinator`) and acts on it:
 
 - **Audio session.** Only the last engine to stop releases it, and only if some engine in that round had `deactivatesAudioSessionOnStop`.
 - **Channel count.** The preferred output channel count follows the widest source among the playing engines, so a muted stereo tile cannot downmix a 5.1 one.
@@ -679,18 +679,18 @@ Every engine keeps decoding its audio, so switching the audible one is a volume 
 ## Constructing and binding
 
 ```swift
-let player = try AetherEngine()
+let player = try DaxEngine()
 ```
 
 | Symbol | What it is |
 | --- | --- |
-| `AetherEngine()` | `public init() throws`, `@MainActor`, an `ObservableObject`. Use one engine per playback surface. See note 1. |
-| `AetherPlayerSurface(engine:)` | SwiftUI view. Drop it in the tree; it mounts and binds an `AetherPlayerView` for you. |
-| `AetherPlayerView` | UIKit / AppKit view (`PlatformBaseView` is `UIView` or `NSView`). Hosts the engine's layer. |
+| `DaxEngine()` | `public init() throws`, `@MainActor`, an `ObservableObject`. Use one engine per playback surface. See note 1. |
+| `DaxPlayerSurface(engine:)` | SwiftUI view. Drop it in the tree; it mounts and binds an `DaxPlayerView` for you. |
+| `DaxPlayerView` | UIKit / AppKit view (`PlatformBaseView` is `UIView` or `NSView`). Hosts the engine's layer. |
 | `bind(view:)` | Attach a view. The engine swaps the hosted `CALayer` per session (`AVPlayerLayer` or `AVSampleBufferDisplayLayer`), so a bound host needs no per-route branch. See note 2. |
 | `unbind(view:)` | Detach. The engine holds its views weakly, so this is for hosts that reuse one engine across surfaces. Unbinding the view the layer is on moves the layer to the most recently bound view still alive. |
 
-1. **`AetherEngine()`.** Several engines against one origin cost that origin one long-lived request each (see `maxConcurrentSourceRequests`). The audio-session category is declared off the main thread at the first load in the process, and left alone if the host already chose `.playback`. The engine never activates the session here: AVKit activates it per playback, and that is what lets tvOS negotiate the HDMI route (#24).
+1. **`DaxEngine()`.** Several engines against one origin cost that origin one long-lived request each (see `maxConcurrentSourceRequests`). The audio-session category is declared off the main thread at the first load in the process, and left alone if the host already chose `.playback`. The engine never activates the session here: AVKit activates it per playback, and that is what lets tvOS negotiate the HDMI route (#24).
 2. **`bind(view:)`.** The layer shows on the most recently bound view that is still alive. An earlier view stays a fallback until it is unbound or released. That keeps the picture when a surface is remounted by identity on the same engine (AE#536). Binding a view another engine held takes it over from that engine; this is the common case when a multiview grid reuses a view.
 
 ## Loading
@@ -709,7 +709,7 @@ try await player.reloadAtCurrentPosition()
 | `reloadAtCurrentPosition()` | `async throws`. Background reopen at the current position, keeping the options. See note 1 and [below](#reloading-at-the-current-position). |
 | `prepareForItemReplacement()` | One-shot. Keeps the current native `AVPlayerItem` attached until the next `load()` replaces it atomically. See note 2. |
 | `stop(resetDisplayCriteria:finalTeardown:)` | Ends the session: `state` becomes `.idle`, `startupProgress` becomes nil. See note 3. |
-| `AetherEngine.externalSubtitleTrackIDBase` | `100_000`. Synthetic ids of external subtitle tracks start here. |
+| `DaxEngine.externalSubtitleTrackIDBase` | `100_000`. Synthetic ids of external subtitle tracks start here. |
 
 1. **`reloadAtCurrentPosition()` with nothing to reload.** On a custom source it throws `sessionNotReloadable` when there is no session or the reader is forward-only (AE#526). On a URL source with no session it returns without doing anything. Read `sessionReloadRefusal` first to tell the two apart.
 2. **`prepareForItemReplacement()`** is for a host that mounts the engine's own player layer. Without it, that layer shows black across the nil-item gap of a foreground episode or playlist change. The next `load()` consumes it, `stop()` cancels it, and it has no effect when the outgoing session is not native. PiP hosts do not need it: an active PiP window already forces the handover (AE#158).
@@ -765,10 +765,10 @@ The probe functions read a source's metadata without starting a session. They ar
 
 | Symbol | Contract |
 | --- | --- |
-| `AetherEngine.probe(url:options:)` / `probe(source:options:)` | `nonisolated static throws -> SourceProbe`. Reads container and stream metadata, with no detail-pass decoder and no session. See note 1. |
-| `AetherEngine.probeDetectingAtmos(url:options:atmosDetection:)` / `probeDetectingAtmos(source:options:atmosDetection:)` | `probe` plus a bounded decode pass that settles E-AC-3 JOC for an Atmos badge. Always more expensive; never use it on the playback-start path. Decode-side failures degrade to "not confirmed" instead of throwing. Same as `probe(url:detecting: .atmos)`. |
-| `AetherEngine.probeDolbyVisionEnhancementLayer(url:options:)` | `nonisolated static throws -> DolbyVisionEnhancementLayer?`. Reads the first RPU's `el_type` for a details screen or badge, with no decode and no session. Synchronous and opens the source, so call it from a detached task or a background queue. See note 2. |
-| `AetherEngine.probe(url:options:detecting:atmosDetection:hdr10PlusDetection:)` / `probe(source:...)` | `probe` plus the opt-in passes named in `ProbeDetail`, over one demuxer. See note 3. |
+| `DaxEngine.probe(url:options:)` / `probe(source:options:)` | `nonisolated static throws -> SourceProbe`. Reads container and stream metadata, with no detail-pass decoder and no session. See note 1. |
+| `DaxEngine.probeDetectingAtmos(url:options:atmosDetection:)` / `probeDetectingAtmos(source:options:atmosDetection:)` | `probe` plus a bounded decode pass that settles E-AC-3 JOC for an Atmos badge. Always more expensive; never use it on the playback-start path. Decode-side failures degrade to "not confirmed" instead of throwing. Same as `probe(url:detecting: .atmos)`. |
+| `DaxEngine.probeDolbyVisionEnhancementLayer(url:options:)` | `nonisolated static throws -> DolbyVisionEnhancementLayer?`. Reads the first RPU's `el_type` for a details screen or badge, with no decode and no session. Synchronous and opens the source, so call it from a detached task or a background queue. See note 2. |
+| `DaxEngine.probe(url:options:detecting:atmosDetection:hdr10PlusDetection:)` / `probe(source:...)` | `probe` plus the opt-in passes named in `ProbeDetail`, over one demuxer. See note 3. |
 | `ProbeDetail` | `OptionSet`: `.atmos`, `.hdr10Plus`, `.hdrVivid`, `.dolbyVisionEnhancementLayer`. |
 | `HDR10PlusDetectionOptions` | Bounds for the HDR10+ / HDR Vivid packet scan (one pass for both): `maxPackets` (32), `maxBytes` (16 MiB), `timeBudget` (2 s). See note 4. |
 | `ProbeLimits` | Optional whole-probe controls: `maxInputBytes` (8 MiB), `maxPackets` (128), `maxPacketBytes` (2 MiB), `timeBudget` (5 s). Values must be nonnegative; the time budget must be finite. |
@@ -809,7 +809,7 @@ The probe functions read a source's metadata without starting a session. They ar
 ```swift
 let cancellation = ProbeCancellation()
 let worker = Task.detached {
-    try AetherEngine.probe(
+    try DaxEngine.probe(
         url: mediaURL, options: .init(httpHeaders: headers),
         detecting: [.hdr10Plus, .atmos],
         limits: .init(), cancellation: cancellation)
@@ -850,18 +850,18 @@ Cancelling the awaiting Swift task alone does not stop a synchronous probe; wire
 ### Warming a source before it is loaded
 
 ```swift
-await AetherEngine.prewarm(url: nextEpisodeURL, httpHeaders: headers)
+await DaxEngine.prewarm(url: nextEpisodeURL, httpHeaders: headers)
 ```
 
 A cold open costs time. On a non-fast-start MP4 it takes two to three sequential round trips before the first sample read. On a slow origin, waiting for the first byte of the data connection is the whole start time the viewer notices. A host whose UI knows what comes next can spend those seconds in advance.
 
 | Symbol | Contract |
 | --- | --- |
-| `AetherEngine.prewarm(url:httpHeaders:byteBudget:)` | `nonisolated static async -> SourcePrewarmReport`. Discardable. Fetches the opening bytes of a source the engine is not playing; the next `load()` of that exact URL adopts them instead of fetching. Needs no engine instance, audio session or layer, so a host warms while its player is still on the current item. Cancelling the task cancels the fetch and stores nothing. |
-| `AetherEngine.prewarmDualLayerDolbyVision()` | `nonisolated static async -> Bool`. Discardable. Compiles the Profile 7 FEL composer's Metal shaders now (about 300 ms cold), so the first composed frame does not wait for them. Once per process; safe to run during playback. False without the `DualLayerDolbyVision` trait, with no Metal device, or when the shaders fail to compile. |
-| `AetherEngine.isPrewarmed(url:)` | `nonisolated static -> Bool`. Whether that URL is warm right now, without consuming it. False again after the load that adopted it. |
-| `AetherEngine.discardPrewarmedSources()` | `nonisolated static`. Drops every warmed source, for a host leaving the context they were made for. |
-| `AetherEngine.defaultPrewarmByteBudget` | `8 * 1024 * 1024`. A byte budget, not a duration: a duration needs the bitrate, which is known only after the probe this tries to get ahead of. |
+| `DaxEngine.prewarm(url:httpHeaders:byteBudget:)` | `nonisolated static async -> SourcePrewarmReport`. Discardable. Fetches the opening bytes of a source the engine is not playing; the next `load()` of that exact URL adopts them instead of fetching. Needs no engine instance, audio session or layer, so a host warms while its player is still on the current item. Cancelling the task cancels the fetch and stores nothing. |
+| `DaxEngine.prewarmDualLayerDolbyVision()` | `nonisolated static async -> Bool`. Discardable. Compiles the Profile 7 FEL composer's Metal shaders now (about 300 ms cold), so the first composed frame does not wait for them. Once per process; safe to run during playback. False without the `DualLayerDolbyVision` trait, with no Metal device, or when the shaders fail to compile. |
+| `DaxEngine.isPrewarmed(url:)` | `nonisolated static -> Bool`. Whether that URL is warm right now, without consuming it. False again after the load that adopted it. |
+| `DaxEngine.discardPrewarmedSources()` | `nonisolated static`. Drops every warmed source, for a host leaving the context they were made for. |
+| `DaxEngine.defaultPrewarmByteBudget` | `8 * 1024 * 1024`. A byte budget, not a duration: a duration needs the bitrate, which is known only after the probe this tries to get ahead of. |
 | `SourcePrewarmReport` | `retainedBytes`, `contentLength`, `declined`, `isWarm`. `declined` is one sentence naming why nothing was retained; the engine logs it either way. |
 
 **What it fetches.** One ranged GET from byte zero, for the budget. A second one fetches the trailing object, but only where the head says the session will go looking for it. Two layouts do:
@@ -942,7 +942,7 @@ These all tear the pipeline down and reopen on the retained reader, not on a URL
 A fresh `AVIOContext` always starts its byte axis at 0, so the reader's cursor and that axis must agree. How they are made to agree depends on whether the source is live:
 
 - **VOD.** The reader is rewound to 0, and the axis starts there. The reopen re-reads the container header, then the backend seeks to the resume position.
-- **Live.** The reader stays exactly where the session left it, and the axis moves to the cursor instead (`[Demuxer] live reopen aligned to the reader's cursor at N bytes`). A live source keeps receiving during the rebuild, so a rewind would replay the host's whole delivered window. Measured on `aetherctl customio --live`: the rewind dropped the playhead from 41.5 s to 1.9 s and asked the host to re-deliver 15 MB, a 61 s window, at I/O speed. With the alignment, the rebuild becomes the same edge rejoin that `LiveReloadPolicy` performs on the URL branch.
+- **Live.** The reader stays exactly where the session left it, and the axis moves to the cursor instead (`[Demuxer] live reopen aligned to the reader's cursor at N bytes`). A live source keeps receiving during the rebuild, so a rewind would replay the host's whole delivered window. Measured on `daxctl customio --live`: the rewind dropped the playhead from 41.5 s to 1.9 s and asked the host to re-deliver 15 MB, a 61 s window, at I/O speed. With the alignment, the rebuild becomes the same edge rejoin that `LiveReloadPolicy` performs on the URL branch.
 
 The live case has one cost. The reopen re-probes the container from a byte offset in the middle of the stream, so the source must be joinable there. MPEG-TS resyncs on its own sync bytes and recovers within a GOP. A live reader that does not answer `seek(0, SEEK_CUR)` cannot be aligned to. It is rewound like a VOD source, and the engine says so instead of doing it silently.
 
@@ -1269,7 +1269,7 @@ It is per engine instance, so several engines at once can be told apart without 
 | `$activeVideoDecoder`, `$activeAudioDecoder` | The decoder names actually in use, for a stats overlay. This is the honest answer to "what is decoding this"; `playbackBackend` is not. See note 4. |
 | `$metadata` | `MediaMetadata` parsed at load (title / artist / album / cover). |
 | `$mediaChapters`, `$discChapters`, `$discTitles`, `$selectedDiscTitle` | Container chapters, and disc titles / chapters for DVD and Blu-ray ISO sources. |
-| `AetherEngine.displayCapabilities` | `static DisplayCapabilities`: `supportsHDR`, `supportsDolbyVision`, `supportsHDR10`, `supportsHLG` for the current display. See [Display capabilities](#display-capabilities). |
+| `DaxEngine.displayCapabilities` | `static DisplayCapabilities`: `supportsHDR`, `supportsDolbyVision`, `supportsHDR10`, `supportsHLG` for the current display. See [Display capabilities](#display-capabilities). |
 
 1. **`.profile7ToProfile81`** is a Profile 7 source played on a display presenting Dolby Vision. `$videoFormat` reads `.dolbyVision` and `$sourceDVProfile` keeps 7, so a label can say "P7 -> P8.1". The conversion drops the enhancement layer.
 2. **`$sourceVideoCodecName`.** The probe-free remote-HLS bypass maps it back from the item's video sample type, which is why it answers on every route. It answers a different question than `$activeVideoDecoder`: a codec has several decoders, and which one runs depends on the hardware.
@@ -1323,7 +1323,7 @@ It is per engine instance, so several engines at once can be told apart without 
 
 #### Display capabilities
 
-A settings screen reads `AetherEngine.displayCapabilities` instead of guessing from the device model.
+A settings screen reads `DaxEngine.displayCapabilities` instead of guessing from the device model.
 
 - **macOS:** the table comes from `AVPlayer.eligibleForHDRPlayback` (there is no per-mode API there) and does not claim Dolby Vision. `LoadOptions.panelPresentsDolbyVision` is for that.
 - **tvOS and iOS:** the per-mode table is `AVPlayer.availableHDRModes`, but since 6.82.0 it may only ADD. `supportsHDR10` and `supportsHLG` use eligibility as their minimum, because the table under-reports HLG over HDMI on a panel whose EDID advertises it (AE#459). Dolby Vision still comes from the table alone on those platforms, where it is measured correct in both directions.
@@ -1340,7 +1340,7 @@ A settings screen reads `AetherEngine.displayCapabilities` instead of guessing f
 | `selectAudioTrack(index:)` | Session-preserving reload, or an in-place switch on a software live session with a ring. `index` is `TrackInfo.id`. See [Switching audio tracks](#switching-audio-tracks). |
 | `audioShaping`, `setAudioShaping(_:)`, `$audioShapingState` | Shape the session's audio before it reaches the output (AE#923). See [Audio shaping](#audio-shaping). |
 | `normalizationGainDB`, `setNormalizationGain(_:)`, `normalizationGainReport` | Per-track loudness gain on audio-only sessions, lift included. See [Track loudness on audio-only sessions](#track-loudness-on-audio-only-sessions). |
-| `installAudioTap(channels:)`, `removeAudioTap()`, `audioTapHasDeliverySource`, `AetherEngine.audioTapFormat` | Opt-in decoded PCM, mono Float32 48 kHz with source-PTS stamps, off the render path. `channels` is an `AudioTapChannels`: `.downmix` (default) or `.dialogue` (the centre channel alone). See [the audio tap contract](#the-audio-tap-ends-with-its-session). |
+| `installAudioTap(channels:)`, `removeAudioTap()`, `audioTapHasDeliverySource`, `DaxEngine.audioTapFormat` | Opt-in decoded PCM, mono Float32 48 kHz with source-PTS stamps, off the render path. `channels` is an `AudioTapChannels`: `.downmix` (default) or `.dialogue` (the centre channel alone). See [the audio tap contract](#the-audio-tap-ends-with-its-session). |
 
 **`$audioTracks` on `.remoteBypass`** lists the audio tracks AVPlayer built for the item, normally just the one playing. They are read from their format descriptions:
 
@@ -1821,9 +1821,9 @@ If you need it, say so on the tracker instead of working around it.
 | Symbol | Notes |
 | --- | --- |
 | `videoGravity` | Fill mode of whichever layer is mounted (`AVPlayerLayer` or the software display layer). Settable; this is the aspect-fit / aspect-fill control. |
-| `AetherStillView`, `bindStillView(_:)`, `unbindStillView(_:)` | Holds the outgoing picture across the item swap of an audio switch, for a host that renders the native path through AVKit rather than `AetherPlayerView`. See [Held pictures across an audio switch](#held-pictures-across-an-audio-switch). An `AetherStillView` is also the surface for `holdOutgoingPicture(on:)`. |
+| `DaxStillView`, `bindStillView(_:)`, `unbindStillView(_:)` | Holds the outgoing picture across the item swap of an audio switch, for a host that renders the native path through AVKit rather than `DaxPlayerView`. See [Held pictures across an audio switch](#held-pictures-across-an-audio-switch). An `DaxStillView` is also the surface for `holdOutgoingPicture(on:)`. |
 | `heldPictureFrameWaitSeconds` | The longest a native audio switch waits for the outgoing frame it holds. Default 0.5 s. See [Held pictures across an audio switch](#held-pictures-across-an-audio-switch). |
-| `holdOutgoingPicture(on:)`, `releaseOutgoingPicture()` | Holds the outgoing picture on an `AetherStillView` the host places, across the host's own next `load()`, until the host releases it. For an episode change that shrinks and fades the old picture. See [Held pictures across an episode change](#held-pictures-across-an-episode-change). |
+| `holdOutgoingPicture(on:)`, `releaseOutgoingPicture()` | Holds the outgoing picture on an `DaxStillView` the host places, across the host's own next `load()`, until the host releases it. For an episode change that shrinks and fades the old picture. See [Held pictures across an episode change](#held-pictures-across-an-episode-change). |
 | `nativePlayerLayer` | The engine's own `AVPlayerLayer`, for a host building `AVPictureInPictureController` around a layer rather than around `currentAVPlayer`. |
 | `$softwarePiPSource` | `SoftwarePiPSource` for sample-buffer PiP on the software path. See [Picture in Picture on the software path](#picture-in-picture-on-the-software-path). |
 | `$softwareDisplaySize` | The rectangle the software path's picture is shown at: the coded size under the decoder's pixel aspect. It follows the stream (not latched), so a mid-stream resolution change reshapes it. nil on every other path. |
@@ -1846,7 +1846,7 @@ If you need it, say so on the tracker instead of working around it.
 
 ### Held pictures across an audio switch
 
-An audio-track switch swaps the item in place, and `replaceCurrentItem` blanks the player layer until the new item's first frame. The engine holds the outgoing picture over that gap on the bound `AetherStillView` (or, without one, on the bound `AetherPlayerView`).
+An audio-track switch swaps the item in place, and `replaceCurrentItem` blanks the player layer until the new item's first frame. The engine holds the outgoing picture over that gap on the bound `DaxStillView` (or, without one, on the bound `DaxPlayerView`).
 
 - **Placement.** The still view is transparent and takes no input. Place it above the video and below the host's controls, for example at the top of `AVPlayerViewController.contentOverlayView`, and set its `videoGravity` to the host player's fill.
 - **Software path.** It holds its renderer's last picture across the rebuild the same way.
@@ -1863,10 +1863,10 @@ An audio-track switch swaps the item in place, and `replaceCurrentItem` blanks t
 
 ### Held pictures across an episode change
 
-`holdOutgoingPicture(on:)` keeps the outgoing episode's picture on screen while the host loads the next one, on an `AetherStillView` the host gives it. The host can shrink and fade that view, and it decides when the picture comes down (AE#1113).
+`holdOutgoingPicture(on:)` keeps the outgoing episode's picture on screen while the host loads the next one, on an `DaxStillView` the host gives it. The host can shrink and fade that view, and it decides when the picture comes down (AE#1113).
 
 ```swift
-let tile = AetherStillView(frame: playerBounds)   // placed above the video, below the controls
+let tile = DaxStillView(frame: playerBounds)   // placed above the video, below the controls
 await engine.holdOutgoingPicture(on: tile)
 try await engine.load(url: nextEpisode, options: options)
 // Animate tile's frame and alpha. Start when the next item shows its first frame:
@@ -1905,7 +1905,7 @@ engine.releaseOutgoingPicture()   // once the fade is done
 - When `softwarePiPSource` becomes nil (the session ended), the engine stops the controller it made and resets `pictureInPictureActive` to false. A host with its own controller closes PiP at that point and treats `pictureInPictureActive` as false.
 - Any load on the software path ends PiP the same way, because each load builds a new display layer. (The native path hands the item over instead.)
 
-**Layer geometry.** While `pictureInPictureActive`, a bound `AetherPlayerView` sizes the display layer to the picture's rectangle for the active `videoGravity`. The PiP window copies the layer's own geometry, so this shapes the window.
+**Layer geometry.** While `pictureInPictureActive`, a bound `DaxPlayerView` sizes the display layer to the picture's rectangle for the active `videoGravity`. The PiP window copies the layer's own geometry, so this shapes the window.
 
 - `resizeAspect` and `resize`: the aspect-fit rectangle.
 - `resizeAspectFill`: the larger aspect-fill rectangle, clipped by the view.
@@ -1989,7 +1989,7 @@ The engine can own the system Now-Playing card (lock screen, Control Center, the
 | `deactivatesAudioSessionOnStop` | Off by default. See [The audio session](#the-audio-session). |
 | `rendererAudioSessionActivationEnabled` | Default `true`. See [Host-managed renderer audio activation](#host-managed-renderer-audio-activation). |
 | `nativeAudioSessionActivationEnabled` | Default `false`. Turn on for a host on the bare player layer. See [Native activation for hosts on the bare player layer](#native-activation-for-hosts-on-the-bare-player-layer-ae1110). |
-| `logTag` | A short name for this instance (`tile2`), carried by the `[SharedOutput]` lines and by a `[AetherEngine:<tag>] state=` line per transition. On a host that runs several engines at once, set it on every engine before `load()` (the tag is captured when the engine joins). |
+| `logTag` | A short name for this instance (`tile2`), carried by the `[SharedOutput]` lines and by a `[DaxEngine:<tag>] state=` line per transition. On a host that runs several engines at once, set it on every engine before `load()` (the tag is captured when the engine joins). |
 
 A host that opts into everything needs no MediaPlayer code of its own:
 
@@ -2067,7 +2067,7 @@ The centers are process-wide. The engine writes `MPNowPlayingInfoCenter.default(
 
 - **Route-sharing policy differs by platform (#116).** tvOS declares `.longFormAudio`, iOS declares `.default`. `.longFormAudio` marks the process as a long-form audio client. That pins `AVPictureInPictureController.isPictureInPicturePossible` to false for any PiP controller a host builds around the engine's player layer, which is why iOS does not use it. Hosts do not need to re-declare the session for PiP.
 - **Why not at launch (#24).** Activating at launch pins the route to whatever the HDMI link reports at that moment. With tvOS Continuous Audio Connection off, the link idles at stereo. The route would be negotiated to 2 channels and stay there, downmixing non-Atmos multichannel for the whole session.
-- **Who activates.** On the native video path the host's `AVPlayerViewController` activates the session per playback. The renderer paths (software decode, audio-only) activate it themselves, off the main actor (AE#538). A host that mounts the bare `AVPlayerLayer` (`nativePlayerLayer`, `AetherPlayerSurface`) instead of an `AVPlayerViewController` turns on `nativeAudioSessionActivationEnabled`, see below.
+- **Who activates.** On the native video path the host's `AVPlayerViewController` activates the session per playback. The renderer paths (software decode, audio-only) activate it themselves, off the main actor (AE#538). A host that mounts the bare `AVPlayerLayer` (`nativePlayerLayer`, `DaxPlayerSurface`) instead of an `AVPlayerViewController` turns on `nativeAudioSessionActivationEnabled`, see below.
 - **When a software video load activates (AE#1099).** After the play gate, the wait for the display mode switch, and before the first `play()` or the paused mount. On the native path AVKit's player view activates at `play()` (or the engine at the same point, with `nativeAudioSessionActivationEnabled` on), so both paths now negotiate the HDMI audio link with the panel already in its new mode. Before, the software path activated before it built its host, while the panel could still be switching. The silent Atmos stream that keeps a receiver in Atmos (`AtmosOutputActivator`) starts at the same point. A track reload has no play gate and still activates before its host is built. Audio-only loads activate before their host too.
 - **Stereo from the receiver.** An AVR that caches its HDMI EDID wrongly after standby can still report 2 channels and force a downmix. Power-cycling the receiver fixes it.
 - **Atmos is unaffected** either way: E-AC-3 with JOC ships as MAT 2.0 over a 2-channel carrier.
@@ -2091,7 +2091,7 @@ The centers are process-wide. The engine writes `MPNowPlayingInfoCenter.default(
 
 ### Native activation for hosts on the bare player layer (AE#1110)
 
-`nativeAudioSessionActivationEnabled` defaults to `false`. Set it to `true` before loading when the host shows the native path through the bare `AVPlayerLayer` (`AetherPlayerSurface`, `nativePlayerLayer`) instead of an `AVPlayerViewController`.
+`nativeAudioSessionActivationEnabled` defaults to `false`. Set it to `true` before loading when the host shows the native path through the bare `AVPlayerLayer` (`DaxPlayerSurface`, `nativePlayerLayer`) instead of an `AVPlayerViewController`.
 
 - **Why.** AVKit's player view activates the session at `play()`. Without that view the host had to activate on its own, and it had no good moment. Before `load()` is before the display mode switch, so the HDMI audio link could be negotiated mid-switch (what AE#1099 removed on the software path). A sink on `videoRoute` turning native lands after `play()` whenever the play gate does not wait.
 - **When.** After the play gate and before the first `play()` or the paused mount, on a fresh native load and on an in-place native reload. That is the same point the software path uses.
@@ -2113,7 +2113,7 @@ Two families: cache-backed stills from the active session (no second connection)
 | `vodScrubThumbnail(atSeconds:maxWidth:)`, `liveScrubThumbnail(atSessionSeconds:maxWidth:)` | The two variants, for callers that know which axis they hold. See note 2. |
 | `supportsCacheBackedStills` | True while the session can serve `scrubThumbnail` without a second connection. See below. |
 | `scrubPreviewFrame(atSeconds:refined:maxWidth:isCancelled:)` | The timestamped form of `scrubThumbnail`. See [Timestamped scrub frames](#timestamped-scrub-frames). |
-| `scrubPreviewDrawsInView`, `showScrubPreview(atSeconds:in:)`, `AetherScrubPreviewView`, `ScrubPreviewPlacement` | The scrub preview for Dolby Vision without a displayable base layer. See [Scrub previews for Dolby Vision Profile 5](#scrub-previews-for-dolby-vision-profile-5). |
+| `scrubPreviewDrawsInView`, `showScrubPreview(atSeconds:in:)`, `DaxScrubPreviewView`, `ScrubPreviewPlacement` | The scrub preview for Dolby Vision without a displayable base layer. See [Scrub previews for Dolby Vision Profile 5](#scrub-previews-for-dolby-vision-profile-5). |
 | `scrubPreviewSourceGeneration` | A fresh `UUID` on every teardown, distinct across engine instances, so a host can fence a preview that resolved after its source went away. |
 | `clearResidentPreviewFrames()` | Cancels in-flight resident previews and drops their cached approximations; playback media is untouched. |
 | `releaseScrubPreviewDecoders()` | Closes every still decoder and returns once they are closed. Call it when a scrub ends. Cached stills stay. See [Memory while scrubbing](#memory-while-scrubbing). |
@@ -2159,7 +2159,7 @@ A still decoder costs memory in proportion to the video's size. On an Apple TV 4
 This is the scrub preview for Dolby Vision without a displayable base layer (Profile 5, AV1 Profile 10.0) on a native VOD session. Its base layer is IPT-PQ, and no still API applies the RPU (the Dolby Vision metadata), so no `CGImage` of it can be correct. Only the system compositor colours it right.
 
 - `scrubPreviewDrawsInView` is true for such a session in a build without the `DolbyVisionStillReshaping` trait. With the trait, the session serves reshaped stills through `scrubThumbnail` (and the still ladder and I-frame rendition), and `scrubPreviewDrawsInView` stays false.
-- `showScrubPreview(atSeconds:in:)` takes the same playlist/output seconds as `scrubThumbnail`. It cuts the keyframe that opens the plan segment holding that time into a standalone one-sample fMP4. It then shows it in the `AetherScrubPreviewView`, through that view's own muted `AVPlayer`.
+- `showScrubPreview(atSeconds:in:)` takes the same playlist/output seconds as `scrubThumbnail`. It cuts the keyframe that opens the plan segment holding that time into a standalone one-sample fMP4. It then shows it in the `DaxScrubPreviewView`, through that view's own muted `AVPlayer`.
 - **Inside the resident window** the keyframe comes from the segment cache, with no second connection.
 - **Outside it**, the engine reads that keyframe from the source with a side demuxer of its own, as the I-frame rendition reads its entries (seek to the segment's start, one packet, nothing decoded). See the note below.
 - The result is a `ScrubPreviewPlacement`: `actualSeconds` of the keyframe on screen and the `validRange` of its segment.
@@ -2257,14 +2257,14 @@ A certificate the host does not accept still reaches the host as `PlaybackErrorK
 
 | Symbol | Notes |
 | --- | --- |
-| `AetherEngine.version` | The engine release this source descends from, as the string a published tag carries. See note 1. |
+| `DaxEngine.version` | The engine release this source descends from, as the string a published tag carries. See note 1. |
 | `diagnostics.liveTelemetry` | 1 Hz `LiveTelemetry?` snapshot while playing or paused, nil while idle. See [Live telemetry](#live-telemetry). |
 | `LiveTelemetry.softwareCacheSeekHits`, `softwareCacheSeekMisses`, `softwareCacheSourceEpoch` | Optional cumulative counters of the software-VOD packet cache. `nil` on other paths. See note 2. |
 | `LiveTelemetry.objectAudio` | An `ObjectAudioActivity` while `objectAudioRendering` plays TrueHD Atmos or DTS:X. See [Live telemetry](#live-telemetry). |
 | `diagnostics.sessionCacheStatus` | The VOD session cache's budget and state. See [Session cache budget and status](#session-cache-budget-and-status). |
 | `EngineLog.handler` | Mirror every info-level line into a host capture path. Fires on whatever thread emitted the line, so it must be thread-safe and non-blocking. |
 | `EngineLog.structuredHandler` | `handler` with each line's `Category` and `Level` passed along (AE#897). For a log viewer that files or filters lines by subsystem. See note 3. |
-| `EngineLog.subsystem`, `EngineLog.Category` | `de.superuser404.AetherEngine`, one category per subsystem: `engine`, `ffmpeg`, `session`, `muxer`, `demux`, `hls.server`, `audio.bridge`, `sw.playback`, `scrub`. These are the raw values Console.app filters on. In Swift, three cases are spelled differently: `.hlsServer`, `.audioBridge`, `.swPlayback`. |
+| `EngineLog.subsystem`, `EngineLog.Category` | `com.daxengine.DaxEngine`, one category per subsystem: `engine`, `ffmpeg`, `session`, `muxer`, `demux`, `hls.server`, `audio.bridge`, `sw.playback`, `scrub`. These are the raw values Console.app filters on. In Swift, three cases are spelled differently: `.hlsServer`, `.audioBridge`, `.swPlayback`. |
 | `EngineLog.Level` | `.info` reaches os_log and the host handler. `.verbose` is a per-segment trace and reaches os_log's debug level **only**, never the handler, so a mirrored stream stays readable. Read the verbose lines with `log stream --level debug`. |
 | `EngineLog.registerSecret(_:)`, `EngineLog.unregisterSecret(_:)`, `EngineLog.redacted(_:)` | Name a value that must never be logged. See [Log redaction](#log-redaction). |
 | `EngineLog.emit(_:category:level:)` | Emit a host line into the same stream, for a host that wants its own events interleaved with the engine's. |
@@ -2272,7 +2272,7 @@ A certificate the host does not accept still reaches the host as `PlaybackErrorK
 | `activeProducerShiftSeconds`, `frameAhead`, `clockLeadSeconds` | Divergence diagnostics for tracing a clock that disagrees with the picture. Not for production playback logic. |
 | `nativeItemReading()` -> `NativeItemReading?` | AE#509. The native item's own account of itself. See below. |
 
-1. **`AetherEngine.version`.** SwiftPM resolves a package to a revision, not a tag, so an About panel or a diagnostic log header has nothing else to name the engine with. Between releases, and under a pin on an unreleased commit, it names the last published version the checkout descends from.
+1. **`DaxEngine.version`.** SwiftPM resolves a package to a revision, not a tag, so an About panel or a diagnostic log header has nothing else to name the engine with. Between releases, and under a pin on an unreleased commit, it names the last published version the checkout descends from.
 2. **Software cache counters.** A hit repositions the retained consumer cursor without changing the source epoch; a miss repositions the demuxer and advances the epoch. On software VOD, `cachedBytes` includes the retained compressed packet records. That is separate from the decoded `displayCushionSeconds` and from the underlying byte-reader window.
 3. **`structuredHandler`.** Without it, a viewer has to guess from the `[Prefix]` at the start of the text, which is a convention, not API, and missing on some lines. It gets the same redacted lines, in the same order, with the same threading rules. It is independent of `handler`: install both and each gets every line. The level is always `.info` today, because `.verbose` never reaches a host handler.
 
@@ -2425,7 +2425,7 @@ A failed analysis adds `; find_stream_info failed (<code>)` after those fields. 
 - Recovery turns on the same sampling. It ignores unavailable or stale observations and the modes above, and uses the same bounded repair at the current position as missing-layer recovery.
 - Short gaps are only observed. Recovery does not promise to rebuild source pictures that never arrived.
 - It is re-armed by healthy decoded progress, not by a brief readiness flag after a swap.
-- The `aetherctl play --native-video-frame-recovery` flag exercises the same policy.
+- The `daxctl play --native-video-frame-recovery` flag exercises the same policy.
 - `ReplayVideoBoundary` logs counts of damaged, replaced and unreplaced pictures at confirmed seams, separately from the number of duplicates removed. `superseded` counts conflicting unflagged copies resolved within the verified pending batch. `untimed` counts unpositioned fragments discarded from the held damaged boundary. Unrelated source timestamp resets do not trigger this.
 
 **Native presentation recovery** is also turned on by `nativeVideoFrameRecovery` (off by default). It watches the player layer's readiness.
@@ -2488,9 +2488,9 @@ Both are per session, not a process-wide total. Two players with a 256 MiB cap c
 
 `LoadOptions.retainsSessionCacheAfterStop` (AE#1095) is for the viewer who leaves a title to its detail page and presses Resume a few minutes later. Without it `stop()` deletes the session's segments within a second, and the reopen fetches them again. With it the segments stay on disk, and the next `load()` of the same source serves them from there and fetches only what is missing. Off by default, and then nothing changes.
 
-Measured with `aetherctl play --host-calls stopreopen@25` on a 1080p MKV from an origin with 150 ms per response and 4 MB/s: the clock moved 0.71 to 0.81 s after the reopen, against 3.66 to 3.70 s without the option (three runs each).
+Measured with `daxctl play --host-calls stopreopen@25` on a 1080p MKV from an origin with 150 ms per response and 4 MB/s: the clock moved 0.71 to 0.81 s after the reopen, against 3.66 to 3.70 s without the option (three runs each).
 
-**What is kept.** At most one stopped session per process, in its own directory under `aether-segments/`, for as long as the process lives. Parking adds no disk writes: the files are moved, not copied. The embedded subtitles the session had read stay in RAM with it (kilobytes for text, at most the subtitle store's own caps for bitmap tracks).
+**What is kept.** At most one stopped session per process, in its own directory under `daxengine-segments/`, for as long as the process lives. Parking adds no disk writes: the files are moved, not copied. The embedded subtitles the session had read stay in RAM with it (kilobytes for text, at most the subtitle store's own caps for bitmap tracks).
 
 **When it is reused.** Only when all of these hold. Anything else deletes the kept session, and the load runs as it does today.
 
@@ -2508,13 +2508,13 @@ The new session takes the kept segments below the first one missing at or after 
 
 - A `load()` of any other source, or a load without the option.
 - The end of the process. After a crash or a kill, the stale sweep of the next session takes it an hour later.
-- `AetherEngine.discardRetainedSessionCache()`, for a host that knows the viewer will not return (signed out, switched profile). `AetherEngine.retainedSessionCacheBytes` reports the size, 0 when nothing is kept.
+- `DaxEngine.discardRetainedSessionCache()`, for a host that knows the viewer will not return (signed out, switched profile). `DaxEngine.retainedSessionCacheBytes` reports the size, 0 when nothing is kept.
 
 **What never keeps a session.** Only the host's own `stop()` parks. An internal reload, a reroute, an audio switch, the next `load()` while playing, and a session that ended in `.error` delete the cache as before, so a reopen after a failure never gets the segments it may have failed on. Live, custom IO, `sequentialOrigin`, `nativeRemoteHLS` and the software path never park.
 
 ### Per-frame benchmark
 
-`AetherEngine.runPerFrameBenchmarks(iterations:width:height:)` times the software path's work around each decoded frame on the device it runs on, and returns a `PerFrameBenchmarkReport` (device, OS, picture size, one `PerFrameBenchmarkResult` per case with min, median, p95, p99 and max in microseconds). Both are `Codable`, so a report can be saved and compared with a later build: `report.regressions(against: baseline, tolerance: 0.2)` returns one `PerFrameBenchmarkRegression` (case `name`, `reason`) per case that got slower than the tolerance and `PerFrameBenchmarkReport.regressionFloorMicroseconds`, or that ran in the baseline and is skipped or missing now. `width` and `height` set the picture of the metadata and frame chain cases; the upscale cases use fixed 480p, 720p and 1080p sources for a 3840x2160 display. It plays nothing and needs no session; call it on the main actor, away from playback, because it keeps the CPU, GPU and Neural Engine busy for several seconds (each VT super-resolution session takes about 4 s to start on an Apple TV). The cases and the regression rule are in [cli.md › bench](cli.md#bench).
+`DaxEngine.runPerFrameBenchmarks(iterations:width:height:)` times the software path's work around each decoded frame on the device it runs on, and returns a `PerFrameBenchmarkReport` (device, OS, picture size, one `PerFrameBenchmarkResult` per case with min, median, p95, p99 and max in microseconds). Both are `Codable`, so a report can be saved and compared with a later build: `report.regressions(against: baseline, tolerance: 0.2)` returns one `PerFrameBenchmarkRegression` (case `name`, `reason`) per case that got slower than the tolerance and `PerFrameBenchmarkReport.regressionFloorMicroseconds`, or that ran in the baseline and is skipped or missing now. `width` and `height` set the picture of the metadata and frame chain cases; the upscale cases use fixed 480p, 720p and 1080p sources for a 3840x2160 display. It plays nothing and needs no session; call it on the main actor, away from playback, because it keeps the CPU, GPU and Neural Engine busy for several seconds (each VT super-resolution session takes about 4 s to start on an Apple TV). The cases and the regression rule are in [cli.md › bench](cli.md#bench).
 
 ## Optional components
 
@@ -2522,7 +2522,7 @@ Five parts of the engine are compiled only with their package trait, all off by 
 
 | Symbol | Notes |
 | --- | --- |
-| `AetherEngine.OptionalComponent` | `CaseIterable`. Cases: `.trueHDObjectAudio`, `.dtsxObjectAudio` (`objectAudioRendering` per codec), `.dualLayerDolbyVision` (`preferDualLayerDolbyVision`), `.dolbyVisionStillReshaping` (stills of Dolby Vision Profile 5 / AV1 Profile 10.0 sources), `.dolbyVisionFelCurves` (the FEL curve fold, below). |
+| `DaxEngine.OptionalComponent` | `CaseIterable`. Cases: `.trueHDObjectAudio`, `.dtsxObjectAudio` (`objectAudioRendering` per codec), `.dualLayerDolbyVision` (`preferDualLayerDolbyVision`), `.dolbyVisionStillReshaping` (stills of Dolby Vision Profile 5 / AV1 Profile 10.0 sources), `.dolbyVisionFelCurves` (the FEL curve fold, below). |
 | `OptionalComponent.isBuiltIn` | Whether this build carries the component. Fixed for the process; hide a toggle whose component reads false. |
 | `OptionalComponent.traitName` | The package trait that compiles it, for a diagnostics screen. |
 
@@ -2691,7 +2691,7 @@ Neither live startup option (`liveStartupGraceSeconds`, `liveStartupSingleSegmen
 | `nativeVideoFrameRecovery` | false | Bounded recovery when native output stops advancing. See [Native video frame diagnostics and recovery](#native-video-frame-diagnostics-and-recovery). |
 
 - **`preferredDecodePath`.** The override applies to this session only and costs the source nothing: seeks, the audio switch and the title switch all keep working. It is the way out for the formats `VTCapabilityProbe` deliberately cannot classify, and for live H.264 / HEVC, which never reaches that check at all. On an `audioOnly` session it sends the audio to the FFmpeg host instead of AVPlayer.
-- **`escalatesToSoftwarePath`** covers two cases: a native session AVPlayer refuses over the media itself (`CoreMediaErrorDomain`), and a live join without an entry point the native route can open (`AetherEngine.LiveJoin`, AE#627).
+- **`escalatesToSoftwarePath`** covers two cases: a native session AVPlayer refuses over the media itself (`CoreMediaErrorDomain`), and a live join without an entry point the native route can open (`DaxEngine.LiveJoin`, AE#627).
 
 ### Session
 
@@ -2785,7 +2785,7 @@ Matroska carries the fonts of its ASS subtitles as attachments, tens of megabyte
 - It suits a host that renders text subtitles itself, or does without the embedded fonts. A host that renders ASS with them (see [formats.md › Authored ASS styling](formats.md#authored-ass-styling)) leaves it off.
 - Other containers are unaffected.
 - Correctable through `reloadAtCurrentPosition(applying:)` on a URL source, which re-runs `load()`.
-- `AetherEngine.probe(...)` honours it too (AE#1029). Without it, a probe of a Matroska file pays for the whole attachment set, so a probe under a `ProbeLimits.maxInputBytes` smaller than the fonts stops with `ProbeError.inputLimit` instead of answering from the header. With it, `SourceProbe.metadata` has no Matroska cover image.
+- `DaxEngine.probe(...)` honours it too (AE#1029). Without it, a probe of a Matroska file pays for the whole attachment set, so a probe under a `ProbeLimits.maxInputBytes` smaller than the fonts stops with `ProbeError.inputLimit` instead of answering from the header. With it, `SourceProbe.metadata` has no Matroska cover image.
 
 #### `readsContainerAttachmentsAtOpen`
 
@@ -2821,7 +2821,7 @@ Per route:
 Renders TrueHD Atmos and DTS:X with heights (#731). Needs a build with the `TrueHDObjectAudio` / `DTSXObjectAudio` package traits (off by default, [Installation › Optional components](installation.md#optional-components)).
 
 - Without a codec's trait, the option is accepted, but that codec keeps `audioBridgeMode` (the channel bridge), and the automatic audio pick does not prefer it.
-- `AetherEngine.OptionalComponent` tells a host which codecs a build renders.
+- `DaxEngine.OptionalComponent` tells a host which codecs a build renders.
 
 **Values.**
 
@@ -3001,7 +3001,7 @@ Lets a source's own HDR10+ win over the `forceDolbyVisionOnNonDVDisplay` route. 
 
 Many Profile 8.1 remuxes also carry HDR10+ in their HDR10 base layer. The forced route hands the panel composed HDR10, so that HDR10+ never arrives. With this option on, such a source keeps the native Profile 8.1 route, and an HDR10+ panel gets the base layer with its HDR10+ metadata. A source without HDR10+ still takes the forced route.
 
-- **How the engine knows.** The load reads the first video packets before it picks the route (`[AetherEngine] Sodalite#245 HDR10+ head scan: found / none` in the log). Most of them are already queued from stream analysis, so it rarely costs a read. A seekable VOD only: a live load keeps the forced route.
+- **How the engine knows.** The load reads the first video packets before it picks the route (`[DaxEngine] Sodalite#245 HDR10+ head scan: found / none` in the log). Most of them are already queued from stream analysis, so it rarely costs a read. A seekable VOD only: a live load keeps the forced route.
 - **Why it is the host's call.** tvOS cannot report whether the panel takes HDR10+ (`AVPlayer.HDRMode` has no such value). On a panel with static HDR10 only, this option gives up the Dolby Vision composition for exactly the sources that carry HDR10+.
 - **Scope.** Read only where the forced route would apply: no Dolby Vision on the display, HEVC Profile 8.1 or 7, `dolbyVisionHandling == .automatic`.
 - A tuning field. A rebuild through `reloadAtCurrentPosition(applying:)` also counts HDR10+ that playback has seen since, so turning it on mid-session takes effect.
@@ -3064,7 +3064,7 @@ Which route composes a Profile 7 FEL picture once `preferDualLayerDolbyVision` h
 
 **Platforms.** Compiled for macOS, tvOS and iOS. Only macOS has been run. tvOS and iOS compile and the route can be selected, but it has not been run on a device.
 
-**Drawing.** The route draws in the engine's `AetherPlayerView`.
+**Drawing.** The route draws in the engine's `DaxPlayerView`.
 
 - A host that puts `nativePlayerLayer` into its own view sees no picture from it (the property is nil while the route runs).
 - Picture in Picture is not offered on this route (`nativePlayerLayer` is nil and there is no `softwarePiPSource`), so a host cannot build a window that would be blank.
@@ -3270,7 +3270,7 @@ So correcting it through `reloadAtCurrentPosition(applying:)` does nothing. Call
 | `ObjectAudioActivity` | `layout`, `objects`, `activeObjects`, `elevatedObjects`, `heightChannels`: what object audio is doing, as `LiveTelemetry.objectAudio`. |
 | `PlaybackErrorInfo` | Published as `$errorInfo` beside a `.error` state. Fields under [The message is a payload, `errorInfo` is the key](#the-message-is-a-payload-errorinfo-is-the-key). |
 | `PlaybackErrorKind` | The stable token inside it. Every kind, and the ones that need their own handling: [`PlaybackErrorKind`](#playbackerrorkind). |
-| `DisplayCapabilities`, `StartupProgress`, `SeekEvent`, `PresentationAxisMap`, `NativeVideoFrameTime`, `SoftwareVideoFrameTime`, `SoftwarePiPSource`, `SystemCaptionRequest`, `AetherEngineError`, `HLSIngestError` | Covered in their sections above. |
+| `DisplayCapabilities`, `StartupProgress`, `SeekEvent`, `PresentationAxisMap`, `NativeVideoFrameTime`, `SoftwareVideoFrameTime`, `SoftwarePiPSource`, `SystemCaptionRequest`, `DaxEngineError`, `HLSIngestError` | Covered in their sections above. |
 | `LiveDVRLimits`, `SoftwareDVRRetentionOptions` | The live DVR lease and the software spool's opt-in bounds; covered in [Live and DVR](#live-and-dvr). |
 | `ScrubFrame` | `image`, `actualSeconds`, `refined`, `validRange`. Returned by `scrubPreviewFrame`. |
 | `BoundedStillFrame` | `image`, `actualSeconds`. nil `actualSeconds` means the decoded frame carried no PTS, so the caller labels the requested time rather than claiming a measured one. |
@@ -3315,8 +3315,8 @@ These are public for the CLI, the test suite, or a diagnostic overlay, and are o
 - **Test hooks**: `setForceSoftwarePathForTesting`, `setForceAudioPipelineFailureForTesting`, `setForceMasterPlaylistForTesting`, `setSourceThrottleKbpsForTesting`, `setSoftwareBackgroundAudioOnlyForTesting`, `softwareVideoFramesEnqueuedForTesting`, `invalidateSoftwareVideoSessionForTesting`, `setLargeAllocationCensusEnabled`, `forceStalledConsumerReloadForTesting`, `stallRendererClockForTesting`, `rendererClockRateForTesting`.
 - **`FrameExtractor`'s yield policy** (`shouldYield`, `yieldMinForwardBufferSeconds`, `yieldHealthyTicksRequired`): internal tuning, public so the tests can pin it.
 - **`playbackBackend`**: the internal rendering backend, exposed read-only for overlays. Hosts must not branch on it; `videoRoute` is the surface that answers the same question honestly.
-- **`HLSVideoEngine`** and its `DiagnosticStats`: the loopback session's own machinery, public because `aetherctl` drives it directly. (Its `sessionCacheStatus()` is described under [Session cache budget and status](#session-cache-budget-and-status).)
-- **`DiscInspection`**, `DoviRpuConverter` and its probe, `VideoNALFraming`, `AudioTapProbe`, `SoftwareDecodeProbeResult`: reproduction and inspection tools behind `aetherctl` subcommands. `VideoNALFraming` is the framing argument of that converter: `.annexB` for start-code delimited NAL units as in MPEG-TS, `.lengthPrefixed(size:)` for the 1 to 4 byte length prefixes of MP4 and Matroska, read from the avcC/hvcC record. The wrong one does not fail; it finds nothing.
+- **`HLSVideoEngine`** and its `DiagnosticStats`: the loopback session's own machinery, public because `daxctl` drives it directly. (Its `sessionCacheStatus()` is described under [Session cache budget and status](#session-cache-budget-and-status).)
+- **`DiscInspection`**, `DoviRpuConverter` and its probe, `VideoNALFraming`, `AudioTapProbe`, `SoftwareDecodeProbeResult`: reproduction and inspection tools behind `daxctl` subcommands. `VideoNALFraming` is the framing argument of that converter: `.annexB` for start-code delimited NAL units as in MPEG-TS, `.lengthPrefixed(size:)` for the 1 to 4 byte length prefixes of MP4 and Matroska, read from the avcC/hvcC record. The wrong one does not fail; it finds nothing.
 - **`HLSLiveIngestReader`'s internals** (`terminalError`, `upstreamTargetDuration`, `observedLiveCadenceSeconds`, `closedLiveCadenceSeconds`, `upstreamSegmentDurationSeconds`, `companionAudioReader`): fixture and diagnostic reads. `closedLiveCadenceSeconds` and `upstreamSegmentDurationSeconds` are the measured values the served TARGETDURATION is sealed from (AE#447). `upstreamTargetDuration` is the upstream's own claim, reported in the seal line; nothing is derived from it.
 - **`SubtitleChannel`**: the primary / secondary selector on the engine's internal subtitle routing. No public signature takes one; a host picks the channel by calling the primary or the secondary method.
 
@@ -3324,7 +3324,7 @@ These are public for the CLI, the test suite, or a diagnostic overlay, and are o
 
 - **Dolby Vision Profile 7 FEL tooling.** The host surface of the FEL route is `LoadOptions.preferDualLayerDolbyVision` and, in `SessionReloadRefusal`, the case `.dualLayerRouteNeedsFreshLoad`. See [Dolby Vision FEL](dolby-vision-fel.md) and [CLI](cli.md).
 
-  | API | `aetherctl` | Availability |
+  | API | `daxctl` | Availability |
   | --- | --- | --- |
   | `FelProbeResult` / `felDecodeProbe` | `feltest` | |
   | `felResidualEnabled` | `play --cycle-el` | |

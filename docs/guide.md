@@ -1,6 +1,6 @@
 # Host guide
 
-This guide shows how to build a player on AetherEngine, in the order you build one: first frame, state, tracks, tvOS setup, live TV, custom sources, then the optional parts. Each section shows the code first and explains it after.
+This guide shows how to build a player on DaxEngine, in the order you build one: first frame, state, tracks, tvOS setup, live TV, custom sources, then the optional parts. Each section shows the code first and explains it after.
 
 "Host" means your app: the code that owns the engine and draws the controls. The complete API, including every contract the host must answer, is in [api.md](api.md). Installing the package is in [installation.md](installation.md).
 
@@ -19,21 +19,21 @@ This guide shows how to build a player on AetherEngine, in the order you build o
 The fastest start is the sample. [`Examples/MinimalPlayer`](../Examples/MinimalPlayer/MinimalPlayerApp.swift) is a complete SwiftUI player with a transport bar, in one file. Copy it into a new tvOS, iOS or macOS app, point it at a URL and run. The core of it:
 
 ```swift
-import AetherEngine
+import DaxEngine
 import SwiftUI
 
 struct PlayerScreen: View {
-    let player: AetherEngine   // one engine for the app's lifetime: `try AetherEngine()`
+    let player: DaxEngine   // one engine for the app's lifetime: `try DaxEngine()`
     let videoURL: URL
 
     var body: some View {
-        AetherPlayerSurface(engine: player)
+        DaxPlayerSurface(engine: player)
             .task { try? await player.load(url: videoURL) }   // plays on its own: `autoplay` defaults to true
     }
 }
 ```
 
-In UIKit or AppKit, create an `AetherPlayerView`, pass it to `player.bind(view:)`, then call `load`.
+In UIKit or AppKit, create an `DaxPlayerView`, pass it to `player.bind(view:)`, then call `load`.
 
 Three rules to start with:
 
@@ -56,7 +56,7 @@ Three samples ship in `Examples/`:
 
 - [`MinimalPlayer/`](../Examples/MinimalPlayer/MinimalPlayerApp.swift): the single-file SwiftUI player above.
 - [`LiveHost/`](../Examples/LiveHost/LiveChannelHost.swift): the live-TV rules no compiler checks for you. It shows the `liveSourceReset` retune and its guard, the `CancellationError` out of a replaced `load`, and an audio tap that ends with its session.
-- [`DemoPlayerMac/`](../Examples/DemoPlayerMac/README.md): a standalone macOS app for testers. Drop a file on the window and it plays. A notarized universal `.dmg` is attached to every [GitHub Release](https://github.com/superuser404notfound/AetherEngine/releases/latest).
+- [`DemoPlayerMac/`](../Examples/DemoPlayerMac/README.md): a standalone macOS app for testers. Drop a file on the window and it plays. A notarized universal `.dmg` is attached to every [GitHub Release](https://github.com/daxplayer19-collab/DaxEngine/releases/latest).
 
 ## Loading
 
@@ -385,7 +385,7 @@ AVKit's automatic criteria (`appliesPreferredDisplayCriteriaAutomatically = true
 2. It waits up to about 2 s for the switch to start and settle. A VOD load keeps producing segments meanwhile; a live load waits behind it.
 3. `play()` is then held until the switch ends. `isAwaitingDisplaySwitch` is true during that hold.
 
-`displayCriteriaOwner` has three values ([AE#842](https://github.com/superuser404notfound/AetherEngine/issues/842)):
+`displayCriteriaOwner` has three values (AE#842 (upstream issue #842)):
 
 | Owner | Who writes the criteria | Pick it when |
 | --- | --- | --- |
@@ -401,20 +401,20 @@ AVKit's automatic criteria (`appliesPreferredDisplayCriteriaAutomatically = true
 
 An assertion only ever adds a capability, so neither flag can hide one the system reports. A wrong one is cheap: it costs a single in-place fallback to another media playlist (`-11868` / `-11848`) at the same position, not the item.
 
-- **`panelIsInHDRMode`** is combined (OR) with the engine's own reading of the display's HDR headroom (EDR). That reading only answers around a change of dynamic range. An Apple TV whose output is locked to HDR never makes that change, so without the flag it reads as an SDR panel forever ([#459](https://github.com/superuser404notfound/AetherEngine/issues/459)).
-- **`panelPresentsDolbyVision`** covers what the engine cannot observe at all on macOS. There is no `AVPlayer.availableHDRModes` there, and the HDR eligibility check answers for HDR10 and HLG but not for Dolby Vision ([#493](https://github.com/superuser404notfound/AetherEngine/issues/493)).
+- **`panelIsInHDRMode`** is combined (OR) with the engine's own reading of the display's HDR headroom (EDR). That reading only answers around a change of dynamic range. An Apple TV whose output is locked to HDR never makes that change, so without the flag it reads as an SDR panel forever (#459 (upstream issue #459)).
+- **`panelPresentsDolbyVision`** covers what the engine cannot observe at all on macOS. There is no `AVPlayer.availableHDRModes` there, and the HDR eligibility check answers for HDR10 and HLG but not for Dolby Vision (#493 (upstream issue #493)).
 
 **What `panelPresentsDolbyVision` still changes.** Dolby Vision comes in numbered profiles (5, 7, 8.1, 8.4 and so on), which package the picture differently.
 
 - For a Profile 5, 8.1 or 8.4 source it changes nothing in the packaging. Since 6.72.0 / 6.73.0 those serve the same manifests and segments with or without the claim.
 - It still gates three things: the Profile 7 to 8.1 conversion, the AV1 Dolby Vision record, and HDR readiness on the route.
-- The `-15628` stall that an HDR10-only panel once showed on Dolby Vision packaging ([#4](https://github.com/superuser404notfound/AetherEngine/issues/4)) did not reproduce on tvOS 26.6.
+- The `-15628` stall that an HDR10-only panel once showed on Dolby Vision packaging (#4 (upstream issue #4)) did not reproduce on tvOS 26.6.
 
 **`attemptsHDRMasterOnUnprovenPanel`** (default `true`) is the engine's own answer to the unreliable headroom reading. On an HDR-capable display whose current mode is unknown, it serves the HDR version anyway and lets AVFoundation accept or refuse it. A refusal costs one in-place fallback, once per process.
 
 **Dolby Vision on a TV without it.** `forceDolbyVisionOnNonDVDisplay` is **experimental** and off by default.
 
-- What it does: it serves a Profile 8.1 (or converted Profile 7) source as Profile 5. AVPlayer then composes the Dolby Vision picture itself, instead of handing the TV only the HDR10 base layer ([#455](https://github.com/superuser404notfound/AetherEngine/issues/455)).
+- What it does: it serves a Profile 8.1 (or converted Profile 7) source as Profile 5. AVPlayer then composes the Dolby Vision picture itself, instead of handing the TV only the HDR10 base layer (#455 (upstream issue #455)).
 - The risk: a tvOS build that reads the base layer's colours from the profile field would show a green / violet cast.
 - Asserting `panelPresentsDolbyVision` turns it off.
 - A file that also carries HDR10+ loses that HDR10+ on this route. On an HDR10+ TV, also set `preferHDR10PlusOverForcedDolbyVision`, and such a file keeps its HDR10+ (Sodalite#245).
@@ -425,7 +425,7 @@ Details in [api.md › forceDolbyVisionOnNonDVDisplay](api.md#forcedolbyvisionon
 
 **Back-to-back `load()` calls keep the TV in its mode.** The applied criteria carry across the seam. A follow-up in the same mode (a Dolby Vision episode after a Dolby Vision episode) overwrites them in place with one handshake, instead of bouncing the TV through SDR.
 
-If your app calls `stop()` between items, use `stop(resetDisplayCriteria: false)` for the same result ([#128](https://github.com/superuser404notfound/AetherEngine/pull/128)). The plain `stop()` returns the TV to its default mode, which is right when leaving playback for the app UI.
+If your app calls `stop()` between items, use `stop(resetDisplayCriteria: false)` for the same result (#128 (upstream issue #128)). The plain `stop()` returns the TV to its default mode, which is right when leaving playback for the app UI.
 
 Audio-only sessions and hosts that turned the engine's criteria off clear leftover criteria automatically.
 
@@ -433,9 +433,9 @@ Audio-only sessions and hosts that turned the engine's criteria off clear leftov
 
 **If your app plays no audio of its own, set `engine.deactivatesAudioSessionOnStop = true`.**
 
-The background: the engine sets the audio session category at the first load, but by default never activates the session on the native path. AVKit activates it for each playback, and that is what lets tvOS negotiate the HDMI audio route ([#24](https://github.com/superuser404notfound/AetherEngine/issues/24)). So by default the engine never releases it either.
+The background: the engine sets the audio session category at the first load, but by default never activates the session on the native path. AVKit activates it for each playback, and that is what lets tvOS negotiate the HDMI audio route (#24 (upstream issue #24)). So by default the engine never releases it either.
 
-**If you show the native path through `AetherPlayerSurface` (the bare player layer), set `engine.nativeAudioSessionActivationEnabled = true`.** Without an `AVPlayerViewController` nobody activates the session at `play()`, and your app has no good moment of its own. Before `load()` is too early, the TV has not switched modes yet. With the flag on, the engine activates after that switch and right before `play()`, the same point the software path uses. Details in [the API reference](api.md#native-activation-for-hosts-on-the-bare-player-layer-ae1110).
+**If you show the native path through `DaxPlayerSurface` (the bare player layer), set `engine.nativeAudioSessionActivationEnabled = true`.** Without an `AVPlayerViewController` nobody activates the session at `play()`, and your app has no good moment of its own. Before `load()` is too early, the TV has not switched modes yet. With the flag on, the engine activates after that switch and right before `play()`, the same point the software path uses. Details in [the API reference](api.md#native-activation-for-hosts-on-the-bare-player-layer-ae1110).
 
 On a route that passes E-AC-3 / Atmos through to a receiver, the receiver can then keep looping the last MAT frame (the packet format Atmos travels in over HDMI) after the player is gone.
 
@@ -449,7 +449,7 @@ It is off by default, because an app that plays its own audio (UI sounds, TTS or
 
 **The problem.** The focused row of an open SwiftUI `Menu` blinks whenever any SwiftUI render transaction runs in the hosting tree. Even one inside an unrelated leaf view triggers it: a `TimelineView(.periodic)` wall clock, a playbar observing `engine.clock`, a subtitle overlay.
 
-Minimal repro: put a `Menu` next to a `TimelineView(.periodic(from: .now, by: 1))` and open the menu. The focused item blinks once per second. This is a SwiftUI issue, not an engine one. An AetherEngine adopter reported it to Apple (see [AetherEngine#29](https://github.com/superuser404notfound/AetherEngine/issues/29)).
+Minimal repro: put a `Menu` next to a `TimelineView(.periodic(from: .now, by: 1))` and open the menu. The focused item blinks once per second. This is a SwiftUI issue, not an engine one. An DaxEngine adopter reported it to Apple (see upstream issue #29).
 
 **What the engine does.** It keeps its own values out of the way: every value that ticks continuously lives off the engine's `ObservableObject`, on `engine.clock` (about 10 Hz) and `engine.diagnostics` (1 Hz). But a player UI always has something ticking, so that alone is not enough.
 
@@ -472,7 +472,7 @@ struct TrackMenuButton: UIViewRepresentable {
 }
 ```
 
-SwiftUI may call `updateUIView` as often as it likes. The guard means an open menu only rebuilds when the items really change. Credit to [@ohjey](https://github.com/ohjey) for isolating the mechanism and the pattern (AetherEngine#29).
+SwiftUI may call `updateUIView` as often as it likes. The guard means an open menu only rebuilds when the items really change. Credit to [@ohjey](https://github.com/ohjey) for isolating the mechanism and the pattern (DaxEngine#29).
 
 ## Live TV and DVR
 
@@ -655,7 +655,7 @@ With `sequentialOrigin` the engine:
 
 **Seeking is limited by design.** Every attempt to reposition the source is refused. A seek lands only inside what the session already holds (on the native path, the resident span that reaches the producer's frontier). For any other target, and for an audio track switch, request the archive again with a shifted start timestamp, and pass `audioSourceStreamIndex` for the chosen track.
 
-To reproduce one from macOS: `aetherctl play --sequential-origin --declared-duration`.
+To reproduce one from macOS: `daxctl play --sequential-origin --declared-duration`.
 
 ### Providers that allow one connection
 
@@ -690,7 +690,7 @@ final class MyArchiveReader: IOReader, @unchecked Sendable {   // guard your own
 
 let probe = try await player.load(source: .custom(MyArchiveReader(), formatHint: "mp4"))
 // load() returns the probe metadata it gathered (discardable).
-// AetherEngine.probe(source:) probes once without starting playback.
+// DaxEngine.probe(source:) probes once without starting playback.
 ```
 
 An `IOReader` lets the engine play bytes from anywhere: an encrypted archive, a network protocol, a file inside a container. You supply read, seek and close; the engine does the rest.
@@ -715,7 +715,7 @@ What a reader unlocks:
 ## SMB shares
 
 ```swift
-import AetherEngineSMB
+import DaxEngineSMB
 
 let smb = try await SMBConnection.connect(
     server: URL(string: "smb://nas.local")!, share: "media",
@@ -727,7 +727,7 @@ try await player.load(source: .custom(
 ))
 ```
 
-To play from a Windows or NAS file share, use the ready-made `IOReader` in the separate `AetherEngineSMB` product. Add that product next to `AetherEngine` only if you need it; apps without SMB link only the core.
+To play from a Windows or NAS file share, use the ready-made `IOReader` in the separate `DaxEngineSMB` product. Add that product next to `DaxEngine` only if you need it; apps without SMB link only the core.
 
 It uses [SMBClient](https://github.com/kishikawakatsumi/SMBClient) (MIT, pure Swift, built on `NWConnection` over Network.framework). It does not use libsmb2, which fails with `EPERM` on tvOS and iOS.
 
@@ -736,7 +736,7 @@ It uses [SMBClient](https://github.com/kishikawakatsumi/SMBClient) (MIT, pure Sw
 - **Read-only:** no writing, locking or directory browsing.
 - **Seekable:** audio-track switching, background reload, embedded subtitles and scrub previews all work, because `makeIndependentReader()` opens a second cursor over the same connection.
 - **tvOS:** your app must declare `NSLocalNetworkUsageDescription` and the local-network entitlement to reach a share on the local network.
-- **Testing a share from macOS:** [`aetherctl smbtest`](cli.md#smbtest).
+- **Testing a share from macOS:** [`daxctl smbtest`](cli.md#smbtest).
 - **Known limit:** SMBClient negotiates only SMB 2.0.2 and 2.1. There is no SMB3 transport encryption or AES-CMAC signing, so servers set to SMB3-only or `smb encrypt = required` do not connect. (libsmb2 spoke 3.1.1, but does not work on tvOS / iOS at all.)
 - **How it reads:** `SMBConnection` is a `ByteRangeSource`, and `SMBIOReader` adapts it to the engine's `IOReader`. Each synchronous read on the demux thread waits on a semaphore for SMBClient's async API, which gives a clean happens-before edge between the two. The connection is persistent (`SMBClient` plus a `FileReader`), and reads are serialised per connection. That comfortably keeps up with typical media bitrates.
 
@@ -980,9 +980,9 @@ Every option with its contract: [api.md › LoadOptions](api.md#loadoptions).
 
 ### Where the log goes
 
-Every diagnostic line goes to `os.Logger` under the subsystem `de.superuser404.AetherEngine`, with one category per area: `engine`, `session`, `demux`, `muxer`, `hls.server`, `audio.bridge`, `sw.playback`, `scrub`, `ffmpeg`.
+Every diagnostic line goes to `os.Logger` under the subsystem `com.daxengine.DaxEngine`, with one category per area: `engine`, `session`, `demux`, `muxer`, `hls.server`, `audio.bridge`, `sw.playback`, `scrub`, `ffmpeg`.
 
-Release builds log too. To see the lines without a debugger, use Console.app with the device attached, or `log stream --predicate 'subsystem == "de.superuser404.AetherEngine"'`.
+Release builds log too. To see the lines without a debugger, use Console.app with the device attached, or `log stream --predicate 'subsystem == "com.daxengine.DaxEngine"'`.
 
 ### Mirroring the log into your app
 
@@ -997,7 +997,7 @@ EngineLog.structuredHandler = { line, category, level in viewer.append(line, fro
 
 - **The handler must be thread-safe and must not block.** It fires on whatever thread logged the line (demuxer, producer pump, local server, audio bridge). Hand lines to a serial queue before writing to a file.
 - Per-segment trace lines are logged at `.verbose`. They only reach os_log's debug level, never the handler, so the mirrored stream stays readable.
-- `aetherctl` installs exactly this handler, which is why the CLI prints what the app hides.
+- `daxctl` installs exactly this handler, which is why the CLI prints what the app hides.
 
 **Register secrets the engine cannot recognise.** The engine already strips tokens, passwords in named parameters and in the URL's user info, and the Xtream Codes path layout. A password that sits as a bare path segment in a provider URL looks like any other text, so name it:
 
@@ -1014,9 +1014,9 @@ Every line that reaches os_log or your handler then has that value replaced, raw
 EngineLog.handler = { line in DiagnosticFile.shared.append(line) }  // your own serial queue + flush
 ```
 
-**Reading os_log afterwards** works as a fallback, but needs a time window. `log show --last 10m --predicate 'subsystem == "de.superuser404.AetherEngine"'` returns the session's lines (macOS 26.5). Without `--last`, or with a bare `log show`, the same predicate makes it look as if the engine never logged.
+**Reading os_log afterwards** works as a fallback, but needs a time window. `log show --last 10m --predicate 'subsystem == "com.daxengine.DaxEngine"'` returns the session's lines (macOS 26.5). Without `--last`, or with a bare `log show`, the same predicate makes it look as if the engine never logged.
 
-Lines are logged with `.public` privacy, so they arrive whole rather than as `<private>`. That is also why [`LogRedaction`](../Sources/AetherEngine/Diagnostics/LogRedaction.swift) removes credentials at the source: what reaches your file also reaches a sysdiagnose.
+Lines are logged with `.public` privacy, so they arrive whole rather than as `<private>`. That is also why [`LogRedaction`](../Sources/DaxEngine/Diagnostics/LogRedaction.swift) removes credentials at the source: what reaches your file also reaches a sysdiagnose.
 
 ### Which FFmpeg answered
 

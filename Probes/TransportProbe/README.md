@@ -14,7 +14,7 @@ A measurement, not a test. It answers whether the media read path can move off U
 tasks onto `URLSessionStreamTask`, and it is meant to be run against the origin that produced the
 failure rather than against a loopback server.
 
-Nothing here imports AetherEngine. The question is a property of the transport; routing it through
+Nothing here imports DaxEngine. The question is a property of the transport; routing it through
 the reader under suspicion would answer a different one.
 
 ## Why it is a test bundle, a package, and also an Xcode project
@@ -23,7 +23,7 @@ tvOS has no command line, so an executable cannot run on the device that has the
 bundle can. The same code runs under `swift test` on macOS, where the earlier loopback attempt
 failed to tell the arms apart, which is the reason the device run exists at all.
 
-It is a separate package because the engine's package scheme carries `aetherctl`, which uses
+It is a separate package because the engine's package scheme carries `daxctl`, which uses
 `Foundation.Process` and cannot build for tvOS. The device that has the failure could not otherwise
 build the harness meant to measure it.
 
@@ -68,7 +68,7 @@ xcodebuild test -project TransportProbe.xcodeproj -scheme TransportProbe \
 Device UDIDs: `xcrun devicectl list devices`. In Xcode, open `Device/TransportProbe.xcodeproj`, pick
 the Apple TV, and run the test action; setting the team in the target editor does the same thing.
 
-If a team cannot register `de.superuser404.transportprobe.host` and `.tests`, add
+If a team cannot register `com.daxengine.transportprobe.host` and `.tests`, add
 `PROBE_BUNDLE_PREFIX=com.example.probe` to that command. One knob covers both targets. Overriding
 `PRODUCT_BUNDLE_IDENTIFIER` instead would hand the app and the test bundle the same identifier and
 the install fails in a way that does not name the cause.

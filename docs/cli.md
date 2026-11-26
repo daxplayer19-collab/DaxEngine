@@ -1,6 +1,6 @@
-# aetherctl
+# daxctl
 
-`aetherctl` is a macOS command-line tool that ships with the library. It runs the real engine headless, so you can reproduce a playback problem on a Mac instead of going through TestFlight and an Apple TV. This page lists every subcommand, its flags and defaults, and what its output means. The dated measurements behind some of the rules here are in [measurements.md](measurements.md#aetherctl-and-harness-measurements).
+`daxctl` is a macOS command-line tool that ships with the library. It runs the real engine headless, so you can reproduce a playback problem on a Mac instead of going through TestFlight and an Apple TV. This page lists every subcommand, its flags and defaults, and what its output means. The dated measurements behind some of the rules here are in [measurements.md](measurements.md#daxctl-and-harness-measurements).
 
 **Contents**
 
@@ -19,11 +19,11 @@
 
 ## Building with optional components
 
-`aetherctl` builds with the package's traits. The optional components ([Installation › Optional components](installation.md#optional-components)) are in it only when you build it with them:
+`daxctl` builds with the package's traits. The optional components ([Installation › Optional components](installation.md#optional-components)) are in it only when you build it with them:
 
 ```bash
-swift run --traits TrueHDObjectAudio,DTSXObjectAudio,DualLayerDolbyVision,DolbyVisionStillReshaping aetherctl …
-swift run --enable-all-traits aetherctl …     # every trait, DolbyVisionFelCurves included
+swift run --traits TrueHDObjectAudio,DTSXObjectAudio,DualLayerDolbyVision,DolbyVisionStillReshaping daxctl …
+swift run --enable-all-traits daxctl …     # every trait, DolbyVisionFelCurves included
 ```
 
 | Trait | Needed for |
@@ -33,7 +33,7 @@ swift run --enable-all-traits aetherctl …     # every trait, DolbyVisionFelCur
 | `DolbyVisionStillReshaping` | Profile 5 / 10.0 stills in `extract` and `play --host-calls` (without it those stills print as nil). Leave it out for the default `scrubpreview` mode, which fails with it. `--enable-all-traits` turns it on too. |
 | `DolbyVisionFelCurves` | `felcurves` |
 
-Some drills (`bgaudio`, `play --host-calls stallclock`, `play --dv-pin`) use DEBUG-only engine hooks. Build a debug binary for them with `swift build --product aetherctl`.
+Some drills (`bgaudio`, `play --host-calls stallclock`, `play --dv-pin`) use DEBUG-only engine hooks. Build a debug binary for them with `swift build --product daxctl`.
 
 Most subcommands take a media source URL (`file://` or `http(s)://`). `live`, `dvr`, `hlsfixture` and `hlslive` run against built-in synthetic fixtures.
 
@@ -81,7 +81,7 @@ Thirty subcommands plus the bare-URL `serve` alias.
 | [`audiotap <url>`](#audiotap) | Decode the PCM audio tap headless and write a mono 48 kHz WAV. |
 | [`bgaudio <url>`](#bgaudio) | Check the software path's background-audio mode (the iOS keepalive). |
 | [`customio <path>`](#customio) | Play a file through a custom `IOReader`, including a live-spool shape. |
-| [`smbtest <smb-url>`](#smbtest) | Read a file off an SMB share (SMB 2.0.2 / 2.1) through the `AetherEngineSMB` reader. |
+| [`smbtest <smb-url>`](#smbtest) | Read a file off an SMB share (SMB 2.0.2 / 2.1) through the `DaxEngineSMB` reader. |
 | [`live`](#live) | Run a live MPEG-TS session against the built-in fixture. |
 | [`dvr`](#dvr) | Run the DVR rewind matrix on the native and software paths. |
 | [`hlsfixture <ts>`](#hlsfixture) | Serve a local live HLS origin with fault knobs. |
@@ -98,9 +98,9 @@ Thirty subcommands plus the bare-URL `serve` alias.
 | `<url>` | Alias for `serve`. The alias takes no flags. |
 
 ```bash
-swift run aetherctl probe <url>
-swift run aetherctl play <url>
-swift run aetherctl <url>                # same as serve
+swift run daxctl probe <url>
+swift run daxctl play <url>
+swift run daxctl <url>                # same as serve
 ```
 
 ## Shared flags
@@ -129,7 +129,7 @@ These flags mean the same on every subcommand that takes them. The per-command t
 | `--seconds N` | `play` (30), `live` (20), `audio` (10), `dvr` (120), `hlslive` (40), `customio --live` (720) | Run length in seconds. | in brackets |
 | `--parallel N` | `eltype`, `elsurvey` | Most sources open at once, also capped by the core count. | 8 |
 
-The bare `serve` alias, `aetherctl <url>`, takes none of them.
+The bare `serve` alias, `daxctl <url>`, takes none of them.
 
 ### Dolby Vision routes
 
@@ -184,7 +184,7 @@ With `--bed-format lpcm` it sets `.lpcm(layout)` instead, which serves the bed a
 `--audio-index <n>` serves source stream `n`, the way a host's audio picker would. Example with Dolby's Unfold demo, whose TrueHD Atmos track is stream 1:
 
 ```bash
-aetherctl serve --no-dv --atmos-bed 7.1.4 --audio-index 1 unfold.m2ts
+daxctl serve --no-dv --atmos-bed 7.1.4 --audio-index 1 unfold.m2ts
 ```
 
 ### Audio delay (`--audio-delay`)
@@ -248,18 +248,18 @@ Opens the demuxer, prints what it finds, then exits. No HLS server is started. I
 - the subtitle track list with language, `(default)` and title,
 - the parsed container metadata (`MediaMetadata`): title, artist, album, and the size of embedded cover art (`artwork: N bytes`).
 
-**Usage:** `aetherctl probe [--untagged-color hdr10|hlg] [--detect-hdr10plus] [--detect-hdr-vivid] [--detect-dv-el] [--detect-atmos] <url>`
+**Usage:** `daxctl probe [--untagged-color hdr10|hlg] [--detect-hdr10plus] [--detect-hdr-vivid] [--detect-dv-el] [--detect-atmos] <url>`
 
 | Flag | Meaning | Default |
 |---|---|---|
-| `--detect-hdr10plus` | Adds the HDR10+ detail pass of `AetherEngine.probe(url:detecting:)`. | off |
+| `--detect-hdr10plus` | Adds the HDR10+ detail pass of `DaxEngine.probe(url:detecting:)`. | off |
 | `--detect-atmos` | Adds the Atmos detail pass: E-AC-3 JOC, and for TrueHD the major sync, printed as `truehd-atmos=atmos|noAtmos|unsettled` (#1035). | off |
 | `--detect-hdr-vivid` | Adds the HDR Vivid (CUVA) check to the same packet pass. Prints `HDR Vivid: CUVA metadata seen`. | off |
 | `--untagged-color hdr10\|hlg` | Probes with `LoadOptions.untaggedVideoColor` (AE#1103). The `colour:` line and `format:` then read what the session would play, and a `[Demuxer] AE#1103` line says whether it applied and why not. | off |
 | `--detect-dv-el` | Adds the Dolby Vision enhancement-layer check to the same packet pass (#1030). Prints `DV EL: FEL` or `DV EL: MEL`; `not Profile 7` when the container declares no Profile 7, `no RPU seen` when none turned up in the budget. | off |
 
 ```bash
-swift run aetherctl probe --detect-hdr10plus /path/to/hdr10plus.mkv
+swift run daxctl probe --detect-hdr10plus /path/to/hdr10plus.mkv
 ```
 
 Notes:
@@ -291,7 +291,7 @@ Opens the demuxer under a chosen open profile, optionally seeks, and dumps raw v
 - dts-delta and duration histograms,
 - the stream fields that `find_stream_info` fills (`avg_frame_rate`, `codecpar.video_delay`).
 
-**Usage:** `aetherctl pktdump [--at S] [--count N] [--profile playback|restartReopen|stillExtraction] <url>`
+**Usage:** `daxctl pktdump [--at S] [--count N] [--profile playback|restartReopen|stillExtraction] <url>`
 
 | Flag | Meaning | Default |
 |---|---|---|
@@ -300,9 +300,9 @@ Opens the demuxer under a chosen open profile, optionally seeks, and dumps raw v
 | `--profile P` | Open profile: `playback`, `restartReopen` or `stillExtraction`. `stillExtraction` is the one `FrameExtractor` uses (a short-range AVIO with its own thread count). | `playback` |
 
 ```bash
-swift run aetherctl pktdump --at 660 --count 300 --profile playback        <url>
-swift run aetherctl pktdump --at 660 --count 300 --profile restartReopen   <url>
-swift run aetherctl pktdump --at 660 --count 300 --profile stillExtraction <url>
+swift run daxctl pktdump --at 660 --count 300 --profile playback        <url>
+swift run daxctl pktdump --at 660 --count 300 --profile restartReopen   <url>
+swift run daxctl pktdump --at 660 --count 300 --profile stillExtraction <url>
 ```
 
 **Reading it.** Compare profiles. If one profile shows `video_delay=0` plus NOPTS or non-monotonic dts while another is clean, that profile's open path cannot rebuild decode-order dts for B-frame content. That was the root cause of the #93 post-recovery judder. Use `stillExtraction` to compare what a still-extraction open resolves against what playback resolves.
@@ -326,7 +326,7 @@ It prints:
 - the full selectable-title list with each title's duration and chapter offsets (the same titles and chapters the engine exposes through `discTitles` / `discChapters`),
 - the track languages the disc's navigation data declares per title, keyed by stream id (MPEG-TS PID on Blu-ray, MPEG-PS stream / substream id on DVD). A title with no `languages:` line declares none, which is why its tracks stay undetermined.
 
-**Usage:** `aetherctl disc-inspect [--dump] <disc.iso>`
+**Usage:** `daxctl disc-inspect [--dump] <disc.iso>`
 
 | Flag | Meaning | Default |
 |---|---|---|
@@ -341,9 +341,9 @@ It prints:
 
 ## serve
 
-Starts the engine and parks the loopback HLS server until Ctrl-C. This is the tool's original behavior, and the bare `aetherctl <url>` alias runs it.
+Starts the engine and parks the loopback HLS server until Ctrl-C. This is the tool's original behavior, and the bare `daxctl <url>` alias runs it.
 
-**Usage:** `aetherctl serve [flags] <url>` (or just `aetherctl <url>`)
+**Usage:** `daxctl serve [flags] <url>` (or just `daxctl <url>`)
 
 The CLI prints the loopback URL under `=== PLAYBACK URL ===`.
 
@@ -426,7 +426,7 @@ Without the flag the session is what this system gets: 2D everywhere except visi
 
 Runs `serve`, then runs `xcrun mediastreamvalidator` against the loopback manifest, prints the report, and tears the engine down. Needs Xcode (`xcrun`) on the PATH.
 
-**Usage:** `aetherctl validate [--no-dv] [--force-dv] [--dv-base-layer] <url>`
+**Usage:** `daxctl validate [--no-dv] [--force-dv] [--dv-base-layer] <url>`
 
 The flags mean the same as on [serve](#dolby-vision-routes). `validate` also runs the AE#532 record audit first.
 
@@ -445,7 +445,7 @@ A segment that yields `framesDecoded == 0` is not self-contained. Its first samp
 
 This check is the ground truth the #92 fix was validated against. For comparison, ffmpeg's `hls` muxer scores every segment independent.
 
-**Usage:** `aetherctl segverify [--from N] [--count K] [--no-dv] [--force-dv] [--dv-base-layer] [--dump <dir>] <url>`
+**Usage:** `daxctl segverify [--from N] [--count K] [--no-dv] [--force-dv] [--dv-base-layer] [--dump <dir>] <url>`
 
 | Flag | Meaning | Default |
 |---|---|---|
@@ -465,7 +465,7 @@ This check is the ground truth the #92 fix was validated against. For comparison
 **Checking contiguity.** Each dumped file carries its own `init.mp4`, so `--dump` also feeds `Scripts/segment-spans.py`. That script answers the neighbouring question: not whether each segment stands alone, but whether the run of them is contiguous. For every `moof` it prints `[tfdt, tfdt + sum(sample_duration)]` per track, and flags any gap or overlap against the previous segment of the same track.
 
 ```bash
-swift run aetherctl segverify --from 0 --count 12 --dump /tmp/segs <url>
+swift run daxctl segverify --from 0 --count 12 --dump /tmp/segs <url>
 python3 Scripts/segment-spans.py /tmp/segs/segverify_seg{0..11}.mp4
 ```
 
@@ -477,25 +477,25 @@ Segments grabbed bare with curl carry no `moov` (the header box), so prepend `in
 
 Runs a full `load()` + `play()` session exactly like a host app and prints 1 Hz transport telemetry. Where `swdecode` proves the decoder, `play` proves the transport. It fails loudly when a session "loads fine" but never actually plays (#107).
 
-**Usage:** `aetherctl play [flags] <url>`
+**Usage:** `daxctl play [flags] <url>`
 
 ```bash
-swift run aetherctl play <url>                                  # VOD load, 30 s telemetry
-swift run aetherctl play --seconds 60 <url>                     # longer window
-swift run aetherctl play --live --dvr-window 1800 <url>         # live path with a DVR ring
-swift run aetherctl play --subs teletext <url>                  # activate the first matching subtitle track, log every cue + trim
-swift run aetherctl play --host-calls reloadlive,play,extractor,setrate <url>   # mimic a host's post-load call sequence
-swift run aetherctl play --live --dvr-window 1800 --audio-stats <url>           # decoded-PCM continuity + per-second audio lead
-swift run aetherctl play --live --native-hls <master.m3u8>      # nativeRemoteHLS bypass (carriage watchdog + #293 probe)
-swift run aetherctl play --sidecar de=/tmp/de.srt --subs de <master.m3u8>   # declare a sidecar at load (#316)
-swift run aetherctl play --native-hls --trust-any-certificate <https master.m3u8>  # the AE#495 origin relay
-swift run aetherctl play --atmos-bed 7.1.4 <truehd-atmos.mkv>  # render TrueHD Atmos or DTS:X into a bed as APAC (LoadOptions.objectAudioRendering); the 1 Hz line adds obj=<active>/<declared> up=<overhead> bed=<layout>, and hch=<n> for height channels
-swift run aetherctl play --fel <p7-file.mkv>                    # opt in to the Profile 7 FEL dual-layer route (off by default, like LoadOptions.preferDualLayerDolbyVision)
-swift run aetherctl play --fel --fel-output <p7-file.mkv>      # compose it on AVPlayer's frames instead (LoadOptions.dualLayerRoute = .avPlayerOutput)
-swift run aetherctl play --fel --surface --cycle-el 10 <p7-file.mkv>   # flip the residual off and on every 10 s over a visible window (--window is the same flag)
-swift run aetherctl play --fel --surface --dv-pin 'darkest:240,period:2' <url>   # DEBUG: pulse a pinned frame's DV metadata (from dvsurvey)
-swift run aetherctl play --upscale <sd-or-720p-url>           # opt in to upscaling sub-1080p SDR video to the display (LoadOptions.upscalesLowResolutionVideo, #846); logs one [Upscale] line and an UPSCALE line once the first frame is upscaled
-swift run aetherctl play --tone-map 600 <hdr10-url>           # opt in to tone mapping HDR10 brighter than 600 nit to 600 nit (LoadOptions.videoProcessing, #957); logs one [VideoProcessing] line and a PROCESSING line once the first frame is processed
+swift run daxctl play <url>                                  # VOD load, 30 s telemetry
+swift run daxctl play --seconds 60 <url>                     # longer window
+swift run daxctl play --live --dvr-window 1800 <url>         # live path with a DVR ring
+swift run daxctl play --subs teletext <url>                  # activate the first matching subtitle track, log every cue + trim
+swift run daxctl play --host-calls reloadlive,play,extractor,setrate <url>   # mimic a host's post-load call sequence
+swift run daxctl play --live --dvr-window 1800 --audio-stats <url>           # decoded-PCM continuity + per-second audio lead
+swift run daxctl play --live --native-hls <master.m3u8>      # nativeRemoteHLS bypass (carriage watchdog + #293 probe)
+swift run daxctl play --sidecar de=/tmp/de.srt --subs de <master.m3u8>   # declare a sidecar at load (#316)
+swift run daxctl play --native-hls --trust-any-certificate <https master.m3u8>  # the AE#495 origin relay
+swift run daxctl play --atmos-bed 7.1.4 <truehd-atmos.mkv>  # render TrueHD Atmos or DTS:X into a bed as APAC (LoadOptions.objectAudioRendering); the 1 Hz line adds obj=<active>/<declared> up=<overhead> bed=<layout>, and hch=<n> for height channels
+swift run daxctl play --fel <p7-file.mkv>                    # opt in to the Profile 7 FEL dual-layer route (off by default, like LoadOptions.preferDualLayerDolbyVision)
+swift run daxctl play --fel --fel-output <p7-file.mkv>      # compose it on AVPlayer's frames instead (LoadOptions.dualLayerRoute = .avPlayerOutput)
+swift run daxctl play --fel --surface --cycle-el 10 <p7-file.mkv>   # flip the residual off and on every 10 s over a visible window (--window is the same flag)
+swift run daxctl play --fel --surface --dv-pin 'darkest:240,period:2' <url>   # DEBUG: pulse a pinned frame's DV metadata (from dvsurvey)
+swift run daxctl play --upscale <sd-or-720p-url>           # opt in to upscaling sub-1080p SDR video to the display (LoadOptions.upscalesLowResolutionVideo, #846); logs one [Upscale] line and an UPSCALE line once the first frame is upscaled
+swift run daxctl play --tone-map 600 <hdr10-url>           # opt in to tone mapping HDR10 brighter than 600 nit to 600 nit (LoadOptions.videoProcessing, #957); logs one [VideoProcessing] line and a PROCESSING line once the first frame is processed
 ```
 
 ### Telemetry
@@ -693,7 +693,7 @@ A misspelt call is not an error: it prints `HOSTCALL unknown '<call>'` and the r
 | `setrate` | Calls `setRate(1.0)`. |
 | `pausestart` | `pause()` the instant load returns, before any frame exists, then `play()` at t=8 (Sodalite#104 round 4). See below. |
 | `ratehold` | Sets rate 1.5, pauses at tick 3, resumes at tick 5, then reads the rate back off the transport. Fails the run if the resume came back at 1.0 (#436). |
-| `reloadlive` | Reloads the URL on the live path when the probe flags it live (the AetherPlayer Open URL flow). |
+| `reloadlive` | Reloads the URL on the live path when the probe flags it live (the the reference player Open URL flow). |
 | `reloadnext` | A host's episode seam. See below. |
 | `seekback` | Rewinds 20 s into the DVR window at t=15, returns to the live edge at t=30. |
 | `seekfar` / `seekfar@N` | Seeks past the produced window at t=15 (or t=N), so the landing needs a producer restart (#433). |
@@ -715,8 +715,8 @@ A misspelt call is not an error: it prints `HOSTCALL unknown '<call>'` and the r
 **`stopreopen`.** The viewer who leaves to the detail page and presses Resume. The first session plays N seconds without telemetry, then `stop()`, two seconds of nothing, and a `load()` of the same URL at the stopped position. The telemetry after that describes the reopened session. Three lines carry the result: `stopped at <s>, retained <n> MiB`, `load returned after <ms>` and `clock moving after <ms>`, the last one being the wait a viewer feels. Run both arms against an origin with a delay and a rate limit, or loopback hides the difference:
 
 ```bash
-aetherctl play --seconds 20 --host-calls stopreopen@25     http://127.0.0.1:8871/movie.mkv
-aetherctl play --seconds 20 --host-calls stopreopen@25:off http://127.0.0.1:8871/movie.mkv
+daxctl play --seconds 20 --host-calls stopreopen@25     http://127.0.0.1:8871/movie.mkv
+daxctl play --seconds 20 --host-calls stopreopen@25:off http://127.0.0.1:8871/movie.mkv
 ```
 
 Also run it on a source whose timestamps do not start at zero (`-output_ts_offset 600`): `cur=` has to continue from the stopped position there, not jump by the offset.
@@ -727,14 +727,14 @@ Also run it on a source whose timestamps do not start at zero (`-output_ts_offse
 
 **`pauseseek`.** With `--sw`, the paused ticks between landing and resume show the landed frame being decoded at the stopped clock (AE#1023): `[SWHost] AE#1023 paused landing` at the seek, then `#104 first frame in under the pause` with the frame's timestamp, and `enq=+N r4d=y` on the next `[SWDiag]` line while `cur=` stays on the target. The defect reading (before AE#1023) is `enq=+0 r4d=n` until `play()`. Once the frame is in, the pump parks again, so the remaining ticks still show the AE#479 shape of a pump that reads nothing.
 
-**`still`** (#544). On a live session it asks for a scrub still at three aims: 20 s behind the playhead at t=15, 5 s behind at t=20, and at the edge at t=25. Each is written to `aetherctl-still-<tick>.png` in aetherctl's private per-user temporary directory (the path is printed), with hit or MISS and the decode time.
+**`still`** (#544). On a live session it asks for a scrub still at three aims: 20 s behind the playhead at t=15, 5 s behind at t=20, and at the edge at t=25. Each is written to `daxctl-still-<tick>.png` in daxctl's private per-user temporary directory (the path is printed), with hit or MISS and the decode time.
 
 - Pair it with `--sw --dvr-window N`. The picture then comes out of the DVR packet ring, not a segment cache.
 - Read the FILE as well as the count. The bundled seed burns its own second into the frame, so a still asked for at 14.85 s that shows `14` proves it decoded the right moment, not merely an image.
 - Exit 6 when nothing hit, 5 when the session ended before the first aim.
 - On a VOD session (AE#605) the three aims go through `scrubThumbnail`: 10.5 s behind the playhead, 4.5 s ahead of it, and 600 s past it. The third is EXPECTED to miss, because a frame the cache does not hold yet must not be answered with the one before it. `--sw` against an HTTP source is the software packet-cache case. The testsrc fixture's counter in the PNG proves the still decoded to the target instead of snapping to its keyframe.
 
-**`stallclock`** (AE#549). Stops the master clock at t=4 behind the host's back, the way an interrupted audio session does. It then calls a plain `play()` at t=7 and reads whether the playhead moves again. The interruption itself cannot be staged on macOS, but its outcome can. Without the `RendererClockResume` branch the run ends with the clock standing exactly where the stall left it, which is the field log's shape. The drill drives DEBUG-only engine hooks, so a Release `aetherctl` prints a notice and ends inconclusive (exit 5). Build it with `swift build --product aetherctl`.
+**`stallclock`** (AE#549). Stops the master clock at t=4 behind the host's back, the way an interrupted audio session does. It then calls a plain `play()` at t=7 and reads whether the playhead moves again. The interruption itself cannot be staged on macOS, but its outcome can. Without the `RendererClockResume` branch the run ends with the clock standing exactly where the stall left it, which is the field log's shape. The drill drives DEBUG-only engine hooks, so a Release `daxctl` prints a notice and ends inconclusive (exit 5). Build it with `swift build --product daxctl`.
 
 **`pausereload`, `playreload`, `extplayreload`** (#623). Each forces the #93/#65 stage-2 item reload at t=10:
 
@@ -751,7 +751,7 @@ The run fails with exit 4 if the clock moves after the paused reload, or stands 
 **The observable is a `LEGIBLE` line**, printed one tick AFTER each transition, never inside it. Both calls finish on a detached task, and the select first waits on a cue pre-fill, so an immediate read would report what the host ASKED for, not what the item ended up with. The line shows the selection AVPlayer holds next to the track the engine thinks is active. Those two coming apart is the defect class.
 
 ```bash
-aetherctl play --subs ger --seconds 30 \
+daxctl play --subs ger --seconds 30 \
   --host-calls nativesubs,nativerender@8,subsoff@14,subson@20 file://$PWD/subs.mkv
 ```
 
@@ -764,7 +764,7 @@ aetherctl play --subs ger --seconds 30 \
 **`lanreload@N`** fires `reloadAtCurrentPosition()` at tick N. That is the session-preserving rebuild a wireless AirPlay receiver starts (AE#955). It prints `activeSubtitleTrackIndex` on both sides of it, plus a `LEGIBLE` and `VTT` readout four ticks later. A Mac has no receiver to flip the route, so this is the reload without the route. With a bitmap track it also drives the OCR-fed rendition through the rebuild:
 
 ```bash
-aetherctl play --subs eng --seconds 30 \
+daxctl play --subs eng --seconds 30 \
   --host-calls nativesubs,lanreload@8,nativerender@14,subson@15 file://$PWD/pgs.mkv
 ```
 
@@ -773,7 +773,7 @@ A healthy run arms `[SubtitleOCR] worker armed` once, logs `OCR pre-fill done ..
 Two things make this drill read empty without any engine defect:
 
 - **The PGS pictures need readable text.** A fixture with stripes or blank boxes gives OCR nothing, so the rendition stays empty and the engine correctly refuses to select it (`native subtitle select refused: rendition ordinal=0 is empty at the playhead`).
-- **Vision has to compile its model first.** The first text recognition after a fresh `aetherctl` build, or after macOS dropped the cached model, takes about a minute on a Mac (53 s measured, 0.05 s after). Every drill with `nativerender` therefore runs one recognition before the load and prints `OCR warm-up: Vision text recognition ready after N s`. Without it, the readouts at +2 and +4 ticks came long before the pre-fill could finish (AE#1052). The `VTT` readout fetches the first rendition when none is selected, so its empty segments before the select are the harness asking, not a receiver.
+- **Vision has to compile its model first.** The first text recognition after a fresh `daxctl` build, or after macOS dropped the cached model, takes about a minute on a Mac (53 s measured, 0.05 s after). Every drill with `nativerender` therefore runs one recognition before the load and prints `OCR warm-up: Vision text recognition ready after N s`. Without it, the readouts at +2 and +4 ticks came long before the pre-fill could finish (AE#1052). The `VTT` readout fetches the first rendition when none is selected, so its empty segments before the select are the harness asking, not a receiver.
 
 ### Sidecar subtitles (`--sidecar`)
 
@@ -789,7 +789,7 @@ In the end-of-run `subtitle tracks` line, `cues=0` and "no cues arrived" are COR
 
 `--served-url` prints `SERVED <url>` whenever the session mounts a native item, with the loopback path token in clear. Every other line redacts it, which is right for a log but leaves no way to look at what was actually served.
 
-With the URL, `init.mp4` is one `curl` away. The fMP4 segments are already on disk under `$TMPDIR/aether-segments/<session>/seg-N-M.m4s`. `cat init.mp4 seg-26-27.m4s > s.mp4` gives a file `ffprobe -show_packets` reads. AE#684 used this to measure sound against picture in the bytes instead of in the log.
+With the URL, `init.mp4` is one `curl` away. The fMP4 segments are already on disk under `$TMPDIR/daxengine-segments/<session>/seg-N-M.m4s`. `cat init.mp4 seg-26-27.m4s > s.mp4` gives a file `ffprobe -show_packets` reads. AE#684 used this to measure sound against picture in the bytes instead of in the log.
 
 Fetch the init segment only. A second client asking for the playlist or for segments is a consumer the session then accounts for.
 
@@ -853,8 +853,8 @@ Serve an HLS master over https with a self-signed certificate, and the two arms 
 **A replaying live origin (AE#1100).** To see whether a live session opens its source twice, put an origin in front that behaves like an HDHomeRun tuner: a `SessionID` opened again replays from where that session began. Then read the origin's request log. Measured on a 720p MPEG-2 fixture with two AC-3 tracks (`-ac:a:0 2 -ac:a:1 6`):
 
 ```bash
-aetherctl play --live --dvr-window 600 --switch-audio 2@25000 --seconds 45 "http://127.0.0.1:8912/auto/v4.1?ClientID=1&SessionID=101"
-aetherctl play --live --live-reopen-param SessionID --switch-audio 2@15000 --seconds 30 "<same URL>"
+daxctl play --live --dvr-window 600 --switch-audio 2@25000 --seconds 45 "http://127.0.0.1:8912/auto/v4.1?ClientID=1&SessionID=101"
+daxctl play --live --live-reopen-param SessionID --switch-audio 2@15000 --seconds 30 "<same URL>"
 ```
 
 - With the ring, the switch opens nothing: one request in the origin log, `cur` runs on (23.42 to 24.36 s) and `range=` keeps its start.
@@ -884,7 +884,7 @@ Every tick line then carries `bmp=<count>/<MB>`: the decoded bitmap cues `$subti
 `play` with `--subs` also prints `ONSCREEN <starts> at=<playhead>` whenever the set of cues covering the playhead changes, sampled four times a second (`-` for none). That is what a host overlay draws, and it is the observable for a landing. A `CUE` line only says a cue arrived; a cue kept across a seek, or one that arrives after its own end, never shows up as one. AE#1022 was measured this way, at reach 0 on a 150 s MKV with a 3 s PGS set every 5 s:
 
 ```bash
-aetherctl play --sw --subs pgssub --subtitle-offset-reach 0 --seconds 40 \
+daxctl play --sw --subs pgssub --subtitle-offset-reach 0 --seconds 40 \
   --seek-every 6 --seek-count 4 --seek-pattern 63,79.4,93.2,33.9 file://$PWD/film.mkv
 ```
 
@@ -901,7 +901,7 @@ Healthy reading: `ONSCREEN` names the landing set within 0.0 to 0.4 s of each la
 Fixture: `gen_fullframe_pgs.py out.sup --text` writes readable PGS sets (the default stripes read as nothing), muxed with `-c copy` and tagged `language=eng`.
 
 ```bash
-aetherctl play --subs pgssub --bitmap-text --seconds 40 file://$PWD/pgs-text.mkv
+daxctl play --subs pgssub --bitmap-text --seconds 40 file://$PWD/pgs-text.mkv
 ```
 
 Healthy reading, measured with a warm Vision cache: `[SubtitleOCR] overlay text: first cue read in 0.12s`, the other 20 cues of the 60 s window read within 0.4 s, and each later cue read about 0.1 s after its `CUE` line. The first run after a fresh build waits for Vision's model (54 s here). The loop then reads the cues still due first and the ones it missed after them, as far back as `maximumSubtitleDelaySeconds` (60 s by default).
@@ -915,8 +915,8 @@ Why it matters: libavcodec normalises SubRip, WebVTT and mov_text through `ff_as
 Fixture: mux an SRT and an ASS file into one container and select each in turn.
 
 ```bash
-aetherctl play --preserve-ass-markup --subs eng --seconds 7 file://$PWD/ass-srt.mkv   # subrip: plain text
-aetherctl play --preserve-ass-markup --subs ger --seconds 7 file://$PWD/ass-srt.mkv   # ass: raw event lines
+daxctl play --preserve-ass-markup --subs eng --seconds 7 file://$PWD/ass-srt.mkv   # subrip: plain text
+daxctl play --preserve-ass-markup --subs ger --seconds 7 file://$PWD/ass-srt.mkv   # ass: raw event lines
 ```
 
 ### Audio shaping (`--audio-shaping`)
@@ -986,7 +986,7 @@ Pair it with a header-logging origin to read the correction from the other end. 
 
 The refusal half needs a native mount that fails on its media, and macOS AVPlayer plays that fixture. To get one, use an origin that serves AVFoundation (`User-Agent` containing `AppleCoreMedia`) the segments with every PES payload byte scrambled, and serves the engine's own fetcher the real ones. Plain `play` then prints `#561 AVPlayer refused the media (CoreMediaErrorDomain/-12976)`, `ESCALATION at 0.00s`, the AE#990 line and `VERDICT: OK`. A build without AE#990 (main at the time) ends in `.error` with exit 2.
 
-**`play --no-sw-escalation`** sets `LoadOptions.escalatesToSoftwarePath = false` (AE#629). Together with the `ESCALATION` line, this is the A/B for a host's own fallback ladder. On a 40 s HEVC fixture from `Scripts/nal-overrun-fixture.py --after 20`, played with `AETHER_DISABLE_NAL_SANITIZER=1`:
+**`play --no-sw-escalation`** sets `LoadOptions.escalatesToSoftwarePath = false` (AE#629). Together with the `ESCALATION` line, this is the A/B for a host's own fallback ladder. On a 40 s HEVC fixture from `Scripts/nal-overrun-fixture.py --after 20`, played with `DAX_DISABLE_NAL_SANITIZER=1`:
 
 - the default arm prints `ESCALATION at 12.00s duringStartup=false absorbed=CoreMediaErrorDomain/-19602 nativeItemFailed`, rebuilds on the software path and plays to the end (`VERDICT: OK`);
 - the declining arm prints no escalation, goes to `.error` with `-19602` at 12.00 s and exits 2.
@@ -1006,7 +1006,7 @@ The refusal half needs a native mount that fails on its media, and macOS AVPlaye
 - It changes only a session on the dual-layer route, so it wants `--fel` (without it `play` prints a note) and a surface to be seen on.
 - It exits 64 in a build without the `DualLayerDolbyVision` trait.
 
-**`--dv-pin <spec>`** arms the on-device consumption test in a DEBUG build of `aetherctl` with the `DualLayerDolbyVision` trait. After composition it substitutes a captured frame's Dolby Vision metadata on a duty cycle and leaves the pixels untouched. So a visible pulse can only come from the metadata.
+**`--dv-pin <spec>`** arms the on-device consumption test in a DEBUG build of `daxctl` with the `DualLayerDolbyVision` trait. After composition it substitutes a captured frame's Dolby Vision metadata on a duty cycle and leaves the pixels untouched. So a visible pulse can only come from the metadata.
 
 - The spec is the grammar `dvsurvey` prints, such as `darkest:240,period:2`.
 - A release build, or one without the trait, refuses the flag with exit 64.
@@ -1048,11 +1048,11 @@ Nothing binds a render surface in a CLI run, so the absolute drop level belongs 
 
 ### Inverse telecine (#853)
 
-`--inverse-telecine auto|off|force` sets `LoadOptions.inverseTelecine`. On a hard-telecined NTSC MPEG-2 source the load logs its decision before the `[AetherEngine] load` line, and that line's `rate=` is the rate asked of the display:
+`--inverse-telecine auto|off|force` sets `LoadOptions.inverseTelecine`. On a hard-telecined NTSC MPEG-2 source the load logs its decision before the `[DaxEngine] load` line, and that line's `rate=` is the rate asked of the display:
 
 ```
 [Deinterlace] inverse telecine on: film, progressive 100% of 60 decided frames, cadence 100%, 61 frames in 155 ms, 155 ms with the rewind (#853)
-[AetherEngine] load url=... rate=23.976
+[DaxEngine] load url=... rate=23.976
 [Deinterlace] engaged [hardware]: 720x480 pixFmt=0 (format=nv12,hwupload,fieldmatch_videotoolbox=order=auto:combmatch=full,decimate_videotoolbox,bwdif_videotoolbox=mode=send_frame:parity=auto:deint=interlaced) outTB=1001/48000 built in 5.8ms
 ```
 
@@ -1093,7 +1093,7 @@ With `--frame-times` the output reads `ft=24` a second and the `[SWDiag]` lines 
 
 **`--iframes`** sets `LoadOptions.serveIFramePlaylist` (AE#682). `serve --iframes` only lists the rendition; `play` also runs the 1 Hz still ladder that reads into it. The log says `[StillLadder] reading through the I-frame rendition`. To see the effect, add `--served-url`, wait about 25 s, and `curl` `iframe<N>.mp4` next to the printed URL. An index near the playhead is answered from the cache in about a millisecond, one far from it pays the read (and for HDR the tone map). The window reads back to back once the ladder starts at 15 s, so 30 segments either way take a few seconds, not two minutes.
 
-**`--skip-attachments`** sets `LoadOptions.skipsContainerAttachments` (AE#956). A Matroska source then opens without reading its attached files (the fonts of its ASS subtitles). The observable is the open itself. Against a throttled origin and an MKV that carries fonts, the time to the first `[AetherEngine]` load line drops by the fonts' transfer time, and the `[AVIOReader]` byte counts drop by their size.
+**`--skip-attachments`** sets `LoadOptions.skipsContainerAttachments` (AE#956). A Matroska source then opens without reading its attached files (the fonts of its ASS subtitles). The observable is the open itself. Against a throttled origin and an MKV that carries fonts, the time to the first `[DaxEngine]` load line drops by the fonts' transfer time, and the `[AVIOReader]` byte counts drop by their size.
 
 **`--attachments-at-open`** sets `LoadOptions.readsContainerAttachmentsAtOpen` (AE#1129), the read of the Matroska attachments at open that the default moved behind the first frame. `play` prints `FONTS count=<n> bytes=<b> t+<s>` when `fontAttachments` fills, on the same load clock as `FIRSTFRAME`, so one run each way shows both sides of the trade: the first frame moves earlier by the fonts' transfer time, and the fonts land later by about the same amount.
 
@@ -1112,7 +1112,7 @@ With `--frame-times` the output reads `ft=24` a second and the `[SWDiag]` lines 
 **`--forward-buffer-segments 2700 --session-cache-mb N`** turns on the whole-source prefetch, which is what leaves a resident band behind a resume. Rewinding before the resume point is the AE#1109 repro: serve the file over HTTP, then
 
 ```bash
-aetherctl play --seconds 70 --start-position 300 --forward-buffer-segments 2700 --session-cache-mb 8192 \
+daxctl play --seconds 70 --start-position 300 --forward-buffer-segments 2700 --session-cache-mb 8192 \
   --seek-every 30 --seek-count 1 --seek-pattern 0 http://127.0.0.1:8899/film.mkv
 ```
 
@@ -1185,8 +1185,8 @@ The plain clock-advances check cannot see this case, because the session keeps a
 ```bash
 ffmpeg -f lavfi -i testsrc2=size=320x180:rate=24 -f lavfi -i sine=frequency=440:sample_rate=48000 \
   -t 30 -c:v libx264 -preset ultrafast -g 240 -keyint_min 240 -sc_threshold 0 -c:a aac gop240.mp4
-aetherctl play --sw --start-position 17.3 --seconds 5 file://$PWD/gop240.mp4
-aetherctl play --sw --paused --host-calls play --start-position 17.3 --seconds 5 file://$PWD/gop240.mp4
+daxctl play --sw --start-position 17.3 --seconds 5 file://$PWD/gop240.mp4
+daxctl play --sw --paused --host-calls play --start-position 17.3 --seconds 5 file://$PWD/gop240.mp4
 ```
 
 A healthy run reads `cur=18.2` at the first tick and prints no `clock re-anchored to first sample` line.
@@ -1195,7 +1195,7 @@ A healthy run reads `cur=18.2` at the first tick and prints no `clock re-anchore
 
 ### Memory census (`--malloc-census`)
 
-`--malloc-census` turns on the large-allocation census (`AetherEngine.setLargeAllocationCensusEnabled`) for the run. Use it to trace a footprint that grows where the segment budget says it should not.
+`--malloc-census` turns on the large-allocation census (`DaxEngine.setLargeAllocationCensusEnabled`) for the run. Use it to trace a footprint that grows where the segment budget says it should not.
 
 Besides the 30 s sample it arms a jump trigger, because the 30 s memprobe cannot catch a failure that completes inside one sample (every kill on #220 had that shape). A counter polled at `--census-hz N` runs the zone walk once it climbs `--census-threshold-mb N` above its running high-water. Both flags do nothing without `--malloc-census`.
 
@@ -1210,12 +1210,12 @@ Besides the 30 s sample it arms a jump trigger, because the 30 s memprobe cannot
 
 ### Recording (`--record`)
 
-`--record <path>` records the live source to a file (AE#560). It uses the connection the session already holds and calls the same `AetherEngine.startRecording(to:)` a host calls.
+`--record <path>` records the live source to a file (AE#560). It uses the connection the session already holds and calls the same `DaxEngine.startRecording(to:)` a host calls.
 
 The output is MPEG-TS, a stream copy of the SOURCE packets taken before any audio bridging. So a bridged channel plays as FLAC and records as its original TrueHD or DTS. This arm proves the tap sits on the right side of the bridge:
 
 ```bash
-aetherctl play --live --live-ingest --seconds 60 --record /tmp/rec.ts <master.m3u8>
+daxctl play --live --live-ingest --seconds 60 --record /tmp/rec.ts <master.m3u8>
 ffprobe -v error -show_streams -select_streams a /tmp/rec.ts | grep codec_name   # NOT flac
 ```
 
@@ -1226,7 +1226,7 @@ A requested recording that produces no bytes, or that ends `.failed`, is also ex
 A truncated MPEG-TS stays playable, so the kill case is a real arm:
 
 ```bash
-aetherctl play --live --live-ingest --seconds 120 --record /tmp/killed.ts <master.m3u8> &
+daxctl play --live --live-ingest --seconds 120 --record /tmp/killed.ts <master.m3u8> &
 sleep 30; kill -9 %1
 ffprobe -v error -show_format /tmp/killed.ts    # readable, duration near 30 s
 ```
@@ -1237,7 +1237,7 @@ Opens `SoftwareVideoDecoder` for the source's video stream, feeds it packets, an
 
 It tests the SW decode path end to end without a render layer. Useful for legacy codecs (MPEG-4 Part 2, MPEG-2, VC-1), and for AV1 / VP9 on platforms where the native AVPlayer path does not accept them.
 
-**Usage:** `aetherctl swdecode [--frames N] <url>`
+**Usage:** `daxctl swdecode [--frames N] <url>`
 
 | Flag | Meaning | Default |
 |---|---|---|
@@ -1260,13 +1260,13 @@ The verdict tells three outcomes apart:
 | 2 | Decoder open failed. |
 | 3 | Decoder opened but no frames produced. |
 
-Backed by the public static API `AetherEngine.swDecodeProbe(url:maxPackets:options:)`, which returns `SoftwareDecodeProbeResult`. Hosts can use the same probe in their own diagnostic overlays.
+Backed by the public static API `DaxEngine.swDecodeProbe(url:maxPackets:options:)`, which returns `SoftwareDecodeProbeResult`. Hosts can use the same probe in their own diagnostic overlays.
 
 ## seektest
 
-Drives a real AVPlayer (native loopback-HLS path) through a burst of rapid seeks (AetherEngine#35). It reports the producer-restart coalescing behavior, the longest "wedge" (state `.playing` but the clock frozen), and the final settle accuracy. Needs `> 30 s` of seekable VOD.
+Drives a real AVPlayer (native loopback-HLS path) through a burst of rapid seeks (DaxEngine#35). It reports the producer-restart coalescing behavior, the longest "wedge" (state `.playing` but the clock frozen), and the final settle accuracy. Needs `> 30 s` of seekable VOD.
 
-**Usage:** `aetherctl seektest [--seeks N] [--gap-ms N] [--settle N] [--throttle-kbps N] <url>`
+**Usage:** `daxctl seektest [--seeks N] [--gap-ms N] [--settle N] [--throttle-kbps N] <url>`
 
 | Flag | Meaning | Default |
 |---|---|---|
@@ -1275,7 +1275,7 @@ Drives a real AVPlayer (native loopback-HLS path) through a burst of rapid seeks
 | `--settle N` | Seconds to settle after the burst. | 5.0 |
 | `--throttle-kbps N` | Forces rebuffers during the burst. See [Shared flags](#shared-flags). | no cap |
 
-**Clock bounce and `isSeeking`.** A concurrent sampler checks the seek clock-bounce / `isSeeking` signal (AetherEngine#37 / #38). A single backward seek must not bounce the clock back through the pre-seek position, and `isSeeking` must span the real landing.
+**Clock bounce and `isSeeking`.** A concurrent sampler checks the seek clock-bounce / `isSeeking` signal (DaxEngine#37 / #38). A single backward seek must not bounce the clock back through the pre-seek position, and `isSeeking` must span the real landing.
 
 **The seek event ledger.** The run ends with a `#38 SEEK EVENT LEDGER`:
 
@@ -1302,9 +1302,9 @@ The burst is serialised, so every seek here ends before the next is issued. To p
 
 ## extract
 
-Opens a `FrameExtractor` against the source and pulls a still frame. The first frame is written to `aetherctl-extract-<mode>.png` in aetherctl's private per-user temporary directory (the path is printed).
+Opens a `FrameExtractor` against the source and pulls a still frame. The first frame is written to `daxctl-extract-<mode>.png` in daxctl's private per-user temporary directory (the path is printed).
 
-**Usage:** `aetherctl extract [--at <sec>] [--preview|--snapshot] [--width <px>] [--loops <n>] <url>`
+**Usage:** `daxctl extract [--at <sec>] [--preview|--snapshot] [--width <px>] [--loops <n>] <url>`
 
 | Flag | Meaning | Default |
 |---|---|---|
@@ -1317,10 +1317,10 @@ Opens a `FrameExtractor` against the source and pulls a still frame. The first f
 Thumbnail mode (the default) snaps to the nearest keyframe and downscales to `--width`. `--preview` and `--snapshot` are mutually exclusive. `--loops` pairs with `leaks --atExit` to check that the decode-context teardown is clean:
 
 ```bash
-swift run aetherctl extract --at 612 --snapshot <url>          # frame-accurate still
-swift run aetherctl extract --at 612 --preview --width 480 <url> # accurate downscaled preview
-swift run aetherctl extract --width 480 <url>                  # keyframe thumbnail
-leaks --atExit -- .build/debug/aetherctl extract --loops 8 <url>   # leak sweep
+swift run daxctl extract --at 612 --snapshot <url>          # frame-accurate still
+swift run daxctl extract --at 612 --preview --width 480 <url> # accurate downscaled preview
+swift run daxctl extract --width 480 <url>                  # keyframe thumbnail
+leaks --atExit -- .build/debug/daxctl extract --loops 8 <url>   # leak sweep
 ```
 
 **Exit codes**
@@ -1336,7 +1336,7 @@ Tests scrub previews. By default it covers Dolby Vision Profile 5 / 10.0 sources
 
 The default mode needs a build WITHOUT the `DolbyVisionStillReshaping` trait. With the trait such a source serves reshaped stills instead of drawing in a view, so the default mode fails with exit 1; use `--stills` there.
 
-**Usage:** `aetherctl scrubpreview [--warm S] [--at s1,s2,...] [--keep DIR] [--throttle-kbps N] [--stills [--max-concurrent-requests N] [--forward-buffer-segments N] [--inverse-telecine auto|off|force]] <url>`
+**Usage:** `daxctl scrubpreview [--warm S] [--at s1,s2,...] [--keep DIR] [--throttle-kbps N] [--stills [--max-concurrent-requests N] [--forward-buffer-segments N] [--inverse-telecine auto|off|force]] <url>`
 
 | Flag | Meaning | Default |
 |---|---|---|
@@ -1365,20 +1365,20 @@ The default mode needs a build WITHOUT the `DolbyVisionStillReshaping` trait. Wi
 | 2 | At least one position showed none. |
 
 ```bash
-swift run aetherctl scrubpreview --throttle-kbps 20000 --at 2,30,50,65 --keep /tmp/previews <p5-source>
+swift run daxctl scrubpreview --throttle-kbps 20000 --at 2,30,50,65 --keep /tmp/previews <p5-source>
 ```
 
 **`--stills` mode.** Asks `scrubPreviewFrame` and prints, for each position, whether it was resident, the `actualSeconds` of the still, and the span it names. A position outside the resident window is answered by the keyframe still ladder, so warm long enough for it: 15 s grace, then one rung every 2 s while the origin is idle. `--max-concurrent-requests 1` is the one-connection plan the ladder exists for. Put a Range-logging origin in front and read it alongside: every rung must arrive with nothing else in flight.
 
 ```bash
-swift run aetherctl scrubpreview --stills --max-concurrent-requests 1 --warm 75 --at 20,300,610,1150 http://127.0.0.1:8931/movie.mkv
+swift run daxctl scrubpreview --stills --max-concurrent-requests 1 --warm 75 --at 20,300,610,1150 http://127.0.0.1:8931/movie.mkv
 ```
 
 ## dualsubs
 
 Activates two subtitle tracks at once on one source (primary + secondary) and prints both cue lists. It exercises the dual / bilingual subtitle path.
 
-**Usage:** `aetherctl dualsubs <file> --primary <streamIndex> --secondary <streamIndex> [--seek <seconds>]`
+**Usage:** `daxctl dualsubs <file> --primary <streamIndex> --secondary <streamIndex> [--seek <seconds>]`
 
 | Flag | Meaning | Default |
 |---|---|---|
@@ -1397,7 +1397,7 @@ Activates two subtitle tracks at once on one source (primary + secondary) and pr
 
 Plays a source through the audio-only pipeline (`LoadOptions.audioOnly`) and reports which host took it: bare AVPlayer, or the FFmpeg renderer path. It exercises the same dispatch a music host sees.
 
-**Usage:** `aetherctl audio [--seconds N] [--gain DB] <url>`
+**Usage:** `daxctl audio [--seconds N] [--gain DB] <url>`
 
 | Flag | Meaning | Default |
 |---|---|---|
@@ -1415,12 +1415,12 @@ Plays a source through the audio-only pipeline (`LoadOptions.audioOnly`) and rep
 
 Verifies the PCM audio tap (#95) across the stream-copy, bridge and software audio paths.
 
-**Usage:** `aetherctl audiotap [--duration S] [--out PATH.wav] [--remote | --software] [--dialogue] <url>`
+**Usage:** `daxctl audiotap [--duration S] [--out PATH.wav] [--remote | --software] [--dialogue] <url>`
 
 | Flag | Meaning | Default |
 |---|---|---|
 | `--duration S` | Seconds of audio to decode. | 30 |
-| `--out PATH.wav` | Output path. | `audiotap.wav` in aetherctl's private per-user temporary directory |
+| `--out PATH.wav` | Output path. | `audiotap.wav` in daxctl's private per-user temporary directory |
 | `--remote` | Drives the remote-HLS delivery path. | off (loopback) |
 | `--software` | Drives the SW sink through a real session. | off |
 | `--dialogue` | Installs the tap with `channels: .dialogue` (#908). | off |
@@ -1469,7 +1469,7 @@ The dialogue WAV must carry the 440 Hz tone and none of the 220 Hz one.
 
 Verifies SW-path background audio (the iOS keepalive) headless on macOS, where the `UIApplication` background lifecycle that normally drives it does not exist. The flag and counters are exposed through DEBUG-only engine hooks, so this command is not available in a Release build.
 
-**Usage:** `aetherctl bgaudio [--fg N] [--bg N] [--lose-session] <url>`
+**Usage:** `daxctl bgaudio [--fg N] [--bg N] [--lose-session] <url>`
 
 | Flag | Meaning | Default |
 |---|---|---|
@@ -1510,8 +1510,8 @@ Wraps a local file in a custom `IOReader` and plays it through `load(source:)`.
 
 **Usage:**
 
-- `aetherctl customio [--memory] [--forward-only] [--audio-only] [--reload] [--switch-audio] [--select-subs] [--extract] [--audio-index N] [--reload-decode-path automatic|software] <file>`
-- `aetherctl customio --live [live flags] <file.ts>` (see [The `--live` spool](#the---live-spool-ae445))
+- `daxctl customio [--memory] [--forward-only] [--audio-only] [--reload] [--switch-audio] [--select-subs] [--extract] [--audio-index N] [--reload-decode-path automatic|software] <file>`
+- `daxctl customio --live [live flags] <file.ts>` (see [The `--live` spool](#the---live-spool-ae445))
 
 | Flag | Meaning | Default |
 |---|---|---|
@@ -1587,7 +1587,7 @@ Run both. The Foundation arm is the control that proves the pool drains; the POS
 **`--vod-sequential SECONDS` (AE#1117).** This is the shape of a host that reads a finished HLS recording itself and hands the bytes over as one MPEG-TS stream. The load goes out with `isLive = false`, `sequentialOrigin = true` and the value as `declaredDurationSeconds`. Use it with `--no-wrap`, since a looped file would restart the timeline, and pace it above the file's bitrate (`--rate-kbps` about twice the mux rate). The producer then runs ahead to its forward window and parks, the way a host that fetches a few segments ahead keeps it. Because the pacer is not what the engine consumed, the verdict's ratio is taken against the bytes actually read (`read ... MB/s`), not against `--rate-kbps`.
 
 ```
-aetherctl customio --live --no-wrap --rate-kbps 15000 --seconds 960 --vod-sequential 1080 fixture.ts
+daxctl customio --live --no-wrap --rate-kbps 15000 --seconds 960 --vod-sequential 1080 fixture.ts
 VERDICT: physFP 72 -> 64 MB over 903s = -0.01 MB/s (source mux rate 1.79 MB/s, read 0.88 MB/s, retention ratio -0.01)
 ```
 
@@ -1641,7 +1641,7 @@ The header probe those arms apply by default is inert on a custom source on purp
 
 ```
   RELOAD applying preferredDecodePath=software: playhead=0.00s backend=native
-[AetherEngine] #461: reload re-routing this session native -> software on the host's preference (custom source: true)
+[DaxEngine] #461: reload re-routing this session native -> software on the host's preference (custom source: true)
   RELOAD done: playhead 0.00s -> 0.33s, backend native -> software, decoder=libavcodec H264 (SW)
 ```
 
@@ -1676,16 +1676,16 @@ A carry whose `count` is under one TS packet while its slice's lower bound track
 
 ## smbtest
 
-Connects to an SMB share (SMB 2.0.2 / 2.1) with `SMBConnection` (SMBClient backend), wraps the file in `SMBIOReader`, and runs a sequential-throughput pass plus a random-seek check. It validates the SMB byte source without a device. macOS only. `AetherEngineSMB` is always linked into `aetherctl`, so no extra build step is needed.
+Connects to an SMB share (SMB 2.0.2 / 2.1) with `SMBConnection` (SMBClient backend), wraps the file in `SMBIOReader`, and runs a sequential-throughput pass plus a random-seek check. It validates the SMB byte source without a device. macOS only. `DaxEngineSMB` is always linked into `daxctl`, so no extra build step is needed.
 
-**Usage:** `aetherctl smbtest [--reads N] <smb-url>`
+**Usage:** `daxctl smbtest [--reads N] <smb-url>`
 
 | Flag | Meaning | Default |
 |---|---|---|
 | `--reads N` | Number of random seeks. | 64 |
 
 ```bash
-swift run aetherctl smbtest "smb://user:pass@host/share/path/to/file.mkv" --reads 128
+swift run daxctl smbtest "smb://user:pass@host/share/path/to/file.mkv" --reads 128
 ```
 
 How the seek check works: the offsets are drawn first, the sequential pass records the 16 bytes at each, and every seeked read must come back whole and equal to those bytes. A failed or short read fails the run.
@@ -1703,7 +1703,7 @@ Credentials default to guest when they are not in the URL. URL-encode special ch
 
 Runs a live MPEG-TS session against a built-in fixture. The fixture serves an endless broadcast by looping a seed `.ts` with rewritten timestamps. Flags simulate the failure modes the live path hardens against.
 
-**Usage:** `aetherctl live [flags]`
+**Usage:** `daxctl live [flags]`
 
 | Flag | Meaning | Default |
 |---|---|---|
@@ -1817,7 +1817,7 @@ So the verdict reads which segments the consumer fetched before and after the re
 
 Runs the DVR rewind matrix across the native and SW paths.
 
-**Usage:** `aetherctl dvr [--path native|sw|both] [--seconds N] [--dvr-window N]`
+**Usage:** `daxctl dvr [--path native|sw|both] [--seconds N] [--dvr-window N]`
 
 | Flag | Meaning | Default |
 |---|---|---|
@@ -1838,7 +1838,7 @@ The seeds it needs are under [Fixtures](#fixtures).
 
 Slices a local `.ts` into a sliding live HLS playlist and serves it over loopback, with fault knobs. `--self-test` runs `HLSLiveIngestReader` against it end to end. Every request is logged as one `[HLSFixture] REQ <path>` line, so what a load actually costs the origin can be counted.
 
-**Usage:** `aetherctl hlsfixture (<input.ts> | --segments-dir <dir>) [flags]`
+**Usage:** `daxctl hlsfixture (<input.ts> | --segments-dir <dir>) [flags]`
 
 It prints the entry URL: `/media.m3u8`, `/master.m3u8` with `--master`, or `/entry.m3u8` with `--redirect-entry`. Unlike every other subcommand, an unknown argument only prints a warning. A bad value (`--segment-seconds` below 1, `--target-duration` below `--segment-seconds`, `--window` below 3, a `--require-header` without a colon) exits 64.
 
@@ -1892,8 +1892,8 @@ Byte slicing is not keyframe-aligned, so segments start mid-GOP and the decoder 
 `--recording-backlog N` serves the shape a DVR gives for a recording that is still running: `#EXT-X-MEDIA-SEQUENCE:0`, every segment since the start, no `#EXT-X-ENDLIST`, and one more segment per `--segment-seconds`. It is the origin for `play --live-join-at-start` (AE#1090):
 
 ```bash
-aetherctl hlsfixture --segments-dir ./segs --segment-seconds 2 --recording-backlog 150 --port 8091
-aetherctl play --live --live-ingest --live-join-at-start --dvr-window 3600 --seconds 50 \
+daxctl hlsfixture --segments-dir ./segs --segment-seconds 2 --recording-backlog 150 --port 8091
+daxctl play --live --live-ingest --live-join-at-start --dvr-window 3600 --seconds 50 \
   --seek-every 30 --seek-count 1 --seek-pattern 1 http://127.0.0.1:8091/media.m3u8
 ```
 
@@ -1918,16 +1918,16 @@ The seal line shows the whole derivation once per session, so it can be checked 
 
 This fixture starts its first segment at exactly 0 and cuts at binary-exact durations, so it cannot reproduce the floating-point EXTINF case of AE#447 round 2. `Issue447TargetDurationEvidenceTests` covers that one.
 
-`AETHER_BOUNDED_START_FLOOR=1` is a measurement arm, not a policy: it skips fastZap's bounded start, so the first serve waits for the full cushion or the 30 s outer deadline. This harness joins at the head of the served window, so it cannot show the `-16832` stall the bounded start may risk on a device.
+`DAX_BOUNDED_START_FLOOR=1` is a measurement arm, not a policy: it skips fastZap's bounded start, so the first serve waits for the full cushion or the 30 s outer deadline. This harness joins at the head of the served window, so it cannot show the `-16832` stall the bounded start may risk on a device.
 
-`AETHER_FIRST_SERVE_LATCH_ALL=0` restores the old first-serve gate on a source the engine cuts itself (the latch is on by default since 7.28.2, AE#686). It is read once per process. Both arms print how long AVPlayer's second playlist request waited:
+`DAX_FIRST_SERVE_LATCH_ALL=0` restores the old first-serve gate on a source the engine cuts itself (the latch is on by default since 7.28.2, AE#686). It is read once per process. Both arms print how long AVPlayer's second playlist request waited:
 
 ```
 [HLSVideoEngine] repeat live manifest request held 2.003s, fastZap bounded start after 2.000s grace
 [HLSVideoEngine] repeat live manifest request held 0.000s, first-serve latch
 ```
 
-The tables behind these rules (engine 6.34.1 to 7.28.2) are in [Measurements](measurements.md#aetherctl-and-harness-measurements): [TARGETDURATION and window depth](measurements.md#hlsfixture-targetduration-and-window-depth-ae374-ae447), [the bounded start](measurements.md#hlsfixture-pricing-the-bounded-start-ae594) and [an origin that delivers late](measurements.md#hlsfixture-an-origin-that-delivers-late-ae684-ae686).
+The tables behind these rules (engine 6.34.1 to 7.28.2) are in [Measurements](measurements.md#daxctl-and-harness-measurements): [TARGETDURATION and window depth](measurements.md#hlsfixture-targetduration-and-window-depth-ae374-ae447), [the bounded start](measurements.md#hlsfixture-pricing-the-bounded-start-ae594) and [an origin that delivers late](measurements.md#hlsfixture-an-origin-that-delivers-late-ae684-ae686).
 
 ### A late-delivering origin (`Scripts/hls-burst-origin.py`)
 
@@ -1946,7 +1946,7 @@ Its docstring carries the fixture command: 720x576 at 25 fps, 2 s GOPs, 6 s segm
 
 ```bash
 Scripts/hls-burst-origin.py --dir seg6 --delays 0,0.3,2.6,0.2,0.6,2.4,0.1,0.5 &
-aetherctl play --live --live-ingest --seconds 180 http://127.0.0.1:8684/live.m3u8
+daxctl play --live --live-ingest --seconds 180 http://127.0.0.1:8684/live.m3u8
 ```
 
 What to read:
@@ -1964,10 +1964,10 @@ A tokenized IPTV origin refuses anything that arrives without its per-request he
 
 ```bash
 # portal on 8099 answers /entry.m3u8 with a 302 to the "CDN edge" on 8100, both enforcing the header
-aetherctl hlsfixture --segments-dir ./segs --master --codecs "avc1.4d401f,mp4a.40.2" \
+daxctl hlsfixture --segments-dir ./segs --master --codecs "avc1.4d401f,mp4a.40.2" \
   --resolution 1280x720 --require-header "User-Agent: Mozilla/5.0 (QtEmbedded; TestSTB)" \
   --redirect-entry --redirect-port 8100 --port 8099
-aetherctl play --live --header "User-Agent: Mozilla/5.0 (QtEmbedded; TestSTB)" \
+daxctl play --live --header "User-Agent: Mozilla/5.0 (QtEmbedded; TestSTB)" \
   --seconds 60 http://127.0.0.1:8099/entry.m3u8
 ```
 
@@ -1988,7 +1988,7 @@ Worth knowing before you suspect the engine (measured before AE#363 was written)
 
 Replays a synthetic SSAI ad-pod feed through the live-direct-play path to reproduce FAST-channel ad-break handling: program-switch detection, muxer rotation with versioned `#EXT-X-MAP`, audio re-anchor, and the no-cut watchdog.
 
-**Usage:** `aetherctl hlslive --segments a.ts,b.ts,c.ts [--seconds N] [--segment-seconds N] [--disc i,j]`
+**Usage:** `daxctl hlslive --segments a.ts,b.ts,c.ts [--seconds N] [--segment-seconds N] [--disc i,j]`
 
 | Flag | Meaning | Default |
 |---|---|---|
@@ -2009,11 +2009,11 @@ Replays a synthetic SSAI ad-pod feed through the live-direct-play path to reprod
 
 Runs the Dolby Vision Profile 7 to 8.1 converter over every video packet of the source and writes the converted elementary stream (Annex B). It reports packets processed, conversions and failures. Use it to confirm offline, without a DV panel, that the in-engine `DoviRpuConverter` (libdovi) output matches the `dovi_tool -m 2` ground truth.
 
-**Usage:** `aetherctl dovitest [--out PATH.hevc] <p7-source>`
+**Usage:** `daxctl dovitest [--out PATH.hevc] <p7-source>`
 
 | Flag | Meaning | Default |
 |---|---|---|
-| `--out PATH.hevc` | Output path. | `aetherctl-dovitest.hevc` in aetherctl's private per-user temporary directory |
+| `--out PATH.hevc` | Output path. | `daxctl-dovitest.hevc` in daxctl's private per-user temporary directory |
 
 **Exit codes**
 
@@ -2024,10 +2024,10 @@ Runs the Dolby Vision Profile 7 to 8.1 converter over every video packet of the 
 | 2 | The source has no video stream. |
 | 3 | Converter failures. |
 
-The temporary directory is `$TMPDIR/aetherctl-<uid>`, mode 0700, the same on every run. The next run overwrites the file instead of leaving a second copy of the film. The path is printed.
+The temporary directory is `$TMPDIR/daxctl-<uid>`, mode 0700, the same on every run. The next run overwrites the file instead of leaving a second copy of the film. The path is printed.
 
 ```bash
-swift run aetherctl dovitest [--out PATH.hevc] <p7-source>
+swift run daxctl dovitest [--out PATH.hevc] <p7-source>
 dovi_tool extract-rpu -i <printed output path> -o out.rpu
 dovi_tool info -i out.rpu -f 0   # expect dovi_profile 8, disable_residual_flag true
 ```
@@ -2036,14 +2036,14 @@ dovi_tool info -i out.rpu -f 0   # expect dovi_profile 8, disable_residual_flag 
 
 Runs the Dolby Vision Profile 7 FEL dual-layer pipeline over a real clip and audits the output. Needs the `DualLayerDolbyVision` trait; without it the subcommand exits 64 and says so.
 
-**Usage:** `aetherctl feltest [--frames N] <p7-source>`
+**Usage:** `daxctl feltest [--frames N] <p7-source>`
 
 | Flag | Meaning | Default |
 |---|---|---|
 | `--frames N` | Packets to feed. | 100 |
 
 ```bash
-swift run aetherctl feltest [--frames N] <p7-source>
+swift run daxctl feltest [--frames N] <p7-source>
 ```
 
 **What it does.** Demuxes, splits each packet into the base layer, the enhancement layer (typically 1080p) and the RPU, decodes both layers in hardware `VTDecompressionSession`s, and composes each frame with `DoviFelComposer` on Metal. Then it audits the output twice:
@@ -2072,11 +2072,11 @@ Walks a title's RPUs with no decoders and no GPU, and converts each to Profile 8
 
 - the L1 distribution (`min_pq`, `max_pq`, `avg_pq`),
 - the scene cuts,
-- the frame whose L1 sits furthest from the title's median, with the `aetherctl play --dv-pin` spec that pins it for the on-device consumption test. A host app passes the same spec to `armDolbyVisionPinTest`.
+- the frame whose L1 sits furthest from the title's median, with the `daxctl play --dv-pin` spec that pins it for the on-device consumption test. A host app passes the same spec to `armDolbyVisionPinTest`.
 
 Candidates rank on distance from the median across all three L1 fields, not `max_pq` alone. Pinning changes only the attached metadata, never the decoded pixels, so a visible pulse on the TV proves the attachment is being consumed.
 
-**Usage:** `aetherctl dvsurvey [--frames N] [--list K] <p7-source>`
+**Usage:** `daxctl dvsurvey [--frames N] [--list K] <p7-source>`
 
 | Flag | Meaning | Default |
 |---|---|---|
@@ -2094,23 +2094,23 @@ Candidates rank on distance from the median across all three L1 fields, not `max
 | 4 | The title's L1 range is too flat for a pinned frame to be visible on a panel. |
 
 ```bash
-swift run aetherctl dvsurvey --frames 6000 <p7-source>
+swift run daxctl dvsurvey --frames 6000 <p7-source>
 ```
 
 ## eltype
 
-Reads `label<TAB>url` lines from stdin and prints, for each source, whether its Dolby Vision Profile 7 enhancement layer is FEL or MEL (`AetherEngine.probeDolbyVisionEnhancementLayer`, no decode). Does not need the `DualLayerDolbyVision` trait.
+Reads `label<TAB>url` lines from stdin and prints, for each source, whether its Dolby Vision Profile 7 enhancement layer is FEL or MEL (`DaxEngine.probeDolbyVisionEnhancementLayer`, no decode). Does not need the `DualLayerDolbyVision` trait.
 
 It prints one `label<TAB>answer` line per source, in input order, once all sources are done. The answer is `FEL`, `MEL`, `none` (not Profile 7, or no RPU within the probe budget) or `error: <reason>`. Input lines without a tab are skipped; a value without `://` is read as a file path.
 
-**Usage:** `aetherctl eltype [--parallel N] < titles.tsv`
+**Usage:** `daxctl eltype [--parallel N] < titles.tsv`
 
 | Flag | Meaning | Default |
 |---|---|---|
 | `--parallel N` | Most sources open at once. The work runs on `concurrentPerform`, so the effective width is also capped by the core count. See [Shared flags](#shared-flags). | 8 |
 
 ```bash
-printf 'title\t/path/to/p7.mkv\n' | swift run aetherctl eltype --parallel 4
+printf 'title\t/path/to/p7.mkv\n' | swift run daxctl eltype --parallel 4
 ```
 
 **Exit codes**
@@ -2121,7 +2121,7 @@ printf 'title\t/path/to/p7.mkv\n' | swift run aetherctl eltype --parallel 4
 
 ## elsurvey
 
-Reads `label<TAB>url` lines from stdin and measures what each title's enhancement layer does to its picture at sampled keyframes (`AetherEngine.doviResidualSurvey`). Per title it reports, taken before the composer's range clamp:
+Reads `label<TAB>url` lines from stdin and measures what each title's enhancement layer does to its picture at sampled keyframes (`DaxEngine.doviResidualSurvey`). Per title it reports, taken before the composer's range clamp:
 
 - the mean and p99 residual in 12-bit codes,
 - the share of pixels moved by a 10-bit step or more,
@@ -2141,7 +2141,7 @@ A header prints first, then one TSV row as each title finishes, so rows come in 
 | `peak_s` | Time of the frame with the largest highlight change, in seconds. |
 | `secs` | How long the title took. |
 
-**Usage:** `aetherctl elsurvey [--points N] [--parallel N] < titles.tsv`
+**Usage:** `daxctl elsurvey [--points N] [--parallel N] < titles.tsv`
 
 | Flag | Meaning | Default |
 |---|---|---|
@@ -2149,7 +2149,7 @@ A header prints first, then one TSV row as each title finishes, so rows come in 
 | `--parallel N` | Most titles measured at once, capped by the core count like `eltype`. | 8 |
 
 ```bash
-swift run aetherctl elsurvey --points 24 --parallel 4 < titles.tsv
+swift run daxctl elsurvey --points 24 --parallel 4 < titles.tsv
 ```
 
 **Exit codes**
@@ -2163,7 +2163,7 @@ swift run aetherctl elsurvey --points 24 --parallel 4 < titles.tsv
 
 Composes one Profile 7 FEL keyframe twice on the dual-layer composer, with and without its residual. It writes `frame.json` and the full-precision P010 planes to a directory: `fel_y.bin`, `fel_uv.bin`, `mel_y.bin`, `mel_uv.bin` (little-endian 16-bit words, the 10-bit code in the top bits and the finer bits below). Needs the `DualLayerDolbyVision` trait; without it the subcommand exits 64 and says so.
 
-**Usage:** `aetherctl elframe --at SECONDS --out DIR <p7-source>`
+**Usage:** `daxctl elframe --at SECONDS --out DIR <p7-source>`
 
 | Flag | Meaning | Default |
 |---|---|---|
@@ -2173,7 +2173,7 @@ Composes one Profile 7 FEL keyframe twice on the dual-layer composer, with and w
 `frame.json` holds `seconds` (the keyframe actually used), `width`, `height`, `l1_avg_pq` and `l1_max_pq` (the frame's L1 statistics, 12-bit PQ codes) and `residual_disabled_by_rpu`. When the RPU itself switches the residual off for the frame, it prints a note and sets `residual_disabled_by_rpu` (FEL and MEL are then identical).
 
 ```bash
-swift run aetherctl elframe --at 600 --out /tmp/elframe <p7-source>
+swift run daxctl elframe --at 600 --out /tmp/elframe <p7-source>
 ```
 
 **Exit codes**
@@ -2186,7 +2186,7 @@ swift run aetherctl elframe --at 600 --out /tmp/elframe <p7-source>
 
 ## felcurves
 
-Runs a whole Profile 7 FEL source through the curve fold the segment producer uses (`AetherEngine.felCurveFold`, [Dolby Vision FEL › Curve fold](dolby-vision-fel.md#7-curve-fold-on-the-native-route)).
+Runs a whole Profile 7 FEL source through the curve fold the segment producer uses (`DaxEngine.felCurveFold`, [Dolby Vision FEL › Curve fold](dolby-vision-fel.md#7-curve-fold-on-the-native-route)).
 
 - It writes the Profile 8.1 RPUs it produced (stream mapping kept, luma residual folded in), in presentation order, as a dovi_tool RPU file.
 - `dovi_tool inject-rpu` puts them into the base layer for playback through the platform decoder.
@@ -2194,10 +2194,10 @@ Runs a whole Profile 7 FEL source through the curve fold the segment producer us
 
 Needs the `DolbyVisionFelCurves` trait; without it the subcommand exits 64 and says so.
 
-**Usage:** `aetherctl felcurves <p7-fel-source> <out.rpu>`
+**Usage:** `daxctl felcurves <p7-fel-source> <out.rpu>`
 
 ```bash
-swift run --traits DolbyVisionFelCurves aetherctl felcurves <p7-fel-source> /tmp/folded.rpu
+swift run --traits DolbyVisionFelCurves daxctl felcurves <p7-fel-source> /tmp/folded.rpu
 ```
 
 **Exit codes**
@@ -2212,7 +2212,7 @@ swift run --traits DolbyVisionFelCurves aetherctl felcurves <p7-fel-source> /tmp
 
 Checks whether the Dolby Vision Profile 7 FEL route keeps the source's display-management metadata when it converts the RPU to Profile 8.1 and attaches it to the composed frame. Needs the `DualLayerDolbyVision` trait; without it the subcommand exits 64 and says so.
 
-**Usage:** `aetherctl dmpass [--frames N] [--out PATH.jsonl] <p7-source>`
+**Usage:** `daxctl dmpass [--frames N] [--out PATH.jsonl] <p7-source>`
 
 | Flag | Meaning | Default |
 |---|---|---|
@@ -2220,7 +2220,7 @@ Checks whether the Dolby Vision Profile 7 FEL route keeps the source's display-m
 | `--out PATH.jsonl` | Writes one JSON object per frame with both readings and both RPU byte strings in hex, for an independent cross-check with `dovi_tool`. | off |
 
 ```bash
-swift run --traits DualLayerDolbyVision aetherctl dmpass --frames 120 --out /tmp/dm.jsonl /path/to/p7.mkv
+swift run --traits DualLayerDolbyVision daxctl dmpass --frames 120 --out /tmp/dm.jsonl /path/to/p7.mkv
 ```
 
 **How it compares.** For every composed frame it reads the source RPU (as the demuxer delivered it) with libdovi, reads the RPU back from the pixel buffer attachment at the hand-off point, and compares the two field by field:
@@ -2250,15 +2250,15 @@ swift run --traits DualLayerDolbyVision aetherctl dmpass --frames 120 --out /tmp
 
 | Variable | Effect |
 |---|---|
-| `AETHER_DM_PRINT=1` (or `hex`) | Echoes the per-frame `[dm-digest]` lines in `dmpass`. |
-| `AETHER_DM_DIGEST` = `1`, `log` or `hex` | Runs the same digest inside any host. `hex` adds both RPU byte strings to each line. |
-| `AETHER_DM_DIGEST_FILE` | Appends the JSON form to a file. |
+| `DAX_DM_PRINT=1` (or `hex`) | Echoes the per-frame `[dm-digest]` lines in `dmpass`. |
+| `DAX_DM_DIGEST` = `1`, `log` or `hex` | Runs the same digest inside any host. `hex` adds both RPU byte strings to each line. |
+| `DAX_DM_DIGEST_FILE` | Appends the JSON form to a file. |
 
 ## bench
 
-Times the work the software path does around each decoded frame, and fails when a case got slower than a saved baseline. It calls `AetherEngine.runPerFrameBenchmarks`, which returns a `PerFrameBenchmarkReport` with one `PerFrameBenchmarkResult` per case. No source is needed: it builds its frames itself, a 4K P010 frame and 8-bit NV12 frames for the upscale sources.
+Times the work the software path does around each decoded frame, and fails when a case got slower than a saved baseline. It calls `DaxEngine.runPerFrameBenchmarks`, which returns a `PerFrameBenchmarkReport` with one `PerFrameBenchmarkResult` per case. No source is needed: it builds its frames itself, a 4K P010 frame and 8-bit NV12 frames for the upscale sources.
 
-**Usage:** `aetherctl bench [--iterations N] [--json out.json] [--baseline base.json] [--tolerance PCT]`, or `aetherctl bench --compare <base.json> <new.json> [--tolerance PCT]`
+**Usage:** `daxctl bench [--iterations N] [--json out.json] [--baseline base.json] [--tolerance PCT]`, or `daxctl bench --compare <base.json> <new.json> [--tolerance PCT]`
 
 | Flag | Meaning | Default |
 |---|---|---|
@@ -2269,8 +2269,8 @@ Times the work the software path does around each decoded frame, and fails when 
 | `--compare BASE NEW` | Compares two saved reports and runs nothing. This is how a report saved on an Apple TV is checked. | off |
 
 ```bash
-swift run -c release aetherctl bench --json /tmp/base.json
-swift run -c release aetherctl bench --baseline /tmp/base.json
+swift run -c release daxctl bench --json /tmp/base.json
+swift run -c release daxctl bench --baseline /tmp/base.json
 ```
 
 **Cases.** All times are microseconds of wall time per frame.
@@ -2308,7 +2308,7 @@ Each regression is printed with its reason. Compare reports from the same device
 | 1 | At least one regression, or a report could not be read or written. |
 | 64 | Bad arguments. |
 
-On an Apple TV, a host calls `AetherEngine.runPerFrameBenchmarks` and saves the report as JSON (`PerFrameBenchmarkReport` is `Codable`), and `--compare` checks it on the Mac. Measured numbers are in [measurements.md](measurements.md#per-frame-cost-of-the-software-path-ae957).
+On an Apple TV, a host calls `DaxEngine.runPerFrameBenchmarks` and saves the report as JSON (`PerFrameBenchmarkReport` is `Codable`), and `--compare` checks it on the Mac. Measured numbers are in [measurements.md](measurements.md#per-frame-cost-of-the-software-path-ae957).
 
 ## Fixtures
 

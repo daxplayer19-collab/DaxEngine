@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generates Sources/AetherEngine/Video/Metal/LineArtShaderSource.swift from Anime4K's
+"""Generates Sources/DaxEngine/Video/Metal/LineArtShaderSource.swift from Anime4K's
 Anime4K_Upscale_CNN_x2_S.glsl and Anime4K_Restore_CNN_S.glsl (https://github.com/bloc97/Anime4K, MIT).
 
     python3 -I Scripts/generate-line-art-shader.py <Anime4K checkout>/glsl
@@ -13,7 +13,7 @@ import os
 import re
 import sys
 
-OUT = os.path.join(os.path.dirname(__file__), '..', 'Sources', 'AetherEngine', 'Video', 'Metal',
+OUT = os.path.join(os.path.dirname(__file__), '..', 'Sources', 'DaxEngine', 'Video', 'Metal',
                    'LineArtShaderSource.swift')
 REVISION = '7684e9586f8dcc738af08a1cdceb024cc184f426'
 

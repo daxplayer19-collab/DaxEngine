@@ -1,7 +1,7 @@
 // MinimalPlayerApp.swift
 //
-// Smallest viable AetherEngine integration. Drop this file into a new
-// SwiftUI tvOS / iOS / macOS app, add the AetherEngine Swift Package as
+// Smallest viable DaxEngine integration. Drop this file into a new
+// SwiftUI tvOS / iOS / macOS app, add the DaxEngine Swift Package as
 // a dependency, set the file's @main App as the app entry point, and
 // run. This file is the whole host, everything else (HDR routing,
 // Atmos passthrough, codec dispatch, subtitle decoding) is the engine.
@@ -12,24 +12,24 @@
 // See Examples/README.md for the click-by-click setup.
 
 import SwiftUI
-import AetherEngine
+import DaxEngine
 
 @main
 struct MinimalPlayerApp: App {
 
-    /// Engine is created once for the app's lifetime. AetherEngine is
+    /// Engine is created once for the app's lifetime. DaxEngine is
     /// designed to be a long-lived instance: hosts call `load(url:)`
     /// for each new title against the same engine rather than rebuilding
     /// the audio session + display-criteria controller per playback.
-    let engine: AetherEngine = {
+    let engine: DaxEngine = {
         do {
-            let engine = try AetherEngine()
+            let engine = try DaxEngine()
             // No AVPlayerViewController here, so the engine activates the audio session itself,
             // after the TV's mode switch and right before play() (AE#1110).
             engine.nativeAudioSessionActivationEnabled = true
             return engine
         } catch {
-            fatalError("AetherEngine init failed: \(error)")
+            fatalError("DaxEngine init failed: \(error)")
         }
     }()
 
@@ -41,10 +41,10 @@ struct MinimalPlayerApp: App {
 }
 
 struct ContentView: View {
-    let engine: AetherEngine
+    let engine: DaxEngine
 
     /// Replace with a real source URL, file://, http://, or https://.
-    /// AetherEngine probes the container, picks the right pipeline,
+    /// DaxEngine probes the container, picks the right pipeline,
     /// and starts segment production automatically once `load` returns.
     @State private var sourceURL = URL(string: "https://example.com/your-video.mkv")!
     @State private var loadError: String?
@@ -59,8 +59,8 @@ struct ContentView: View {
     var body: some View {
         VStack(spacing: 16) {
             // The render surface. SwiftUI variant; UIKit/AppKit hosts
-            // use `AetherPlayerView()` and `engine.bind(view:)` instead.
-            AetherPlayerSurface(engine: engine)
+            // use `DaxPlayerView()` and `engine.bind(view:)` instead.
+            DaxPlayerSurface(engine: engine)
                 .aspectRatio(16/9, contentMode: .fit)
                 .background(Color.black)
 

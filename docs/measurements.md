@@ -8,13 +8,13 @@ This page keeps the dated measurements behind the rules in the other docs. Read 
 
 **Contents**
 
-- [aetherctl and harness measurements](#aetherctl-and-harness-measurements): readings taken with the CLI and its fixtures
+- [daxctl and harness measurements](#daxctl-and-harness-measurements): readings taken with the CLI and its fixtures
 - [Engine architecture](#engine-architecture): the evidence behind the architecture pages
 - [Host API](#host-api): live join, subtitle reach and API history behind api.md
 
-## aetherctl and harness measurements
+## daxctl and harness measurements
 
-Measured with [`aetherctl`](cli.md) and its fixtures. Each entry names the command it was taken with.
+Measured with [`daxctl`](cli.md) and its fixtures. Each entry names the command it was taken with.
 
 ### play: fastZap against an own origin (AE#374)
 
@@ -171,9 +171,9 @@ Deepening the window changes nothing either. The ingest joins exactly three segm
 
 Measured: flooring fastZap's bounded start at the full holdback costs one more segment minus the grace, which matters only at coarse cadences. The stall risk of the shallower window could not be priced on this harness.
 
-Current rule: `AETHER_BOUNDED_START_FLOOR` in [cli.md › TARGETDURATION and window depth](cli.md#targetduration-and-window-depth---target-duration---window).
+Current rule: `DAX_BOUNDED_START_FLOOR` in [cli.md › TARGETDURATION and window depth](cli.md#targetduration-and-window-depth---target-duration---window).
 
-`fastZap`'s bounded start serves once two segments exist plus a clamped grace. That window can be shallower than the holdback the same manifest advertises. `AETHER_BOUNDED_START_FLOOR=1` is a measurement arm, not a policy: it skips the bounded branch, so the wait ends at the full cushion or at the 30 s outer deadline.
+`fastZap`'s bounded start serves once two segments exist plus a clamped grace. That window can be shallower than the holdback the same manifest advertises. `DAX_BOUNDED_START_FLOOR=1` is a measurement arm, not a policy: it skips the bounded branch, so the wait ends at the full cushion or at the 30 s outer deadline.
 
 Both arms against an `hlsfixture` origin of pre-cut GOP-aligned segments, `play --live --fast-zap --seconds 45`, two passes per row (three for 6 s / A):
 
@@ -258,7 +258,7 @@ Two more shapes belong to the same fact:
 
 **The gate held the second playlist request too.** AVPlayer opens with two `/media.m3u8` requests. Each re-enters `waitForFirstLiveSegment`, and on a bounded start each waited its own grace (`GET /media.m3u8` at 2.81 s, `GET /init.mp4` at 4.83 s). On an ingest the gate now opens for good once a manifest has gone out. On a source the engine cuts itself it did not until 7.28.2 (next paragraph). That second grace is the "+2.07 s at the picture" of the AE#594 table above; removing it there also leaves the session up to 2 s closer to the producing edge, which is that issue's open question. The raw-TS control (`live --fast-zap --realtime --preroll 0`, two seeds, two runs per arm) reads the same in both arms: first manifest at 3.84 to 3.96 s, `init.mp4` at 6.11 to 6.33 s, first picture at 6.20 to 6.58 s, playhead 6.3 to 6.8 s behind the wall clock. The AE#594 table stands as printed.
 
-**AE#686 applies the same latch to a source the engine cuts itself, by default since 7.28.2.** It started as a measurement arm (`AETHER_FIRST_SERVE_LATCH_ALL=1`, 7.26.3), because what it may cost (a session closer to the producing edge for its whole life) needs a device that seeks to edge-minus-holdback, which this harness does not. The reporter's Apple TV A/B answered that. On 1080p59.94 raw TS with 1.001 s segments, every bounded start reached its picture 1.003 to 1.039 s sooner with the latch, the session sat 0.5 to 1.5 s nearer the edge after 60 s, and 18 latched launches logged no stall, `-16832` or `-12888`. A rebuild from a backlog served a full cushion in both arms, so the latch had nothing to skip there. `AETHER_FIRST_SERVE_LATCH_ALL=0` restores the old gate, read once per process. Both arms print how long AVPlayer's second plain request waited, once per session:
+**AE#686 applies the same latch to a source the engine cuts itself, by default since 7.28.2.** It started as a measurement arm (`DAX_FIRST_SERVE_LATCH_ALL=1`, 7.26.3), because what it may cost (a session closer to the producing edge for its whole life) needs a device that seeks to edge-minus-holdback, which this harness does not. The reporter's Apple TV A/B answered that. On 1080p59.94 raw TS with 1.001 s segments, every bounded start reached its picture 1.003 to 1.039 s sooner with the latch, the session sat 0.5 to 1.5 s nearer the edge after 60 s, and 18 latched launches logged no stall, `-16832` or `-12888`. A rebuild from a backlog served a full cushion in both arms, so the latch had nothing to skip there. `DAX_FIRST_SERVE_LATCH_ALL=0` restores the old gate, read once per process. Both arms print how long AVPlayer's second plain request waited, once per session:
 
 ```
 [HLSVideoEngine] repeat live manifest request held 2.003s, fastZap bounded start after 2.000s grace
@@ -283,7 +283,7 @@ The full matrix (6 s and 10 s segments, 3, 4 and 8 listed, both profiles, three 
 What a rebuild does change is which segment the item starts on and where in it. A segment's sound does not begin where its picture does: the cut is taken on the video keyframe, and a transport stream interleaves audio behind video. On this fixture the sound opens between 11 ms after and 208 ms before the picture, segment by segment. Each item now says what it started on:
 
 ```
-[AetherEngine] #684 item #1 starts at its own 4.000s: segment 2 + 0.000s, whose picture
+[DaxEngine] #684 item #1 starts at its own 4.000s: segment 2 + 0.000s, whose picture
   opens at 4.000s and whose sound runs 3.979..5.963s (it opens 21 ms before the picture)
 ```
 
@@ -325,7 +325,7 @@ Current rule: [cli.md › The `--live` spool](cli.md#the---live-spool-ae445).
 
 **`--host-carry` (AE#445 round 3).** Round 3's census on the reporter's device pinned his footprint to ONE `REALLOC`-tagged block, growing on an exact x1.25 ladder and holding every byte the session had consumed. That factor is Foundation's: `Data` grows a large buffer by `newLength >> 2`, while `av_fast_realloc` adds a sixteenth and FFmpeg's AVIO dynamic buffer a half. So the block is a Swift `Data`. The one `Data` shape that grows like that while its `count` stays tiny is a parse carry consumed from the front with `removeFirst`. That only advances the slice's lower bound and leaves the backing store holding everything below it.
 
-**`--vod-sequential` (AE#1117).** Measured on 2026-11-23 on a MacBook Pro (M1 Pro, macOS) with a debug `aetherctl` on 7.73.0+ (`87e30b4d`). The report was a 4 GB Apple TV killed near 2 GB after about 15 minutes of an IPTV catch-up that the host read itself and loaded as `.custom(reader, formatHint: "mpegts")` with `sequentialOrigin`. Its `memprobe` grew `mallocMB` about 2 MB/s, roughly twice the bytes muxed. The fixture had the reported stream's profile: 18 minutes of H.264 Main 1920x1080 at 50 fps plus AAC-LC stereo in MPEG-TS, 7.4 Mbit/s. The run took the reported path line for line (`uniform stride fallback ... sequential origin`, retention budget 2048 MiB, `effective video route = loopback`).
+**`--vod-sequential` (AE#1117).** Measured on 2026-11-23 on a MacBook Pro (M1 Pro, macOS) with a debug `daxctl` on 7.73.0+ (`87e30b4d`). The report was a 4 GB Apple TV killed near 2 GB after about 15 minutes of an IPTV catch-up that the host read itself and loaded as `.custom(reader, formatHint: "mpegts")` with `sequentialOrigin`. Its `memprobe` grew `mallocMB` about 2 MB/s, roughly twice the bytes muxed. The fixture had the reported stream's profile: 18 minutes of H.264 Main 1920x1080 at 50 fps plus AAC-LC stereo in MPEG-TS, 7.4 Mbit/s. The run took the reported path line for line (`uniform stride fallback ... sequential origin`, retention budget 2048 MiB, `effective video route = loopback`).
 
 | `memprobe` at t | Report: mallocMB | Report: physFP | Harness: mallocMB | Harness: physFP | Harness: cacheMB |
 |---|---|---|---|---|---|
@@ -345,7 +345,7 @@ With no harness here, a force unwrap that trapped on the FIRST buffer of any mul
 
 ### Inverse telecine (#853)
 
-Measured on 2026-11-21 on a MacBook Pro (M1 Pro, macOS) with a release `aetherctl play`, FFmpegBuild 3.17.0. Film: the Friends S1 NTSC DVD remuxes (MPEG-2 720x480, 29.97i, top field first, every frame `interlaced_frame=1`, `repeat_pict=0`). True interlaced video: clips made from the same discs, either motion-interpolated from the film to 59.94 fields (`minterpolate`), or a camera pan, a zoom and a still shot with one moving box over a frame of it at a true 60 Hz, all interleaved to 29.97i (`tinterlace`) and coded as MPEG-2 again.
+Measured on 2026-11-21 on a MacBook Pro (M1 Pro, macOS) with a release `daxctl play`, FFmpegBuild 3.17.0. Film: the Friends S1 NTSC DVD remuxes (MPEG-2 720x480, 29.97i, top field first, every frame `interlaced_frame=1`, `repeat_pict=0`). True interlaced video: clips made from the same discs, either motion-interpolated from the film to 59.94 fields (`minterpolate`), or a camera pan, a zoom and a still shot with one moving box over a frame of it at a true 60 Hz, all interleaved to 29.97i (`tinterlace`) and coded as MPEG-2 again.
 
 Current rule: [formats.md › Inverse telecine](formats.md#inverse-telecine).
 
@@ -370,7 +370,7 @@ Samples were taken at the start position and, for the comparison below, at the m
 
 **What a sample reads.** From an episode's first frame film decides after 60-206 frames (the opening black and fade come first), from inside an episode after about 60. True video stops after 60-230 frames. The window was 120 decided frames in the first rounds; 60 halved what a start inside an episode downloads and changed no verdict above.
 
-**What it costs to the first frame, and where to take the sample.** Over a network the sample costs the video it downloads before the first frame, not its decoding. S01E05 served by `Scripts/slowrange.py` (a delay on every response, one rate shared by every connection), `FIRSTFRAME` of `aetherctl play`, median of 3 runs, sample time with its rewind in brackets:
+**What it costs to the first frame, and where to take the sample.** Over a network the sample costs the video it downloads before the first frame, not its decoding. S01E05 served by `Scripts/slowrange.py` (a delay on every response, one rate shared by every connection), `FIRSTFRAME` of `daxctl play`, median of 3 runs, sample time with its rewind in brackets:
 
 | Link | Start | Inverse telecine off | Sample at the start position | One window at the middle |
 |---|---|---|---|---|
@@ -413,7 +413,7 @@ Measurements behind [architecture.md](architecture.md), [architecture-native.md]
 
 ### Deinterlace graph cost (AE#1112)
 
-Measured on 2026-11-23 on a MacBook Air (M1, macOS) with a release `aetherctl play`, FFmpegBuild 3.19.0, the default GPU engine. The figures are the steady `[Deinterlace] timing` windows of two runs per chain (the first window of a run includes the graph's start and reads a higher `max`). Per input frame, in ms.
+Measured on 2026-11-23 on a MacBook Air (M1, macOS) with a release `daxctl play`, FFmpegBuild 3.19.0, the default GPU engine. The figures are the steady `[Deinterlace] timing` windows of two runs per chain (the first window of a run includes the graph's start and reads a higher `max`). Per input frame, in ms.
 
 Current rule: [architecture-software.md › Deinterlace timing log](architecture-software.md#deinterlace-timing-log-ae1112).
 
@@ -472,7 +472,7 @@ The check: the metadata on an unchanged picture switched every 3 s between a 100
 
 ### Per-frame cost of the software path (AE#957)
 
-Measured on an Apple TV 4K (A12, tvOS 27.2) on 2026-11-13 with `AetherEngine.runPerFrameBenchmarks`, 4K P010, 300 runs per case.
+Measured on an Apple TV 4K (A12, tvOS 27.2) on 2026-11-13 with `DaxEngine.runPerFrameBenchmarks`, 4K P010, 300 runs per case.
 
 Current rule: [architecture-software.md › VideoToolbox output metadata](architecture-software.md#videotoolbox-output-metadata).
 
@@ -522,7 +522,7 @@ Measured on an Apple TV 4K (A12, tvOS 27.2) on 2026-11-14. The answer first: **t
 
 Current rule: [architecture-software.md › HDR10 tone map](architecture-software.md#hdr10-tone-map).
 
-**Benchmark.** `AetherEngine.runPerFrameBenchmarks`, 4K P010, 300 runs per case, a 1000 nit master to a 600 nit target:
+**Benchmark.** `DaxEngine.runPerFrameBenchmarks`, 4K P010, 300 runs per case, a 1000 nit master to a 600 nit target:
 
 | Chain, 4K P010 | Wall median (us) | GPU median (us) |
 |---|---|---|
@@ -548,7 +548,7 @@ Current rule: [architecture-software.md › HDR10 tone map](architecture-softwar
 
 ### Upscale stage on the A12 (AE#957)
 
-Measured on an Apple TV 4K (A12, tvOS 27.2.1) on 2026-11-15 with `AetherEngine.runPerFrameBenchmarks`, 300 runs per case, each to a 3840x2160 display. The answer first: **on the A12 only MetalFX alone and the line-art upscale rung fit a 23.976 fps frame, and nothing fits 59.94.** VT super resolution does not run there at all.
+Measured on an Apple TV 4K (A12, tvOS 27.2.1) on 2026-11-15 with `DaxEngine.runPerFrameBenchmarks`, 300 runs per case, each to a 3840x2160 display. The answer first: **on the A12 only MetalFX alone and the line-art upscale rung fit a 23.976 fps frame, and nothing fits 59.94.** VT super resolution does not run there at all.
 
 | Case | Plan | Wall median (us) | GPU median (us) |
 |---|---|---|---|
@@ -635,9 +635,9 @@ The band is the outer 8 output samples on every side (4 in chroma), rewritten as
 
 | Build | Code | 720p to 1080p `edge` per frame |
 |---|---|---|
-| M1, `aetherctl bench`, debug | tuple arrays, range loops (7.70.0) | 21.5 ms |
-| M1, `aetherctl bench`, debug | raw pointers, `while` | 5.7 ms |
-| M1, `aetherctl bench`, release | raw pointers, `while` | 0.52 ms |
+| M1, `daxctl bench`, debug | tuple arrays, range loops (7.70.0) | 21.5 ms |
+| M1, `daxctl bench`, debug | raw pointers, `while` | 5.7 ms |
+| M1, `daxctl bench`, release | raw pointers, `while` | 0.52 ms |
 | Apple TV 4K (A15, tvOS 27.2), host Debug build | tuple arrays, range loops (7.70.0, reporter's log) | 20.3 to 22.4 ms |
 | Apple TV 4K (A15, tvOS 27.2.1), Sodalite Debug build | raw pointers, `while` | 4.7 to 6.1 ms |
 
@@ -690,7 +690,7 @@ The benchmark feeds `BedRegression` a 7.1 bed and 16 placed elements (noise) int
 | Whole hop, FFTs included | 5816 ms | 112 ms | 91 ms | 53 ms |
 
 - The output is the same within float rounding: 118 dB signal to difference against the old code for 1, 12 and 16 elements, and 130 dB in the DTS:X fold mode.
-- End to end, `aetherctl play --atmos-bed 9.1.6` in a debug build played The Matrix (UHD remux, TrueHD Atmos with 11 objects) for 60 s from 10:00, switching to the Atmos track 2 s in. The clock reached 10:56.85, the buffer ran 60 s ahead, and the 30 s `cpuprobe` put the pump at 69% of a core. Before, a debug build rendered Unfold at about a fifth of real time and ended in `VERDICT: clock did not advance`.
+- End to end, `daxctl play --atmos-bed 9.1.6` in a debug build played The Matrix (UHD remux, TrueHD Atmos with 11 objects) for 60 s from 10:00, switching to the Atmos track 2 s in. The clock reached 10:56.85, the buffer ran 60 s ahead, and the 30 s `cpuprobe` put the pump at 69% of a core. Before, a debug build rendered Unfold at about a fifth of real time and ended in `VERDICT: clock did not advance`.
 - The reporter's Time Profiler run on an Apple TV 4K (A15) put `BedRegression.processHop` at 74% of the segment pump's samples, with `applyWeights`, `accumulateStatistics` and `solveWeights` the three largest parts. Those are the three stages above.
 
 ### Software channel layout mismatch
@@ -793,7 +793,7 @@ The VUI (the frame-rate field in the stream's own parameter sets) is what tells 
 
 **Clock drift.** Counting alone follows the stated rate, and the writer's clock is not quite that (the third file states 29.0002 fps and writes 29.003). The chain drifted 61 ms behind the writer over 19 minutes and overlapped 3 times where an earlier keyframe pulled it back. A continued sequence therefore also leans toward the earliest origin the pictures before it point to, by at most an eighth of a picture per GOP, which removed both. (The writer only ever pushes a picture later, so the earliest origin is the nearest the truth.) A seek landing holds its first **8 pictures** and takes the earliest origin they point to in the same way.
 
-**Segment boundaries.** A keyframe placed back like this sits before its index entry, by at most the reorder delay plus two and a half pictures, while the HLS segment plan is built from the index. The VOD cutter and the restart gate therefore reach that far back for the keyframe each boundary names, never as far as the keyframe before it. Without the reach, the keyframe stayed in the previous segment and the next one opened on audio, mid-GOP: `aetherctl segverify` counted that on 25 of 40 segments of the 23 fps file and 22 of the 29.97 fps one. All 40 are independent now, and so are segments a restart produced.
+**Segment boundaries.** A keyframe placed back like this sits before its index entry, by at most the reorder delay plus two and a half pictures, while the HLS segment plan is built from the index. The VOD cutter and the restart gate therefore reach that far back for the keyframe each boundary names, never as far as the keyframe before it. Without the reach, the keyframe stayed in the previous segment and the next one opened on audio, mid-GOP: `daxctl segverify` counted that on 25 of 40 segments of the 23 fps file and 22 of the 29.97 fps one. All 40 are independent now, and so are segments a restart produced.
 
 **Long P runs.** The second reporting file opens every GOP on twelve P pictures before its first B. So a head that has not reordered after twelve pictures, with `PTS == DTS` throughout, is sampled on to its first regression plus a mini-GOP, up to
 **48 pictures**. The sampled span is checked against the rounded step with a tick per picture to spare, which is what the third file's head needed.
@@ -888,7 +888,7 @@ Measured: the automatic `.fastZap` grace (one observed segment, clamped to 0.5 t
 
 Current rule: [api.md › Live](api.md) note 2 on `liveStartupGraceSeconds`.
 
-`aetherctl live --realtime --seconds 20`, release build, 1080p25 H.264 + AAC raw TS at 6 Mbit/s, three runs per cell, median time from load start to `playbackPhase == .playing`. `--preroll 0` is a strict-realtime origin, `--preroll 3` one that bursts 3 s on connect (with the fixture's 2 s lead, 5 s), which is the shape of most IPTV providers.
+`daxctl live --realtime --seconds 20`, release build, 1080p25 H.264 + AAC raw TS at 6 Mbit/s, three runs per cell, median time from load start to `playbackPhase == .playing`. `--preroll 0` is a strict-realtime origin, `--preroll 3` one that bursts 3 s on connect (with the fixture's 2 s lead, 5 s), which is the shape of most IPTV providers.
 
 | GOP | origin | old auto grace | grace 0 | grace 0 + one segment (`--single-segment-min 0.4`) |
 |---|---|---|---|---|
@@ -1046,17 +1046,17 @@ Current rule: [api.md › The rewind depth a live session really has](api.md#the
 
 ### Subtitle offset reach and prefetch cost
 
-Measured with `aetherctl` over HTTP: what a subtitle offset reach and the subtitle prefetch cost in reads from the source.
+Measured with `daxctl` over HTTP: what a subtitle offset reach and the subtitle prefetch cost in reads from the source.
 
 Current rule: [api.md › Cue retention](api.md#cue-retention).
 
-- **Later-only reach** (`maximumSubtitleAdvanceSeconds = 0`, later range in `maximumSubtitleDelaySeconds`). Measured with `aetherctl` over HTTP on a 70 s, 20 Mbit/s MKV with a PGS set every 3 s, at 48 s: later 60 / earlier 0 kept 16 decoded sets behind the playhead against 6 at a reach of 0, and its prefetch stayed in the landing role (parked after 5 packets), where a reach of 60 read the file to its end a second time (375 MB requested against 215 MB).
+- **Later-only reach** (`maximumSubtitleAdvanceSeconds = 0`, later range in `maximumSubtitleDelaySeconds`). Measured with `daxctl` over HTTP on a 70 s, 20 Mbit/s MKV with a PGS set every 3 s, at 48 s: later 60 / earlier 0 kept 16 decoded sets behind the playhead against 6 at a reach of 0, and its prefetch stayed in the landing role (parked after 5 packets), where a reach of 60 read the file to its end a second time (375 MB requested against 215 MB).
 - **The forward prefetch (AE#1015).** On a remote MKV or MP4 it downloads the video a second time: a minute of 1080p read 243.6 MB with an embedded SRT selected against 104.5 MB without.
 - **The bitmap landing role (AE#1022).** Measured on a 2.7 Mbit/s 1080p MKV over HTTP, four seeks: 168 MB against 87 MB without it, and 299 MB at the default reach.
 
 ### A sidecar rendition picked before its file is in (AE#984)
 
-Measured with `aetherctl play --native-hls --sidecar en=<url> --subs en` on macOS against a local VOD origin: fMP4 HLS, 6 s segments, 300 s, the first segment 3 s late (a transcode spinning up), and the sidecar held by the origin.
+Measured with `daxctl play --native-hls --sidecar en=<url> --subs en` on macOS against a local VOD origin: fMP4 HLS, 6 s segments, 300 s, the first segment 3 s late (a transcode spinning up), and the sidecar held by the origin.
 
 | Case | Before (`main` at dcbaa3b2) | After |
 | --- | --- | --- |

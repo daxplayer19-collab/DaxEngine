@@ -1,7 +1,7 @@
 import Foundation
-import AetherLibavcodec
-import AetherLibavformat
-import AetherLibavutil
+import DaxLibavcodec
+import DaxLibavformat
+import DaxLibavutil
 
 func av_packet_free_safe(_ packet: UnsafeMutablePointer<AVPacket>) {
     var owned: UnsafeMutablePointer<AVPacket>? = packet
@@ -63,7 +63,7 @@ struct H264PartialCompositionRuntimeTests {
         let index = av_find_best_stream(format, AVMEDIA_TYPE_VIDEO, -1, -1, nil, 0)
         guard index >= 0, let stream = format.pointee.streams[Int(index)],
               let par = stream.pointee.codecpar, par.pointee.codec_id == AV_CODEC_ID_H264 else { throw Failure.open }
-        let twinPTS = try ProcessInfo.processInfo.environment["AETHER_TIMESTAMP_HEALTHY_TWIN"].map(referenceTimes)
+        let twinPTS = try ProcessInfo.processInfo.environment["DAX_TIMESTAMP_HEALTHY_TWIN"].map(referenceTimes)
         let name = format.pointee.iformat.flatMap { $0.pointee.name }.map(String.init(cString:)) ?? ""
         let matroska = name.contains("matroska")
         guard !matroska else { throw Failure.session }

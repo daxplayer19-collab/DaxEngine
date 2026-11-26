@@ -1,6 +1,6 @@
 # Architecture
 
-AetherEngine is a video and audio playback engine for Apple platforms. A host app gives it a URL or a byte source. The engine opens it with libavformat (FFmpeg's container library), picks a playback pipeline, and publishes one set of observable state, whichever pipeline runs. That state lives in `@Published` properties on the `@MainActor` `AetherEngine` facade.
+DaxEngine is a video and audio playback engine for Apple platforms. A host app gives it a URL or a byte source. The engine opens it with libavformat (FFmpeg's container library), picks a playback pipeline, and publishes one set of observable state, whichever pipeline runs. That state lives in `@Published` properties on the `@MainActor` `DaxEngine` facade.
 
 This page is the overview for a new contributor: the pipelines in one picture, how a load picks one, the state a host sees, and which thread owns what. Depth lives in two companion pages and a file map:
 
@@ -40,7 +40,7 @@ Contents:
                                    │  load / play / seek     ▲  @Published state, clock,
                                    ▼                         │  seekEvents, subtitle cues
                     ┌──────────────────────────────────────────────────────────┐
-                    │  AetherEngine  (@MainActor facade, one per player)       │
+                    │  DaxEngine  (@MainActor facade, one per player)       │
                     │  routing at load · published state · Now Playing         │
                     └──────────────────────────────────────────────────────────┘
                          │ one host per session (TransportControllable)
@@ -142,7 +142,7 @@ Two published values summarise a session for the host app. Both are derived, nev
 
 ### Playback status (`playbackPhase`)
 
-`AetherEngine.playbackPhase` is the one value that says what playback is doing right now, on every route.
+`DaxEngine.playbackPhase` is the one value that says what playback is doing right now, on every route.
 
 It is not a separate state machine. It is computed from `state`, `isBuffering`, `isSeeking` and a typed source-reconnect signal (the "reader axis", below). Each input's `didSet` triggers an idempotent recompute that re-emits only on an actual change, so the phase cannot get out of sync.
 
@@ -180,7 +180,7 @@ A seek stays visible through `isSeeking` and `seekEvents`. The reader axis is vi
 
 `LoadOptions.nativeRemoteHLS` records what the host app asked for, not what ends up serving the session. The engine reroutes based on what it finds. `playbackBackend` cannot tell the two native pipelines apart, because both are `.native`.
 
-`AetherEngine.videoRoute` publishes the pipeline actually running. It is derived like `playbackPhase`: a pure function of `playbackBackend` and the session's effective options, recomputed from each one's `didSet`, re-emitted only on a real change. So it can never disagree with the session.
+`DaxEngine.videoRoute` publishes the pipeline actually running. It is derived like `playbackPhase`: a pure function of `playbackBackend` and the session's effective options, recomputed from each one's `didSet`, re-emitted only on a real change. So it can never disagree with the session.
 
 | Route | Meaning |
 | --- | --- |
@@ -207,12 +207,12 @@ Observing it also turns a mid-session reroute into an event instead of a log lin
 
 ## Threads and owners
 
-`AetherEngine` is `@MainActor`: transport calls, routing and every published value live on the main actor. Work that blocks or runs continuously lives on threads and queues the engine owns. The rules for host apps (what to call from where, which callbacks arrive off the main actor) are in [api.md, Isolation, and what runs off the main actor](api.md#isolation-and-what-runs-off-the-main-actor).
+`DaxEngine` is `@MainActor`: transport calls, routing and every published value live on the main actor. Work that blocks or runs continuously lives on threads and queues the engine owns. The rules for host apps (what to call from where, which callbacks arrive off the main actor) are in [api.md, Isolation, and what runs off the main actor](api.md#isolation-and-what-runs-off-the-main-actor).
 
 | Owner | Runs on | What it does |
 | --- | --- | --- |
-| `AetherEngine` facade, `player.clock`, `diagnostics` | Main actor | Load and routing, transport, published state, Now Playing. |
-| `HLSSegmentProducer` (native) | Its own thread, `AetherEngine.HLSSegmentProducer.pump` | Demux loop: reads packets, cuts and muxes segments into the cache. |
+| `DaxEngine` facade, `player.clock`, `diagnostics` | Main actor | Load and routing, transport, published state, Now Playing. |
+| `HLSSegmentProducer` (native) | Its own thread, `DaxEngine.HLSSegmentProducer.pump` | Demux loop: reads packets, cuts and muxes segments into the cache. |
 | `HLSLocalServer` (native) | An accept thread plus one thread per connection | Serves the playlists and segments to AVPlayer. |
 | `SoftwarePlaybackHost` (software) | Serial queues `engine.sw.demux` (read loop), `engine.sw.feed` (live DVR feeder), `engine.sw.seek` (demuxer repositioning) | Reads, decodes and feeds the renderers. |
 | `SoftwarePacketReadAhead` (software VOD) | Its own thread, with a priority that changes inside the loop | Fills the compressed packet cache (compressed packets read ahead of the decoder). See [Producer thread priority](architecture-software.md#producer-thread-priority). |
@@ -256,7 +256,7 @@ What stays the same: per-origin caps, FIFO ordering, pacing, cancellation drains
 - The task prefers `BlockingExecutor`, which runs its jobs on GCD's global queues. GCD adds a thread when one blocks.
 - Otherwise the task behaves like any detached task: it awaits, hops to the main actor, and can be cancelled.
 - **Its priority is fixed when it is enqueued.** The job lands on the global queue of that QoS, and a caller that awaits it later does not raise it, unlike a plain `Task.detached`. So work a caller waits for gets the caller's priority. The software host's load waited 11.7 s on a `.utility` packet cache setup in a busy test run, and 4.4 s at `.userInitiated`.
-- `BlockingWorkTests` pins both halves, and a test fails the build if a `Task.detached` comes back into `Sources/AetherEngine`.
+- `BlockingWorkTests` pins both halves, and a test fails the build if a `Task.detached` comes back into `Sources/DaxEngine`.
 
 **Testing it.** `LIBDISPATCH_COOPERATIVE_POOL_STRICT=1` narrows the pool to one thread and reproduces pool exhaustion on any Mac. The full suite has to pass under it. How CI found the problem: [measurements.md, Cooperative pool exhaustion on CI](measurements.md#cooperative-pool-exhaustion-on-ci).
 
@@ -275,11 +275,11 @@ Bitmap subtitles (subtitles stored as images) are turned into text by OCR. Each 
 
 | Package | License | Purpose |
 | --- | --- | --- |
-| [FFmpegBuild](https://github.com/superuser404notfound/FFmpegBuild) | LGPL-2.1-or-later | Slim FFmpeg 8.1 (avcodec / avformat / avutil / swresample / swscale / avfilter + zimg) for demux, HLS-fMP4 mux, AudioBridge E-AC-3 / FLAC encode, software-path dav1d decode, and sws_scale YUV → NV12 / P010. avfilter ships a trimmed filter set: zscale + tonemap + colorspace (HDR → SDR still extraction), bwdif + yadif + bwdif_videotoolbox + yadif_videotoolbox + hwupload (software and GPU deinterlacing), and the audio shaping graph (abuffer, abuffersink, aformat, aresample, pan, dialoguenhance, acompressor, alimiter; #923). The dca decoder's `x_heights` option decodes DTS:X height channels (#798). Bundles libzvbi for the DVB teletext decoder (#107). Shipped as dynamically linked frameworks, no GPL components. |
-| [LibDovi](https://github.com/superuser404notfound/LibDovi) | MIT / Apache-2.0 | libdovi (the `dolby_vision` crate's C API) for live Dolby Vision Profile 7 to single-layer 8.1 RPU conversion (`dovi_convert_rpu_with_mode`, mode 2), so the Apple TV engages real DV on dual-layer UHD-BD remuxes instead of plain HDR10. The software FEL path uses the same library to read the reshaping and NLQ parameters for the Metal composer and to produce the per-frame 8.1 RPU it attaches as display metadata. The native FEL curve fold writes its polynomial mapping back with `dovi_rpu_set_polynomial_mapping`. Prebuilt xcframework, no Rust at the consumer's build time. |
-| [SMBClient](https://github.com/kishikawakatsumi/SMBClient) | MIT | Pure-Swift SMB2 client over `NWConnection`, used only by the opt-in `AetherEngineSMB` product (never linked by the core engine). NTLMv2 / guest, SMB 2.0.2 / 2.1. Replaced AMSMB2/libsmb2, which `EPERM`s on tvOS / iOS. |
+| [FFmpegBuild](https://github.com/daxplayer19-collab/FFmpegBuild) | LGPL-2.1-or-later | Slim FFmpeg 8.1 (avcodec / avformat / avutil / swresample / swscale / avfilter + zimg) for demux, HLS-fMP4 mux, AudioBridge E-AC-3 / FLAC encode, software-path dav1d decode, and sws_scale YUV → NV12 / P010. avfilter ships a trimmed filter set: zscale + tonemap + colorspace (HDR → SDR still extraction), bwdif + yadif + bwdif_videotoolbox + yadif_videotoolbox + hwupload (software and GPU deinterlacing), and the audio shaping graph (abuffer, abuffersink, aformat, aresample, pan, dialoguenhance, acompressor, alimiter; #923). The dca decoder's `x_heights` option decodes DTS:X height channels (#798). Bundles libzvbi for the DVB teletext decoder (#107). Shipped as dynamically linked frameworks, no GPL components. |
+| [LibDovi](https://github.com/daxplayer19-collab/LibDovi) | MIT / Apache-2.0 | libdovi (the `dolby_vision` crate's C API) for live Dolby Vision Profile 7 to single-layer 8.1 RPU conversion (`dovi_convert_rpu_with_mode`, mode 2), so the Apple TV engages real DV on dual-layer UHD-BD remuxes instead of plain HDR10. The software FEL path uses the same library to read the reshaping and NLQ parameters for the Metal composer and to produce the per-frame 8.1 RPU it attaches as display metadata. The native FEL curve fold writes its polynomial mapping back with `dovi_rpu_set_polynomial_mapping`. Prebuilt xcframework, no Rust at the consumer's build time. |
+| [SMBClient](https://github.com/kishikawakatsumi/SMBClient) | MIT | Pure-Swift SMB2 client over `NWConnection`, used only by the opt-in `DaxEngineSMB` product (never linked by the core engine). NTLMv2 / guest, SMB 2.0.2 / 2.1. Replaced AMSMB2/libsmb2, which `EPERM`s on tvOS / iOS. |
 | [dav1d](https://code.videolan.org/videolan/dav1d) film grain synthesis, ported | BSD-2-Clause | `AV1FilmGrain.swift` (`AV1FilmGrainTables`) and `AV1FilmGrainShaderSource.swift` port dav1d's grain synthesis (`filmgrain_tmpl.c`, `fg_apply_tmpl.c`) to the CPU tables and the Metal pass of `GPUFrameConverter`, so the GPU route's picture matches dav1d's sample for sample. dav1d's notice is kept in both files. |
-| [LibTrueHD](https://github.com/superuser404notfound/LibTrueHD) | MIT, plus Apache-2.0 parts | TrueHD decode for the object-audio bed (`objectAudioRendering`). Static library, linked only with the `TrueHDObjectAudio` trait. See [licensing.md](licensing.md#libtruehd). |
+| [LibTrueHD](https://github.com/daxplayer19-collab/LibTrueHD) | MIT, plus Apache-2.0 parts | TrueHD decode for the object-audio bed (`objectAudioRendering`). Static library, linked only with the `TrueHDObjectAudio` trait. See [licensing.md](licensing.md#libtruehd). |
 | [Anime4K](https://github.com/bloc97/Anime4K) Upscale CNN x2 (S), ported | MIT | The line-art scaler's kernels, compiled in as Metal source (`LineArtShaderSource`), whether or not a host app uses `upscaleScaler = .lineArt`. bloc97's notice is kept in the file. See [licensing.md](licensing.md#anime4k). |
 | VideoToolbox | System | Native path video decode (hardware where available, Apple's bundled software dav1d on iOS / macOS). |
 | AVFoundation | System | AVPlayer + AVDisplayManager (native path); AVSampleBufferDisplayLayer + AVSampleBufferRenderSynchronizer (software path). |
@@ -436,11 +436,11 @@ Moved to [source-map.md, `Video/`](source-map.md#video).
 ### `View/`
 Moved to [source-map.md, `View/`](source-map.md#view).
 
-### `Sources/AetherEngineSMB/`
-Moved to [source-map.md, `Sources/AetherEngineSMB/`](source-map.md#sourcesaetherenginesmb).
+### `Sources/DaxEngineSMB/`
+Moved to [source-map.md, `Sources/DaxEngineSMB/`](source-map.md#sourcesdaxenginesmb).
 
-### `Sources/aetherctl/`
-Moved to [source-map.md, `Sources/aetherctl/`](source-map.md#sourcesaetherctl).
+### `Sources/daxctl/`
+Moved to [source-map.md, `Sources/daxctl/`](source-map.md#sourcesdaxctl).
 
 ### Segment plan
 

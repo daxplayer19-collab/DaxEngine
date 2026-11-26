@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Validate the relative links and heading anchors in the docs the website publishes.
 
-The docs site (aetherengine-website) runs starlight-links-validator over the rendered
+The docs site (upstream docs site) runs starlight-links-validator over the rendered
 pages and fails the build on a broken anchor. That check lives in a different repo and
 only runs AFTER a push to main, so a bad anchor ships first and is discovered second:
 `docs/api.md` linked `formats.md#dolby-vision` against a heading that slugs to

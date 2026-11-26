@@ -6,7 +6,7 @@ import PackageDescription
 // build` on the engine compiles its own traits, but xcodebuild has no flag for a package's traits, so CI
 // builds this package for tvOS and iOS to keep the opt-in code compiling for the device SDKs.
 let package = Package(
-    name: "AetherEngineAllTraits",
+    name: "DaxEngineAllTraits",
     platforms: [
         .iOS(.v18),
         .tvOS(.v18),
@@ -14,11 +14,11 @@ let package = Package(
         .visionOS(.v1),
     ],
     products: [
-        .library(name: "AetherEngineAllTraits", targets: ["AetherEngineAllTraits"]),
+        .library(name: "DaxEngineAllTraits", targets: ["DaxEngineAllTraits"]),
     ],
     dependencies: [
         .package(
-            name: "AetherEngine",
+            name: "DaxEngine",
             path: "../..",
             traits: ["TrueHDObjectAudio", "DTSXObjectAudio", "DualLayerDolbyVision", "DolbyVisionStillReshaping",
                      "DolbyVisionFelCurves"]
@@ -26,8 +26,8 @@ let package = Package(
     ],
     targets: [
         .target(
-            name: "AetherEngineAllTraits",
-            dependencies: [.product(name: "AetherEngine", package: "AetherEngine")]
+            name: "DaxEngineAllTraits",
+            dependencies: [.product(name: "DaxEngine", package: "DaxEngine")]
         ),
     ]
 )

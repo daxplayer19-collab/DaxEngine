@@ -3,7 +3,7 @@
 import PackageDescription
 
 let package = Package(
-    name: "AetherEngine",
+    name: "DaxEngine",
     platforms: [
         .iOS(.v18),
         .tvOS(.v18),
@@ -12,14 +12,14 @@ let package = Package(
     ],
     products: [
         .library(
-            name: "AetherEngine",
-            targets: ["AetherEngine"]
+            name: "DaxEngine",
+            targets: ["DaxEngine"]
         ),
         .library(
-            name: "AetherEngineSMB",
-            targets: ["AetherEngineSMB"]
+            name: "DaxEngineSMB",
+            targets: ["DaxEngineSMB"]
         ),
-        // aetherctl is intentionally not exposed as a product. The target
+        // daxctl is intentionally not exposed as a product. The target
         // uses Foundation.Process, which is unavailable on tvOS/iOS, so
         // exposing it would force SPM consumers to compile it on those
         // platforms. The target is preserved below so `swift build` on
@@ -68,7 +68,7 @@ let package = Package(
         // rebuilds still reach existing tags, which is where a pure rebuild
         // belongs; anything that adds slices or enables a component is a minor
         // and reaches consumers through an engine release.
-        .package(url: "https://github.com/daxplayer19-collab/FFmpegBuild", exact: "3.19.2"),  // frozen for Dax Player (2026-11-26)
+        .package(url: "https://github.com/daxplayer19-collab/FFmpegBuild", exact: "3.19.2-dax.1"),  // frozen for Dax Player (2026-11-26)
         // Pure-Swift SMB2 client (MIT) that speaks the protocol over
         // NWConnection. Replaces AMSMB2/libsmb2, which EPERMs on tvOS/iOS.
         // Pinned to the 0.3.x minor: SMBClient is pre-1.0 with an actively
@@ -81,17 +81,17 @@ let package = Package(
         // worked example: 1.1.0 shipped a tvOS floor raise as a minor, SwiftPM
         // floated every `from: "1.0.x"` consumer onto it and then failed on the
         // floor instead of backing off, so all of 5.x stopped resolving.
-        .package(url: "https://github.com/daxplayer19-collab/LibDovi", exact: "2.2.0"),  // frozen for Dax Player (2026-11-26)
+        .package(url: "https://github.com/daxplayer19-collab/LibDovi", exact: "2.2.0-dax.1"),  // frozen for Dax Player (2026-11-26)
         // TrueHD decoder that also decodes the Atmos object presentation (beds, objects, OAMD) for
         // `objectAudioRendering` (#731). The Rust `truehd` crate (Apache-2.0) behind a C API, prebuilt
         // as an xcframework like LibDovi so consumers need no Rust. Pinned to the minor for the same reason.
-        .package(url: "https://github.com/daxplayer19-collab/LibTrueHD", exact: "3.2.0"),  // frozen for Dax Player (2026-11-26)
+        .package(url: "https://github.com/daxplayer19-collab/LibTrueHD", exact: "3.2.0-dax.1"),  // frozen for Dax Player (2026-11-26)
     ],
     targets: [
         .target(
-            name: "AetherEngine",
+            name: "DaxEngine",
             dependencies: [
-                .product(name: "AetherFFmpegBuild", package: "FFmpegBuild"),
+                .product(name: "DaxFFmpegBuild", package: "FFmpegBuild"),
                 .product(name: "Dovi", package: "LibDovi"),
                 .product(name: "TrueHD", package: "LibTrueHD", condition: .when(traits: ["TrueHDObjectAudio"])),
             ],
@@ -113,17 +113,17 @@ let package = Package(
             ]
         ),
         .target(
-            name: "AetherEngineSMB",
+            name: "DaxEngineSMB",
             dependencies: [
-                "AetherEngine",
+                "DaxEngine",
                 .product(name: "SMBClient", package: "SMBClient"),
             ],
-            path: "Sources/AetherEngineSMB"
+            path: "Sources/DaxEngineSMB"
         ),
         .executableTarget(
-            name: "aetherctl",
-            dependencies: ["AetherEngine", "AetherEngineSMB"],
-            path: "Sources/aetherctl"
+            name: "daxctl",
+            dependencies: ["DaxEngine", "DaxEngineSMB"],
+            path: "Sources/daxctl"
         ),
         // The samples in Examples/ are drop-in files rather than apps, so nothing used to
         // compile them and they could rot the way prose rots, except a reader trusts them
@@ -132,19 +132,19 @@ let package = Package(
         // excluded here; it builds with `swift build --package-path Examples/DemoPlayerMac`.
         .target(
             name: "ExampleSources",
-            dependencies: ["AetherEngine"],
+            dependencies: ["DaxEngine"],
             path: "Examples",
             exclude: ["README.md", "DemoPlayerMac"]
         ),
         .testTarget(
-            name: "AetherEngineTests",
-            dependencies: ["AetherEngine"],
-            path: "Tests/AetherEngineTests"
+            name: "DaxEngineTests",
+            dependencies: ["DaxEngine"],
+            path: "Tests/DaxEngineTests"
         ),
         .testTarget(
-            name: "AetherEngineSMBTests",
-            dependencies: ["AetherEngineSMB"],
-            path: "Tests/AetherEngineSMBTests"
+            name: "DaxEngineSMBTests",
+            dependencies: ["DaxEngineSMB"],
+            path: "Tests/DaxEngineSMBTests"
         ),
     ]
 )

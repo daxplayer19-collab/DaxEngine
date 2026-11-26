@@ -29,7 +29,7 @@ To regenerate the embedded test packets explicitly:
 
 ```sh
 python3 Scripts/generate-avi-mpeg4-cache-fixture.py \
-  --fixture-swift Tests/AetherEngineTests/MPEG4CacheTimingFixture.swift
+  --fixture-swift Tests/DaxEngineTests/MPEG4CacheTimingFixture.swift
 ```
 
 The generated sources and embedded test data contain no third-party media and are contributed under the repository's license.

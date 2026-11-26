@@ -27,7 +27,7 @@
 # Usage:
 #   ./Scripts/make-clamped-ladder-fixture.sh [output-dir] [--check]
 #
-# --check builds aetherctl and prints the #409 verdict (pktdump) and the decoded order (swdecode)
+# --check builds daxctl and prints the #409 verdict (pktdump) and the decoded order (swdecode)
 # for both clamped files. Requires ffmpeg with libx264 (macOS: `brew install ffmpeg`).
 
 set -euo pipefail
@@ -98,8 +98,8 @@ for name in "${FIXTURES[@]}"; do
 done
 
 if [[ $CHECK -eq 1 ]]; then
-  swift build --package-path "$REPO_ROOT" --product aetherctl >/dev/null 2>&1
-  CTL="$(swift build --package-path "$REPO_ROOT" --product aetherctl --show-bin-path 2>/dev/null)/aetherctl"
+  swift build --package-path "$REPO_ROOT" --product daxctl >/dev/null 2>&1
+  CTL="$(swift build --package-path "$REPO_ROOT" --product daxctl --show-bin-path 2>/dev/null)/daxctl"
   for name in "${FIXTURES[@]}"; do
     echo "$name:"
     "$CTL" pktdump --count 12 "$OUT/$name" 2>&1 | grep -E '#409' || echo "no #409 verdict line"

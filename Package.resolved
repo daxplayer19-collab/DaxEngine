@@ -1,28 +1,28 @@
 {
-  "originHash" : "ad70dabbe022c7c3219d214db916ef008a61bbb98c95ff63986d3f35cbfe7fbe",
+  "originHash" : "196dd4edd8baa018801e6229a0a3ea49a326727f46e8f1f28251094422871b3b",
   "pins" : [
     {
       "identity" : "ffmpegbuild",
       "kind" : "remoteSourceControl",
-      "location" : "https://github.com/superuser404notfound/FFmpegBuild",
+      "location" : "https://github.com/daxplayer19-collab/FFmpegBuild",
       "state" : {
-        "revision" : "ff514643b8ade86005d2635f9e966ff62cb54982",
-        "version" : "3.19.1"
+        "revision" : "7bebdeac60140d49f89b66f664f01cb126b1b9ed",
+        "version" : "3.19.2-dax.1"
       }
     },
     {
       "identity" : "libdovi",
       "kind" : "remoteSourceControl",
-      "location" : "https://github.com/superuser404notfound/LibDovi",
+      "location" : "https://github.com/daxplayer19-collab/LibDovi",
       "state" : {
-        "revision" : "caff700968700467c089a3f38c8b4180620518b5",
-        "version" : "2.2.0"
+        "revision" : "61a67e6b8dce9b2bd2dda53423a1ae5137d57b0e",
+        "version" : "2.2.0-dax.1"
       }
     },
     {
       "identity" : "smbclient",
       "kind" : "remoteSourceControl",
-      "location" : "https://github.com/kishikawakatsumi/SMBClient",
+      "location" : "https://github.com/daxplayer19-collab/SMBClient",
       "state" : {
         "revision" : "e636c2b2458930770932a36d311ec9d478575b90",
         "version" : "0.3.1"

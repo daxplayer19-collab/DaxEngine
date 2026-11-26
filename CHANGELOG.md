@@ -1,8 +1,8 @@
 # Changelog
 
-Quick index of AetherEngine releases. Detailed per-release notes (breaking
+Quick index of DaxEngine releases. Detailed per-release notes (breaking
 changes, full fix list, acknowledgements) live on
-[GitHub Releases](https://github.com/superuser404notfound/AetherEngine/releases).
+[GitHub Releases](https://github.com/daxplayer19-collab/DaxEngine/releases).
 
 Versioning follows [Semantic Versioning](https://semver.org). See
 [Installation › Stability and versioning](docs/installation.md#stability-and-versioning) for
@@ -22,7 +22,7 @@ _Nothing yet._
   then the engine's error reached the viewer before the host's own start watchdog could fire.
   `LoadOptions.nativeRemoteHLSReadinessBudgetSeconds` sets the wait per load. nil keeps 45 s, shorter
   values are raised to 45 s (the carriage reroute needs that long), longer ones are capped at an hour.
-  `aetherctl play --readiness-budget` drives it. Requested by golfista.
+  `daxctl play --readiness-budget` drives it. Requested by golfista.
 
 ### Changed
 
@@ -36,7 +36,7 @@ _Nothing yet._
   `$fontAttachments` instead**, or set the new `LoadOptions.readsContainerAttachmentsAtOpen` to keep the
   old read at open. Live sources, a custom reader without an independent cursor, `sequentialOrigin`,
   `heldSourceConnection` and an origin limited to one request keep reading at open by themselves.
-  `aetherctl play --attachments-at-open` drives the old path and prints when the fonts land.
+  `daxctl play --attachments-at-open` drives the old path and prints when the fonts land.
   Reported by zacaronii.
 
 - **AV1 software decoding uses dav1d 1.5.5 (FFmpegBuild 3.19.1).** It brings new AArch64 assembly for the
@@ -90,11 +90,11 @@ _Nothing yet._
   without an RGB round trip, 8 and 10-bit, about 3 ms per frame on an M1. Like the low-resolution option it
   moves the title onto the software path, so it is a switch of its own. `UpscaleScaler.lanczos` is new, and a
   line-art stage that overruns at 1080p or on 10-bit now falls back to it instead of switching off.
-  `aetherctl play --upscale-fullhd`, and a Lanczos case in `aetherctl bench`.
+  `daxctl play --upscale-fullhd`, and a Lanczos case in `daxctl bench`.
 
 - **A host can keep the outgoing episode's picture across its next `load()` (AE#1113).**
   `holdOutgoingPicture(on:)` pauses, reads the frame on screen by the audio switch's routes (native, software,
-  Dolby Vision compositor or reshaped still, HDR kept), and shows it on an `AetherStillView` the host places.
+  Dolby Vision compositor or reshaped still, HDR kept), and shows it on an `DaxStillView` the host places.
   The hold survives the load, a route change included, and stays up until `releaseOutgoingPicture()`, so the
   host can shrink and fade it into an Up Next tile. `stop()`, a failed or cancelled next load and two safety timeouts
   also take it down. It uses its own slot, so an audio switch never lands on the tile. The still now sits in
@@ -271,7 +271,7 @@ _Nothing yet._
   only what the load had read, from 27.5 s on, and the seek decoded that first. The drain cursor then sat
   past it, and the cues the readers found from 0 s on were stored behind the cursor and never decoded. The
   reset after a seek now waits until the stretch in front of its first stored cue has been read. Measured
-  with `aetherctl play --sw` on such a file, all cues from 7.25 s on arrive 0.14 s after the landing. Thanks
+  with `daxctl play --sw` on such a file, all cues from 7.25 s on arrive 0.14 s after the landing. Thanks
   to sarathm09 for the report and the log.
 
 ## [7.71.2] - 2026-11-20
@@ -336,14 +336,14 @@ _Nothing yet._
   used to delete the segment cache within a second, so reopening the same title a few minutes later fetched
   it all again. With the option the segments stay on disk, and the next load of the exact same URL and options
   plays them from there and fetches only what is missing. One kept session per process, deleted by any other
-  load, by `AetherEngine.discardRetainedSessionCache()` and at process exit. Measured from an origin with
-  150 ms per response: the clock moved 0.7 s after the reopen instead of 3.7 s. `aetherctl play --host-calls
+  load, by `DaxEngine.discardRetainedSessionCache()` and at process exit. Measured from an origin with
+  150 ms per response: the clock moved 0.7 s after the reopen instead of 3.7 s. `daxctl play --host-calls
   stopreopen@N` drives it (AE#1095, thanks @samimt55).
 - **`LoadOptions.liveJoinsAtPlaylistStart` starts a recording in progress from its beginning.** A live HLS
   ingest used to join near the edge even when the playlist listed every segment since the recording began
   (Plex's `offset=0`). With the flag it joins at the oldest listed segment, delivers the usual few seconds at
   once and fetches the rest at 1x, so the first picture comes as fast as on any channel and the rewind window
-  grows from the start of the recording. `aetherctl play --live-join-at-start` and `hlsfixture
+  grows from the start of the recording. `daxctl play --live-join-at-start` and `hlsfixture
   --recording-backlog N` drive it (AE#1090, thanks @l984-451).
 - **`seekEvents` says when a seek came from a remote command, and where it started.** A skip from Control
   Center, the iPhone Remote or AirPods that the engine carries out itself now has origin `.remoteCommand`
@@ -364,7 +364,7 @@ _Nothing yet._
   finished segments it is served at once, unless `LoadOptions.liveStartupGraceSeconds` asks for a wait. The old
   automatic grace (one segment, 0.5 to 2 s) delayed every raw MPEG-TS start by 1 to 2 s and prevented no
   rebuffer. Measured on 0.5, 1 and 2 s GOPs: a 1 s GOP channel now plays after 0.22 to 0.36 s instead of 1.26
-  to 1.40 s. A strict-realtime origin may log one `-16832` warning at the start. `aetherctl live` gained
+  to 1.40 s. A strict-realtime origin may log one `-16832` warning at the start. `daxctl live` gained
   `--startup-grace`, `--single-segment-min` and millisecond `STARTUP` / `PHASE` lines.
 
 ### Fixed
@@ -373,7 +373,7 @@ _Nothing yet._
   engine without optimisation, and the CPU step that rewrites the upscaled frame's edge band took 20 to 22 ms
   per 720p frame on an Apple TV 4K (A15). That alone was over the 15 ms budget at 59.94 fps, so the stage
   dropped MetalFX and then switched off. The same arithmetic now runs in raw-pointer loops: about 5 ms on the
-  A15 in a Debug build, 0.5 ms optimised on an M1, the same output. `aetherctl bench` prints the step as
+  A15 in a Debug build, 0.5 ms optimised on an M1, the same output. `daxctl bench` prints the step as
   `edge median` (AE#1097, thanks @sunnierseattle).
 - **CEA-608 captions no longer show XDS, CC2 or text-service characters sent on field 1.** The decoder wrote
   every standard character pair of field 1 into the CC1 screen, whatever service it belonged to, so a
@@ -434,7 +434,7 @@ _Nothing yet._
 - **A bitmap subtitle rendition that nothing fills no longer holds a request for 3 s.** Only the OCR worker or
   a sidecar fill puts text into a bitmap rendition. Without either running, each segment request used to wait
   3 s (30 s for the whole-program file) for text that never came, on the connection AVPlayer also loads video
-  on. Measured with aetherctl on a PGS-only MKV, a segment took 3.07 s before and 2 ms after. It happened when
+  on. Measured with daxctl on a PGS-only MKV, a segment took 3.07 s before and 2 ms after. It happened when
   a user picked a bitmap track in AVKit's menu before the host reacted, or when a select named a bitmap track
   the overlay does not show (AE#1052).
 - **An empty segment from a bitmap rendition nothing fills no longer prints the empty-segment warning.** The
@@ -479,7 +479,7 @@ _Nothing yet._
   index; a 2 hour file of 2,770 fragments opened in 1.0 s with 5 requests instead of 17.4 s with 2,768 through the
   header fetch alone, at 35 ms per request). Before it trusts the `mfra`, the probe checks that up to four of its
   entries name a sync sample in their `moof`: ffmpeg writes every fragment start into it, sync or not, and a file
-  cut at fixed durations would otherwise get a plan between keyframes and seeks up to 4 s off. `AETHER_NO_FRAGMENT_HEADERS=1` and `AETHER_NO_LAZY_FRAGMENTS=1` turn either off. (AE#1092, thanks @hp561)
+  cut at fixed durations would otherwise get a plan between keyframes and seeks up to 4 s off. `DAX_NO_FRAGMENT_HEADERS=1` and `DAX_NO_LAZY_FRAGMENTS=1` turn either off. (AE#1092, thanks @hp561)
 
 ## [7.70.0] - 2026-11-17
 
@@ -699,10 +699,10 @@ _Nothing yet._
   behind a -1 dBFS lookahead limiter. On the AVPlayer audio host it is an `MTAudioProcessingTap` on the item,
   so no track moves to the FFmpeg host for it; there it runs in the decoder. `normalizationGainReport` gives
   the applied gain, host, stage and limiter work, and the engine logs it when a track is torn down. Measured
-  with `aetherctl audio --gain 8` on a sine peaking at -5.7 dBFS: 3.3 dB of limiting on both hosts, exactly
+  with `daxctl audio --gain 8` on a sine peaking at -5.7 dBFS: 3.3 dB of limiting on both hosts, exactly
   what -1 dBFS takes off +2.3.
 
-- **`aetherctl bench` times the upscale stage (#957).** Every picture-quality stage should come with its
+- **`daxctl bench` times the upscale stage (#957).** Every picture-quality stage should come with its
   measured cost, and the upscaler had none in the benchmark. Five new cases run the stage playback builds:
   480p and 720p through VT super resolution and MetalFX, 720p through MetalFX alone, and 1080p line art
   with and without the restore pass, each to a 3840x2160 display. The note names the plan and the median
@@ -740,7 +740,7 @@ _Nothing yet._
 - **Audio-only AAC, FLAC, MP3 or AC-3 in Matroska no longer stays silent.** The audio-only dispatch only
   looked at the codec, so a whitelisted codec in a container AVFoundation does not open (MKA, Ogg,
   MPEG-TS, ASF) went to the AVPlayer audio host, which answered "Cannot Open" with the clock at 0. Only
-  containers AVFoundation reads now go to AVPlayer; the rest goes to the FFmpeg host. `aetherctl audio` on
+  containers AVFoundation reads now go to AVPlayer; the rest goes to the FFmpeg host. `daxctl audio` on
   AAC, FLAC, MP3 and MP2 in MKA: silent before, playing now; M4A still plays on AVPlayer.
 
 - **MPEG-DASH segments start on a keyframe, and seeks land where they were aimed (#1075).** A DASH
@@ -796,11 +796,11 @@ _Nothing yet._
   HDR10+, HLG, SDR, a panel the load settles in SDR, a title at or below the target and one with no
   declared metadata keep their route; the load logs one `[VideoProcessing]` line saying why. `$activeVideoProcessing` reports what runs. Falling
   behind, failing, or HDR10+ in the stream switches it off, and a session it alone moved goes back to the
-  native path. On the A12 Apple TV a 4K60 HDR10 title fits. `aetherctl play --tone-map <nits>` runs it.
+  native path. On the A12 Apple TV a 4K60 HDR10 title fits. `daxctl play --tone-map <nits>` runs it.
 
-- **A BT.2390 tone map stage for the frame chain, timed by `aetherctl bench` (#957).** Groundwork for HDR
+- **A BT.2390 tone map stage for the frame chain, timed by `daxctl bench` (#957).** Groundwork for HDR
   tone mapping to a display's peak. The stage maps an HDR10 picture from its source peak to a lower target
-  and declares the mapped metadata, and it runs inside the chain's one round-trip kernel. `aetherctl bench`
+  and declares the mapped metadata, and it runs inside the chain's one round-trip kernel. `daxctl bench`
   gains `chain: tone map, one kernel, wall time` and `chain: tone map, two passes, wall time`, and the HDR10
   probe gains `chain+tonemap` for timing it in playback.
 
@@ -863,14 +863,14 @@ _Nothing yet._
   Since 7.66.1 DTS:X asked into 5.1.2, 5.1.4 or 7.1.2 renders as 7.1.4, which left a host no way to put TrueHD
   Atmos into a small bed and keep DTS:X on the 7.1 bridge in the same load. `false` does that for every DTS
   track of the load, so switching between the two tracks needs no reload, and the automatic audio pick stops
-  preferring DTS:X. The default, `true`, changes nothing. `aetherctl play --no-dtsx-objects` sets it. Thanks to
+  preferring DTS:X. The default, `true`, changes nothing. `daxctl play --no-dtsx-objects` sets it. Thanks to
   Desima-AP for the request.
 - **AVKit's subtitle menu can show a track the host draws itself (#1052).** `setNativeSubtitleSelected(track:markerOnly:)`
   with `markerOnly: true` ticks the track in the menu and offers Off, but serves it as empty segments and runs no
   OCR, so nothing is drawn over the host's own bitmap overlay. `setNativeSubtitleRendering(true)` turns it into a
   full rendition for PiP, AirPlay and external displays, and `false` goes back to the marker. Thanks to Anquietas
   for the request.
-- **`aetherctl bench` and `AetherEngine.runPerFrameBenchmarks` time the software path's per-frame work (#957).**
+- **`daxctl bench` and `DaxEngine.runPerFrameBenchmarks` time the software path's per-frame work (#957).**
   Latency regressions there had no number to catch them. The benchmark times the output metadata normalizer,
   the renderer's sample buffer, the frame chain and the HDR10 SEI scan on a 4K P010 frame, saves the report as
   JSON and fails against a baseline when a median grows past a tolerance. Covered by
@@ -902,7 +902,7 @@ _Nothing yet._
   such jumps looked at video only and moved audio by read order, and the two streams cross a TS splice at
   different bytes, so a few AC-3 frames reached the renderer 347 s ahead of the clock. Each stream now folds
   its own jumps, and the second stream of a splice takes over the first one's offset to stay in sync. The
-  live read-ahead also stopped reading a spike as a full reservoir. Reproduced and verified with `aetherctl`
+  live read-ahead also stopped reading a spike as a full reservoir. Reproduced and verified with `daxctl`
   on a spiked TS served at real time. Thanks to l984-451 for the report and the full log.
 - **A timestamp jump no longer drains the audio lead on live software sessions without DVR (#1053 follow-up).**
   At every video jump the combined loop waited for its whole parked video queue (~3.5 s) before flushing the
@@ -1063,13 +1063,13 @@ _Nothing yet._
   (`AVURLAssetOverrideMIMETypeKey`), and every rebuild of that session keeps it. Only the reroute declares it,
   because only there has the engine read the body; a host-set `nativeRemoteHLS` load is typed by AVFoundation as
   before.
-- **`aetherctl play --host-calls subsatload` no longer reports itself as unknown.** It worked but printed
+- **`daxctl play --host-calls subsatload` no longer reports itself as unknown.** It worked but printed
   `HOSTCALL unknown 'subsatload'`; the unused `ratehold-tail` call is gone.
 - **A correction can no longer flip `sharedOutputRole` on a running session.** The field was on the list of
   options that name a session, but `reloadAtCurrentPosition(applying:)` never compared it, so a changed role was
   applied instead of refused. It is now refused with `loadIdentityNotCorrectable` like the other identity
   fields, and a test keeps the list and the check from drifting apart again.
-- **`aetherctl elframe`, `elsurvey` and `felcurves` say which trait they need.** Built without it, they fell
+- **`daxctl elframe`, `elsurvey` and `felcurves` say which trait they need.** Built without it, they fell
   through to the bare-URL `serve` alias and tried to serve a file named after the command. They now exit 64
   with the same message `feltest` and `dmpass` give. `Probes/AllTraits` now builds `DolbyVisionFelCurves` too,
   so the curve fold is compiled for the device SDKs as well.
@@ -1129,7 +1129,7 @@ _Nothing yet._
   restore pass (8.6 ms), then a source below 1080p falls back to the automatic route and a 1080p source switches
   off; each step is remembered for the process. It suits drawn content only, so a
   host sets it per title. `UpscaleStatus.scaler` says which scaler runs, and
-  `aetherctl play --line-art` drives it. It runs as the first stage of a new GPU frame chain (#957), which
+  `daxctl play --line-art` drives it. It runs as the first stage of a new GPU frame chain (#957), which
   later processing stages can join. Anime4K is MIT; see `docs/licensing.md`.
 
 - **The upscale stage's frame budget is 90% of the frame interval, up from 75% (#846, #1039).** The GPU lowers
@@ -1146,15 +1146,15 @@ _Nothing yet._
   `id` is only the title's place in the current scan, so a host that stores a title (a resume point, an "other
   titles" entry) can now check at a later open that it is still the same one, and pass `playlist` back as
   `DiscDirectoryReader.preferredPlaylist` so a folder reads one playlist instead of all of them. Both are new
-  optional fields with defaults in `TitleInfo.init`, and `aetherctl probe` prints them. A Blu-ray playlist
+  optional fields with defaults in `TitleInfo.init`, and `daxctl probe` prints them. A Blu-ray playlist
   listed in upper case (`.MPLS`) is now read on an image too, as it already was in a folder.
 - **The subtitle offset reach can be set per direction (#1031).** `maximumSubtitleDelaySeconds` sizes the
   bitmap history a LATER offset needs, `maximumSubtitleAdvanceSeconds` the lead and the forward prefetch an
   EARLIER one needs. A host that shifts subtitles later can now keep 60 s of PGS history without the prefetch
   reading a remote source a second time. `maximumSubtitleOffsetSeconds` still sets both and reads back the larger,
   so existing hosts behave as before. A positive `softwareSubtitleDelaySeconds` now widens only the history and a
-  negative one only the lead. `aetherctl play` takes `--subtitle-delay-reach` and `--subtitle-advance-reach`.
-- **A probe can skip Matroska attachments (#1029).** `AetherEngine.probe(...)` now reads
+  negative one only the lead. `daxctl play` takes `--subtitle-delay-reach` and `--subtitle-advance-reach`.
+- **A probe can skip Matroska attachments (#1029).** `DaxEngine.probe(...)` now reads
   `LoadOptions.skipsContainerAttachments`, as `load` has since 7.55.0 (#956), on every open: controlled,
   uncontrolled, URL and custom reader. A probe of a Matroska file with large fonts used to read all of them, so
   under a `ProbeLimits.maxInputBytes` smaller than the fonts it stopped with `ProbeError.inputLimit` instead of
@@ -1164,26 +1164,26 @@ _Nothing yet._
   over what has played and lifts it by the difference, at most 18 dB, never lowering a source. The gain moves at
   most 2 dB/s up and 6 dB/s down, survives a seek, adds no latency and runs in front of the compressor and the
   limiter. `docs/formats.md` now also states that a 1:1 compressor is a supported plain gain of `makeupGainDB`,
-  with a measurement. `aetherctl --audio-shaping` takes `loudness=LUFS` and `gain=DB`.
+  with a measurement. `daxctl --audio-shaping` takes `loudness=LUFS` and `gain=DB`.
 - **A probe settles TrueHD Atmos (#1035).** With `.atmos` requested, a TrueHD target track is read up to its
   first major sync, the way a session does since 7.40.1, so a track the header probe never decoded no longer
   looks like plain TrueHD. The answer is `TrackInfo.trueHDAtmos`: `.atmos`, `.noAtmos` or `.unsettled`, so
   "not settled within the budget" is told apart from "no Atmos". `.atmos` also names the profile "Dolby TrueHD +
   Dolby Atmos". No decoder is opened. Under `ProbeLimits` the byte budget covers this pass too.
-  `aetherctl probe --detect-atmos` prints `truehd-atmos=`.
+  `daxctl probe --detect-atmos` prints `truehd-atmos=`.
 
 - **`SourceProbe` carries the container name, the Dolby Vision base-layer compatibility id and the disc titles
   (#1032).** `containerFormat`, `dvBLCompatID` and `discTitles` hold the same values a loaded session publishes
   as `sourceContainerFormat`, `sourceDVBLCompatID` and `discTitles`, read from the probe's own demuxer, so a
   details screen has them before the first playback. The container name comes from the bytes, not the file
-  extension, and Profile 8.1 / 8.2 / 8.4 need no guess from the transfer. `aetherctl probe` prints all three.
+  extension, and Profile 8.1 / 8.2 / 8.4 need no guess from the transfer. `daxctl probe` prints all three.
 
 - **`ProbeDetail.dolbyVisionEnhancementLayer` reads FEL or MEL inside the controlled probe (#1030).**
   `probe(source:detecting:limits:cancellation:)` now answers the enhancement layer of a single-track Profile 7
   source in `SourceProbe.dolbyVisionEnhancementLayer`, for any source it accepts, a custom `IOReader` included,
   counted against the caller's `ProbeLimits` and stopped by its `ProbeCancellation`. It rides the HDR10+ packet
   pass and its `HDR10PlusDetectionOptions` budget, starting on the packets the header probe already queued, and
-  reads nothing for a source that does not declare Profile 7. `aetherctl probe --detect-dv-el` shows it.
+  reads nothing for a source that does not declare Profile 7. `daxctl probe --detect-dv-el` shows it.
 
 - **`LoadOptions.foldsDolbyVisionFEL` turns the FEL curve fold off per load (#1018).** Default `true`, so
   nothing changes unless a host asks. Off, a Profile 7 FEL source gets the plain Profile 8.1 conversion: no GOP
@@ -1293,7 +1293,7 @@ _Nothing yet._
     the landing for a moment.
   - Every prefetch session reads from 15 s behind its landing, at any reach. A start inside a set
     (`startPosition` or a far seek) now shows that set at the default reach too, which it never did.
-  - `aetherctl play` prints `ONSCREEN` lines: the cues covering the playhead, four times a second.
+  - `daxctl play` prints `ONSCREEN` lines: the cues covering the playhead, four times a second.
 - **A subtitle track selected at load is decoded ahead of the playhead again (#1021).** With the forward
   prefetch running from the session's start, the main reader re-read each prefetched packet a few seconds
   ahead of the playhead, and the drain read every such pair as a hole in the store. `subtitleCues` then never
@@ -1340,7 +1340,7 @@ _Nothing yet._
   `docs/comparison.md` and `docs/licensing.md`, and every doc leads with a summary and contents list. The FEL
   deadline margin is 2 frame intervals (`maxFramesInFlight`), not 3, and the bypass backstop is
   `maxDeadlineHoldFrames` (6), not 7. A later upscale stage after a remembered MetalFX overrun starts degraded,
-  ML only, rather than with MetalFX. `aetherctl` has 29 subcommands, not 28.
+  ML only, rather than with MetalFX. `daxctl` has 29 subcommands, not 28.
 - **A remote Blu-ray ISO no longer starves the demuxer at every range boundary (#1007).** `HTTPDiscIOReader`
   refilled in serial ranges of up to 8 MiB and handed nothing on until a whole body had arrived, so each boundary
   showed the demuxer the next request's latency plus its full transfer. On a 61 GB UHD ISO over HTTPS that held
@@ -1414,7 +1414,7 @@ _Nothing yet._
   luma residual into the luma curve per scene: it holds back one GOP, decodes both layers at each scene's first
   frame and fits the mean residual over base-layer luma. Delta E ITP median against the composed FEL picture on
   three UHD Blu-ray samples: 2.46 to 1.49, 8.90 to 0.81, 4.83 to 2.10. Local detail (12-bit refinement, grain)
-  stays out of reach. `OptionalComponent.dolbyVisionFelCurves`, `aetherctl felcurves`. Needs LibDovi's
+  stays out of reach. `OptionalComponent.dolbyVisionFelCurves`, `daxctl felcurves`. Needs LibDovi's
   `dovi_rpu_set_polynomial_mapping`.
 
 ### Changed
@@ -1478,7 +1478,7 @@ _Nothing yet._
   and the lead never past 60 s. The default stays 60, so nothing changes until a host sets it; a host without an
   offset control sets 0. With 0 on a fixture with a 4 MB image every 3 s, the retained images drop from 165 MB
   to the 64.5 MB budget (malloc 202 to 86 MB), and a seek back still shows its landing cue in the next tick.
-  Text tracks are unaffected. `aetherctl play --subtitle-offset-reach` sets it and prints the retained bitmap
+  Text tracks are unaffected. `daxctl play --subtitle-offset-reach` sets it and prints the retained bitmap
   bytes on every tick.
 
 ### Fixed
@@ -1700,7 +1700,7 @@ _Nothing yet._
   made, before the host stops, and resets `pictureInPictureActive` to false. A host with its own
   controller closes PiP when `softwarePiPSource` becomes nil. The software path builds a new display
   layer per load, so any load ends PiP there (no hand-over as on the native path).
-- **A bound `AetherPlayerView` shapes the software layer like the picture while PiP is active.** A PiP
+- **A bound `DaxPlayerView` shapes the software layer like the picture while PiP is active.** A PiP
   window mirrors the layer's own geometry, so the layer takes the picture's aspect-fit rectangle
   (`resizeAspect`, `resize`) or its aspect-fill rectangle clipped by the view (`resizeAspectFill`), and
   returns to the full view afterwards. A `videoGravity` change during PiP re-applies it at once. A host
@@ -1715,10 +1715,10 @@ _Nothing yet._
   nil when it is false.
 - **The PiP source keeps its off-main snapshot fresh without the controller helper**, so a host using
   `playbackDelegate` with its own content source gets current state and duration.
-- **`AetherEngine.probeDolbyVisionEnhancementLayer(url:options:)` and `prewarmDualLayerDolbyVision()`.**
+- **`DaxEngine.probeDolbyVisionEnhancementLayer(url:options:)` and `prewarmDualLayerDolbyVision()`.**
   The probe reports whether a Profile 7 source carries a FEL or MEL enhancement layer, read off the first RPU
   without decoding. The prewarm compiles the composer shaders ahead of the first dual-layer frame, off the
-  cooperative pool. `aetherctl` gains `eltype`, `elsurvey`, `elframe` and `dmpass` for the probe, the
+  cooperative pool. `daxctl` gains `eltype`, `elsurvey`, `elframe` and `dmpass` for the probe, the
   residual survey, a single-frame dump and the display-metadata passthrough check.
 - **A Profile 7 FEL source with the enhancement layer on its own PID or track now takes the dual-layer route.**
   A UHD Blu-ray clip (base layer on PID `0x1011`, enhancement layer on `0x1015`) used to play as the base layer
@@ -1743,7 +1743,7 @@ _Nothing yet._
   them with the composer the software host uses and presents the result in a display layer on the item's
   timebase. The dither parity of the compose kernels now follows the frame's position in the stream on this
   route, so a run composes the same bits however its frames arrived. The default route is unchanged. It composes in place into the
-  video output's buffers (`AETHER_FEL_OUTPUT_INPLACE=0` turns that off), which takes about 113 MB off the
+  video output's buffers (`DAX_FEL_OUTPUT_INPLACE=0` turns that off), which takes about 113 MB off the
   process on the Mac; the route still needs about 1.8 times the software host's memory there, most of it
   AVPlayer's own conversion of each frame for the video output.
 
@@ -1763,11 +1763,11 @@ _Nothing yet._
 - **Loopback live joins default to `.fastZap`.** `LoadOptions.liveJoinProfile` used to default to
   `.standard`, whose first manifest waits for the full `3 x TARGETDURATION` holdback: at least 18 s, and
   30 s on a 10 s GOP, which a strict-realtime origin can only fill in wall-clock time. A host that never
-  chose a profile now gets the bounded join. Measured with `aetherctl live --realtime`, H.264 + AAC,
+  chose a profile now gets the bounded join. Measured with `daxctl live --realtime`, H.264 + AAC,
   first picture, two runs each (standard / fastZap): 1 s GOP with no backlog 18.9 / 1.8 s; 4 s GOP with
   no backlog 18.9 / 7.2 s; 10 s GOP with no backlog 28.8 / 19.1 s; 10 s GOP after a 22 s connect burst
   6.9 / 1.2 s. With a burst that already covers the holdback both start in about 0.4 s. `.standard`
-  stays available for lean-back viewing that can afford the wait, and `aetherctl`'s `--standard-join`
+  stays available for lean-back viewing that can afford the wait, and `daxctl`'s `--standard-join`
   loads it (`--fast-zap` is still accepted).
 
 - **Dual-layer Dolby Vision enhancement chroma is upsampled with the standard's default filter.** The
@@ -1852,7 +1852,7 @@ _Nothing yet._
   and a Matroska cover image is not reported; tracks and packets are unchanged. Off by default. Independently of
   the option, every side reader and reopen of the same source (embedded subtitles, scrub stills, I-frames, the
   Atmos and Dolby Vision passes, audio switch, live and HLS-producer reopens) now passes over the attachments,
-  which only the first open surfaces. Needs FFmpegBuild 3.12.0's `skip_attachments`. `aetherctl play` gains
+  which only the first open surfaces. Needs FFmpegBuild 3.12.0's `skip_attachments`. `daxctl play` gains
   `--skip-attachments`.
 - **`PlaybackErrorKind.sourceFabricatesRanges` (AE#958).** The origin answered a byte range with bytes from
   somewhere else. See Fixed.
@@ -1864,7 +1864,7 @@ _Nothing yet._
   target had replaced it, which held that request's loader thread for the full settle. It now returns as soon
   as the next press declares its target. Which press restarts the producer is unchanged: the first, then
   only the last.
-- **The 4:4:4 FEL output composes each chroma site once per 16 x 16 block.** With `AETHER_FEL_CHROMA=444` the
+- **The 4:4:4 FEL output composes each chroma site once per 16 x 16 block.** With `DAX_FEL_CHROMA=444` the
   A12 composed about 12.8 frames per second and video fell 30 s or more behind the clock; it now holds 24
   frames per second. The output is byte-identical. It applies only with the `DualLayerDolbyVision` trait. A
   device whose 4:4:4 pipeline cannot run the 16 x 16 threadgroup now logs a compose failure for 4:4:4
@@ -2056,7 +2056,7 @@ _Nothing yet._
   AVPlayer played the audio with a running clock and a black picture, with no error for a fallback to act on. The
   HEVC in-band rebuild now has an H.264 counterpart: the head of the stream is scanned for the first SPS and PPS
   and the record is rebuilt before the init segment is written, keeping the source's NAL length size.
-  `aetherctl play` now exits 2 when a native session with video never has a frame ready for display.
+  `daxctl play` now exits 2 when a native session with video never has a frame ready for display.
 - **A seek into AV1 on the software host lands on a keyframe, so the picture comes back in well under a second instead of seconds.**
   dav1d decodes from a keyframe up to a seek's target, and AV1 encodes run long GOPs (6.7 s from SvtAv1EncApp's default
   keyint at 23.976 fps). A seek the packet cache served also started on the keyframe before that one, so dav1d decoded up
@@ -2068,7 +2068,7 @@ _Nothing yet._
   keyframe flags) and the container's index; without one at or after the target the seek stays exact. The index alone is
   not enough on Matroska, whose Cues are read only when the demuxer repositions, which a seek the cache serves never does.
   It is read off the main actor, at open and after every landing, since its lock is held across a slow remote read (#254).
-  `AetherEngine.snapsAV1SeeksToKeyframes` (`@_spi(Diagnostics)`) switches both off for comparisons.
+  `DaxEngine.snapsAV1SeeksToKeyframes` (`@_spi(Diagnostics)`) switches both off for comparisons.
   Contributed by chrws (PR #943).
 - **`seek(to:exact:)`** lands exactly on that route too, for a chapter mark or the end of an intro, where a landing
   seconds early replays the intro's tail and one seconds late skips the episode's first line. `seek(to:)` keeps the
@@ -2098,7 +2098,7 @@ _Nothing yet._
 - **A fastZap live start ends its grace when no further segment can finish in it (#936).** On a long GOP after an
   upstream burst the bounded start waited up to 2 s for a segment that could not come and then served the same window.
   The gate now ends the grace once the open segment cannot reach the shortest segment seen so far at the measured
-  delivery rate. `aetherctl live --fast-zap --realtime` on a 5 s GOP after a 20 s burst: serve 2.0 s down to 0.7 s,
+  delivery rate. `daxctl live --fast-zap --realtime` on a 5 s GOP after a 20 s burst: serve 2.0 s down to 0.7 s,
   first picture 2.4 to 2.6 s down to 1.1 to 1.2 s, same window; 1 s GOPs unchanged.
 
 ## [7.53.1] - 2026-10-31
@@ -2115,7 +2115,7 @@ _Nothing yet._
   shared refresh returned early and `clock.bufferedPosition` stayed at 0 for the whole session, below `currentTime`
   against its documented contract. It now follows the end of AVPlayer's loaded range contiguous with the playhead
   (or a pending seek target), on every rendered-time tick and range change, so it also moves while paused. A
-  reroute to loopback no longer lets a late tick overwrite the cache frontier. `aetherctl play --native-hls` on a
+  reroute to loopback no longer lets a late tick overwrite the cache frontier. `daxctl play --native-hls` on a
   40 s fMP4 VOD: `buf=0.00` before, `buf=40.00` after, playing, paused and after a seek.
 
 - **A short forward seek on a link near the media bitrate no longer waits for the producer to play the gap in real time (#932).**
@@ -2267,7 +2267,7 @@ _Nothing yet._
   way to fill it. While the origin has nothing in flight, a native VOD session now reads one keyframe every 2 s off
   the source, one a minute across the title first, then every 30 s, nearest the playhead first, through the same
   request budget the pump uses, so it never opens a second concurrent request. A miss is answered with the nearest
-  rung within 60 s, labelled by its own `actualSeconds` and `validRange`. Reported by StreamX on 7.48.0. aetherctl
+  rung within 60 s, labelled by its own `actualSeconds` and `validRange`. Reported by StreamX on 7.48.0. daxctl
   `scrubpreview --stills` measures it.
 
 - **`TrackInfo.isVisualImpaired` marks audio-description tracks (AE#919).** Set from the container's
@@ -2275,7 +2275,7 @@ _Nothing yet._
   `isCommentary`, so a host that follows the system's Audio Descriptions setting no longer has to guess from
   track names. The automatic audio pick ranks the programme mix ahead of an audio description or commentary of
   the same language, and object-audio preference never swaps the film for a described TrueHD Atmos or DTS:X
-  track. `aetherctl probe` labels both. Requested by davidkean.
+  track. `daxctl probe` labels both. Requested by davidkean.
 
 ### Changed
 
@@ -2320,7 +2320,7 @@ _Nothing yet._
   software host as PCM sample buffers. `.render(layout)` chooses per route at load (PCM, or APAC when an AirPlay port
   is in the route, or on macOS an AirPlay default output device), `.lpcm(layout)` and `.apac(layout)`
   force one. Measured on an Apple TV 4K into a Sonos, on an iPhone with AirPods and on a MacBook Air (speakers and
-  AirPods), 7.1.4 and 9.1.6, every channel on its own speaker. `.apac` is unchanged. aetherctl takes
+  AirPods), 7.1.4 and 9.1.6, every channel on its own speaker. `.apac` is unchanged. daxctl takes
   `--bed-format apac|lpcm`. See `docs/formats.md`.
 
 ## [7.49.0] - 2026-10-27
@@ -2352,9 +2352,9 @@ _Nothing yet._
   not infer a local picture from an external player's readiness. A stopped or replaced session
   cannot answer with an older asynchronous metrics result.
 
-- **`AETHER_FEL_CHROMA` picks the chroma sampling of the composed Dolby Vision frame (`DualLayerDolbyVision`, experimental).**
+- **`DAX_FEL_CHROMA` picks the chroma sampling of the composed Dolby Vision frame (`DualLayerDolbyVision`, experimental).**
   The composition is defined on the 4:2:0 sites, and 4:2:0 stays the default and the output playback
-  uses. `AETHER_FEL_CHROMA=422` or `444` steps that result up to 4:2:2 or 4:4:4 by co-sited means (a copy
+  uses. `DAX_FEL_CHROMA=422` or `444` steps that result up to 4:2:2 or 4:4:4 by co-sited means (a copy
   on a site, the mean of the sites around a sample between them), for an A/B run on a display. 4:4:4 is
   experimental: the spec has no 4:4:4 reconstruction, so it only steps the 4:2:0 result up. Neither format
   is checked on a TV yet, and both take the pool path (in-place composition is 4:2:0 only). Any other value
@@ -2376,7 +2376,7 @@ _Nothing yet._
   instead of showing a mix. Measured on the Mac (4K, 200 s, 7 seeks, two runs each): our process
   falls by about 300 MB, the decoder service gains about 170 MB, a net fall of about 150 MB. The
   composition is bit-identical to the pool path on the Mac (unit tests and a real-decoder spot check;
-  not yet checked on a TV). `AETHER_FEL_INPLACE=0` turns it off for an A/B run.
+  not yet checked on a TV). `DAX_FEL_INPLACE=0` turns it off for an A/B run.
   See `docs/dolby-vision-fel.md`.
 
 - **The dual-layer route says in the log that an E-AC-3 track is decoded to PCM, and keeps session totals of the deadline releases (`DualLayerDolbyVision`).**
@@ -2503,7 +2503,7 @@ _Nothing yet._
   whatever the `el_type`. The remux route is unchanged. The cost is a second libdovi parse and
   conversion per RPU on the dual-layer route and one more NAL per side-data entry; when the
   mapping-keeping form cannot be built the frame carries the composed form, as before. Keeping the
-  mapping on a raw base layer follows the fix for a missing enhancement layer in TheFireKahuna's AetherEngine fork (thanks
+  mapping on a raw base layer follows the fix for a missing enhancement layer in TheFireKahuna's DaxEngine fork (thanks
   @TheFireKahuna); only its RPU half is taken here, the frame is still shown as its base layer.
 
 - **The `DualLayerDolbyVision` composer covers the last chroma column of odd sizes, refuses a zero NLQ ceiling and pairs a passed enhancement slot by access unit.**
@@ -2642,7 +2642,7 @@ _Nothing yet._
 - **Frame-accurate downscaled stills through `FrameExtractor.preview(at:maxWidth:)` (AE#871, thanks @jonluca).**
   Previews decode forward to the requested frame while retaining full reconstruction and high-quality
   scaling. They yield to starved playback and keep a small, separate cache. The CLI exposes the same
-  behavior with `aetherctl extract --preview --width <px>`.
+  behavior with `daxctl extract --preview --width <px>`.
 
 - **Hosts can retain a paused video pipeline through background suspension (AE#870, thanks @jonluca).**
   `retainsVideoPipelineWhenBackgrounded = true` skips the background teardown of a PAUSED session, so a return
@@ -2939,7 +2939,7 @@ _Nothing yet._
   `.sideBySide` / `.overUnder` for files that say so only in their name; `.mono`). Frame packing is
   signalled on HEVC only: AVPlayer refuses a packed H.264 init over HLS (-12927), so H.264 plays 2D.
   Other systems still play these files in 2D. Measured on the visionOS 27 simulator and macOS 27;
-  `aetherctl serve --stereo auto|mono|sbs|ou` serves a source as visionOS gets it.
+  `daxctl serve --stereo auto|mono|sbs|ou` serves a source as visionOS gets it.
 - **MV-HEVC decodes both views through the engine.** The AE#187 hvcC canonicalization dropped every SEI
   array, including the three_dimensional_reference_displays_info SEI (payload 176) Apple's MV-HEVC writer
   puts in the `hvcC`; without it AVFoundation decoded the base view alone despite `lhvC` and every layer-1
@@ -3005,7 +3005,7 @@ _Nothing yet._
 - **`ThreadCPUSampler` and a `cpuprobe` line next to every 30 s memprobe.** It states the CPU time
   each thread group consumed over the window, as a share of one core, with the main thread and the
   time of threads that ended inside the window on their own fields:
-  `cpuprobe t=30s cpu=87% main=6% threads=42 top=AetherEngine.HLSSegmentProducer.pump:29 ...`.
+  `cpuprobe t=30s cpu=87% main=6% threads=42 top=DaxEngine.HLSSegmentProducer.pump:29 ...`.
   Consumed time, not the scheduler's decaying `cpu_usage`, so the figures add up. A field log from a
   box nobody here owns is now a coarse profile instead of a guess. The class is public so a host can
   sample its UI the same way outside a playback session.
@@ -3019,7 +3019,7 @@ _Nothing yet._
   cushion, and the plain `.standard` holdback (19.2 s on a strict-realtime origin with
   TARGETDURATION 6) sat right at the limit. The engine now waits out the same gate before the item
   is attached, so the request is answered at once and the session still plays the full cushion
-  behind the edge (29 s with 30 s asked, `aetherctl live --realtime --preroll 0`).
+  behind the edge (29 s with 30 s asked, `daxctl live --realtime --preroll 0`).
 
 - **A bitmap subtitle track no longer makes the forward prefetch read four and a half minutes
   ahead while the viewer stays fullscreen.** Selecting a PGS / DVB / DVD track armed the OCR worker
@@ -3044,7 +3044,7 @@ _Nothing yet._
   DVR window it keeps a packet ring that deep, publishing no rewind window); on
   `nativeRemoteHLS` it is `configuredTimeOffsetFromLive`, preserved across stalls and never below
   the origin's own recommended offset. A session holding
-  the cushion reads `isAtLiveEdge`. `nil` keeps today's behaviour. `aetherctl play --live-cushion SECONDS`
+  the cushion reads `isAtLiveEdge`. `nil` keeps today's behaviour. `daxctl play --live-cushion SECONDS`
   drives it.
 
 - **`LoadOptions.sessionCacheByteBudget` and `EngineDiagnostics.sessionCacheStatus`: a host can
@@ -3149,7 +3149,7 @@ _Nothing yet._
   and object IDs, an authored clear, off and reselect, and reconstruction after a seek. No playback
   change.
 
-- `aetherctl play` rejects `--no-fel` and `--no-dual-layer` as stray flags. They were accepted as no-ops
+- `daxctl play` rejects `--no-fel` and `--no-dual-layer` as stray flags. They were accepted as no-ops
   since 7.37.0 for scripts written when `play` turned the dual-layer route on by itself.
 
 ### Tests and CI
@@ -3243,7 +3243,7 @@ _Nothing yet._
 ### Added
 
 - **Dolby Vision Profile 5 / 10.0 scrub previews in colour, drawn by the system compositor.**
-  `scrubPreviewDrawsInView`, `showScrubPreview(atSeconds:in:)` and `AetherScrubPreviewView`: the
+  `scrubPreviewDrawsInView`, `showScrubPreview(atSeconds:in:)` and `DaxScrubPreviewView`: the
   keyframe that opens a resident segment becomes a one-sample fMP4, and a muted `AVPlayer` inside
   the view shows it, so the colour comes from the same place as the playing picture rather than from
   a reshaping of our own. Needs no `DolbyVisionStillReshaping` trait. Positions outside the resident
@@ -3315,7 +3315,7 @@ _Nothing yet._
   them play and how many sit above ear level, and its bed channels on height speakers (DTS:X's standard
   heights). These are the counts the `bed levels` log line has carried since #731, for a host's stats
   panel without reading the log; they sit behind a lock of their own, so the sampler never waits for a
-  decode. `aetherctl play` takes `--atmos-bed` as `serve` does and prints them: on a TrueHD Atmos
+  decode. `daxctl play` takes `--atmos-bed` as `serve` does and prints them: on a TrueHD Atmos
   remux, `obj=13/13 up=4 bed=7.1.4`.
 
 ### Fixed
@@ -3341,7 +3341,7 @@ package trait that is off by default (`TrueHDObjectAudio`, `DTSXObjectAudio`, `D
 `DolbyVisionStillReshaping`). A host that used any of them re-enables it on its package dependency:
 
 ```swift
-.package(url: "https://github.com/superuser404notfound/AetherEngine", from: "7.39.0",
+.package(url: "https://github.com/daxplayer19-collab/DaxEngine", from: "7.39.0",
          traits: ["TrueHDObjectAudio", "DTSXObjectAudio", "DualLayerDolbyVision", "DolbyVisionStillReshaping"])
 ```
 
@@ -3369,13 +3369,13 @@ third-party patent licensing; integrators who enable them are responsible for th
 
 ### Added
 
-- **`AetherEngine.OptionalComponent`**, with `isBuiltIn` and `traitName` per component, so a host can
+- **`DaxEngine.OptionalComponent`**, with `isBuiltIn` and `traitName` per component, so a host can
   hide a setting its build would ignore.
 - **`Probes/AllTraits`**, a consumer package that enables every trait; CI builds it for tvOS and iOS, runs
-  the suite with all traits (including on a one-thread cooperative pool) and builds a release `aetherctl`
+  the suite with all traits (including on a one-thread cooperative pool) and builds a release `daxctl`
   with them. The Dolby Vision pulse probe links the engine through `PulseEngine/` with
   `DualLayerDolbyVision` and refuses to run its FEL arms without it.
-- `aetherctl feltest`, `play --cycle-el` and `play --dv-pin` need `DualLayerDolbyVision` and exit 64
+- `daxctl feltest`, `play --cycle-el` and `play --dv-pin` need `DualLayerDolbyVision` and exit 64
   without it; the `@_spi(Diagnostics)` FEL tooling (`felDecodeProbe`, `FelProbeResult`,
   `felResidualEnabled`, `armDolbyVisionPinTest` and the pin queries) exists only with it.
 
@@ -3399,7 +3399,7 @@ third-party patent licensing; integrators who enable them are responsible for th
   is lifted the same way (#732, thanks @qoli for the paired device runs).
 
 - **The package compiles in Release with Xcode 26 again.** `FelResidualMeasure` (the
-  `AETHER_FEL_MEASURE` diagnostic from 7.37.0) formatted its luma-band line inside the closure it
+  `DAX_FEL_MEASURE` diagnostic from 7.37.0) formatted its luma-band line inside the closure it
   hands its queue, as one `+` chain of three `map`/`joined` expressions, and Xcode 26.3's type checker
   gave up on that closure ("unable to type-check this expression in reasonable time", x86_64 Release
   archive), so a host archiving a universal macOS app on Xcode 26 could not build 7.37.0 or 7.38.0.
@@ -3442,7 +3442,7 @@ third-party patent licensing; integrators who enable them are responsible for th
   video preroll #774 added for the Profile 7 FEL route now holds every VOD software route: the
   clock waits at rate 0 until frames from its position on are in the layer
   (`SampleBufferRenderer.videoPrerollSeconds`, 0.125 s) and then starts `prerollStartLead` from
-  now. A live stream off the FEL route still starts at once. Measured with `aetherctl play --sw` on
+  now. A live stream off the FEL route still starts at once. Measured with `daxctl play --sw` on
   a 4K 10 s GOP fixture: `preroll ready after 889 ms; starting at t=36.600`, where the clock used to
   start at once. Reported with measurements by @cmcpherson274. `VideoPrerollTests`.
 
@@ -3513,8 +3513,8 @@ third-party patent licensing; integrators who enable them are responsible for th
   not). Every Profile 7 load logs one `DV P7 dual-layer route: taken (...)` or `not taken (<reason>)`
   line; the line is new, and with the preference off it is the only change.
 
-- **`aetherctl play --fel`, `--surface`, `--cycle-el`; `aetherctl dvsurvey`, `feltest`.** Flip the residual on a timer over a visible surface, report a title's L1 display-metadata distribution, and check the FEL decode against real files. The probes behind them are `@_spi(Diagnostics)`, outside the SemVer contract. `play` runs the dual-layer route only with `--fel` (off by default, like the engine option); `--no-fel` is accepted and does nothing.
-- **`AETHER_FEL_MEASURE` reports the signed FEL-minus-MEL mean per plane and luma band.** The diagnostic composes every Nth frame a second time with the residual off and compares the two; the signed mean says whether the residual brightens or darkens, which the absolute difference could not. It runs one sample at a time and skips a frame that arrives while one is in flight. Off by default; it is an environment-variable diagnostic, not API.
+- **`daxctl play --fel`, `--surface`, `--cycle-el`; `daxctl dvsurvey`, `feltest`.** Flip the residual on a timer over a visible surface, report a title's L1 display-metadata distribution, and check the FEL decode against real files. The probes behind them are `@_spi(Diagnostics)`, outside the SemVer contract. `play` runs the dual-layer route only with `--fel` (off by default, like the engine option); `--no-fel` is accepted and does nothing.
+- **`DAX_FEL_MEASURE` reports the signed FEL-minus-MEL mean per plane and luma band.** The diagnostic composes every Nth frame a second time with the residual off and compares the two; the signed mean says whether the residual brightens or darkens, which the absolute difference could not. It runs one sample at a time and skips a frame that arrives while one is in flight. Off by default; it is an environment-variable diagnostic, not API.
 - **The dual-layer decoder pairs the two layers by picture order.** `DualLayerPictureAlignment` derives each layer's display slot from its POC (`HEVCPictureOrderCount`, no decoding) and stamps each enhancement-layer packet with the time of the base-layer picture in the same slot, so a stream whose enhancement layer is coded with B-frames over a base layer without them pairs the right pictures. A stream whose layers share one GOP keeps every packet's own time. After a seek a layer pairs by access unit until its next sequence-opening IRAP.
 - **`Probes/DolbyVisionPulse`, a reproducible Dolby Vision pulse test.** Clips whose pixels are constant while only the RPU (or, for the enhancement-layer clip, only the residual) switches every 72 frames, counter clips whose base and enhancement layers each carry their own frame number (so a dropped or mispaired residual shows on screen), a tvOS host app that plays them through AVPlayer, VideoToolbox, and the FEL route, and scripts that build the clips, cut a phone recording per arm and read back whether the panel followed the metadata. It is the measurement behind [the FEL consumption evidence](docs/dolby-vision-fel.md#45-consumption-test-assets); the host builds in CI, the rest needs a television and a phone.
 
@@ -3529,7 +3529,7 @@ third-party patent licensing; integrators who enable them are responsible for th
 
 - **Dolby Vision Profile 7: a packet whose only NALs are a refused RPU and its EL now reports the
   conversion as failed** (#767, thanks @pkajaba). The packet is left as it was, as before; the result used
-  to say success, which hid the dropped RPU from the one-shot conversion log and from `aetherctl dovitest`.
+  to say success, which hid the dropped RPU from the one-shot conversion log and from `daxctl dovitest`.
   The same PR adds the Metal FEL composer and the Dolby Vision display metadata, which nothing selects yet.
 - **`.verbose` engine log lines cost nothing unless the category's debug level is enabled.** `EngineLog` redacted and handed every `.verbose` line to OSLog even when nobody was reading debug output; it now checks `OSLog.isEnabled(type: .debug)` for the category first and returns early. `.info` lines and the host `handler` are unchanged (verbose lines never reached the handler).
 - **`reloadAtCurrentPosition(applying:)` refuses a `preferDualLayerDolbyVision` change, or a `dolbyVisionHandling` change while the preference is on, on a custom `IOReader` source playing Profile 7**, with the new public case `SessionReloadRefusal.dualLayerRouteNeedsFreshLoad`, before any teardown. A host that switches over `SessionReloadRefusal` exhaustively has to handle the new case. The in-place rebuild of a custom source keeps the route the session was loaded with, so the change would have been logged as applied and ignored; `load()` again with the new option. URL sources re-run `load()` and are unaffected.
@@ -3806,7 +3806,7 @@ third-party patent licensing; integrators who enable them are responsible for th
   The lost session is now rebuilt from its stored format description and resumes at the next
   keyframe, repositioned to the playhead in the foreground and owed to the foreground return in the
   background. A software session that renders no audio is released like a paused one instead of
-  entering audio-only mode. `aetherctl bgaudio --lose-session` reproduces both cases.
+  entering audio-only mode. `daxctl bgaudio --lose-session` reproduces both cases.
 - **A playlist served without a length plays (#733).** A playlist endpoint answering 200 with no
   Content-Length (chunked, typical for a dynamic `/api/playlist?id=` handler) goes forward-only at the
   open, and the `#EXTM3U` check only read the window that path leaves empty, so FFmpeg got the m3u8
@@ -3847,7 +3847,7 @@ third-party patent licensing; integrators who enable them are responsible for th
   it now reports 6364 s, as its IFO declares, and plays the title set. Such an image now has `VIDEO_TS`
   listed through UDF once no `BDMV` is found, and the title is built as from ISO9660. A file recorded as
   runs that do not continue each other is left out of the title. The UDF anchor is still read once, so a
-  source that is no disc costs the same probe reads as before. `aetherctl disc-inspect` reports such an
+  source that is no disc costs the same probe reads as before. `daxctl disc-inspect` reports such an
   image as `dvdVideo`.
 
 - **A seek lands on a DVD title, and the playhead holds across cells that restart their timestamps.**
@@ -3977,7 +3977,7 @@ third-party patent licensing; integrators who enable them are responsible for th
 - **TrueHD Atmos keeps its heights.** Apple TV cannot bitstream TrueHD, so the bridge decoded its
   7.1 presentation and every height and object position was gone. `LoadOptions.objectAudioRendering
   = .apac(layout)` decodes the Atmos object presentation (bed, up to 15 objects and their metadata,
-  through the new [LibTrueHD](https://github.com/superuser404notfound/LibTrueHD) dependency), renders
+  through the new [LibTrueHD](https://github.com/daxplayer19-collab/LibTrueHD) dependency), renders
   it into the host's speaker bed (5.1.2 to 9.1.6) with an allocentric constant-power panner, and
   delivers Apple Positional Audio, which tvOS sends to an Atmos receiver as Dolby MAT and iOS plays as
   Spatial Audio. A linked peak limiter keeps the bed under full scale, because the APAC encoder carries
@@ -3985,8 +3985,8 @@ third-party patent licensing; integrators who enable them are responsible for th
   320 kbps per bed channel in place of the lossless 7.1; only TrueHD that FFmpeg marks Atmos, at
   48 kHz, on OS 26+, and any failure to start falls back to `audioBridgeMode`. With the option on, the automatic
   audio pick prefers TrueHD Atmos over the other tracks of the same language, never across one.
-  `aetherctl serve --atmos-bed 7.1.4 --audio-index N` serves it. Ported from Silo's fork, which offered its
-  implementation as the reference (Silo-Server/AetherEngine#6, #8, #17). (#731)
+  `daxctl serve --atmos-bed 7.1.4 --audio-index N` serves it. Ported from Silo's fork, which offered its
+  implementation as the reference (Silo-Server/DaxEngine#6, #8, #17). (#731)
 
 ## [7.33.2] - 2026-10-09
 
@@ -3997,7 +3997,7 @@ third-party patent licensing; integrators who enable them are responsible for th
   `state` was never touched, so the engine kept reporting `.paused` over a running picture and a
   host's play/pause button offered the wrong action. While the session is paused the rate now only
   becomes the rate the next `play()` starts at (`desiredRate` plus the host's resume rate, the #436
-  machinery), and the session stays paused. Measured in AetherPlayer on the native route: before,
+  machinery), and the session stays paused. Measured in the reference player on the native route: before,
   two frames 1.5 s apart differed after a speed step on a paused session; after, the transport log
   shows no rate write until the resume, which comes back at the new speed. A host that relied on
   `setRate` to resume has to call `play()`. (#730)
@@ -4091,7 +4091,7 @@ third-party patent licensing; integrators who enable them are responsible for th
 
 ### Added
 
-- **`LoadOptions.progressiveSegmentDelivery` serves VOD loopback segments while they are written.** Off by default. The muxer flushes a fragment about every 0.5 s instead of holding up to 8 s, the segment cache tracks the segment being written, and the loopback server sends each fragment as it lands over a chunked response, so AVPlayer shows and starts on a segment's first fragments instead of waiting for its cut. A segment the producer abandons ends its connection without the final chunk, and each chunk sent counts as fetch activity for the #65 wedge watchdog, which otherwise reads a long transfer as AVPlayer no longer fetching. `aetherctl play --progressive-segments` drives it. Measured on a Mac over a 6 Mbit/s origin with 1080p HEVC at 2.7 Mbit/s: first frame 0.9 s instead of 2.2 s, playing 1.7 s instead of 2.3 s, one rebuffer instead of three to four in the first 30 s, and seeks outside the buffer landing in 0.56 s / 1.27 s instead of 1.20 s / 2.25 s. A reader that seeks backward to a low segment index, and a seal that races a reader's stat of the staging file, both deliver the finished segment. Contributed by yipengfei329 (#721).
+- **`LoadOptions.progressiveSegmentDelivery` serves VOD loopback segments while they are written.** Off by default. The muxer flushes a fragment about every 0.5 s instead of holding up to 8 s, the segment cache tracks the segment being written, and the loopback server sends each fragment as it lands over a chunked response, so AVPlayer shows and starts on a segment's first fragments instead of waiting for its cut. A segment the producer abandons ends its connection without the final chunk, and each chunk sent counts as fetch activity for the #65 wedge watchdog, which otherwise reads a long transfer as AVPlayer no longer fetching. `daxctl play --progressive-segments` drives it. Measured on a Mac over a 6 Mbit/s origin with 1080p HEVC at 2.7 Mbit/s: first frame 0.9 s instead of 2.2 s, playing 1.7 s instead of 2.3 s, one rebuffer instead of three to four in the first 30 s, and seeks outside the buffer landing in 0.56 s / 1.27 s instead of 1.20 s / 2.25 s. A reader that seeks backward to a low segment index, and a seal that races a reader's stat of the staging file, both deliver the finished segment. Contributed by yipengfei329 (#721).
 - **`PlaybackErrorKind.storageExhausted` (#720).** The volume holding the loopback segment cache filled up and the session could not write its segments. See Fixed.
 
 ### Fixed
@@ -4103,13 +4103,13 @@ third-party patent licensing; integrators who enable them are responsible for th
 ### Fixed
 
 - **Blocking engine work no longer occupies the Swift cooperative pool.** Every detached engine task (demuxer opens and packet reads, the live ingest's FIFO writes under backpressure, the native subtitle readers, `stop()`'s wait for the pump, recording finish, probe closes) ran on the cooperative pool, which has one thread per core and never grows, so each blocked job took a core's worth of async work out of the whole process, the host app's included. They now go through `BlockingWork.detached`, whose `BlockingExecutor` runs jobs on GCD's global queues, which add a thread when one blocks; a test refuses any new `Task.detached` in the engine sources. Found through CI: on the 3-core runner the suite parked every pool thread for half a minute at a time, so a different set of unrelated tests timed out each run (nine 120 s limits fired together at 151 s, their watchdog being a pool task too). Tests that block on purpose run under a new `.offCooperativePool` trait. With the pool free the suite runs in about 13 s instead of 72, and that exposed tests that had leaned on the old pace: three read a transient state against a finite bound, two measured process-wide memory beside parallel suites, one took 150 ms of quiet for a parked producer (`SoftwarePacketReadAhead` now says so itself), and five suites that each clear the process-wide prewarm store now run serialized against each other. `LIBDISPATCH_COOPERATIVE_POOL_STRICT=1` (a one-thread pool) reproduces the CI failure on any Mac: 26 issues across 470 s before, and CI now runs the suite that way as well.
-- **A remote disc image reports the bytes it pulls from the origin (#719).** `LiveTelemetry.demuxerBytesFetched` read 0 for every custom-reader source, so a disc image played over HTTP showed no `origin` bytes and, on the software path, no `networkThroughputMbps`, while `HTTPDiscIOReader` pulled the title. The engine's own disc reader now counts the response bodies it receives and the extent map passes the count through; a host's own `IOReader` still reports 0. Measured on a 49.5 GB Blu-ray ISO served over HTTP: 0.0 MB across a 15 s `aetherctl play` before, 107.5 MB rising to 367.5 MB over 25 s after. Contributed by yipengfei329.
+- **A remote disc image reports the bytes it pulls from the origin (#719).** `LiveTelemetry.demuxerBytesFetched` read 0 for every custom-reader source, so a disc image played over HTTP showed no `origin` bytes and, on the software path, no `networkThroughputMbps`, while `HTTPDiscIOReader` pulled the title. The engine's own disc reader now counts the response bodies it receives and the extent map passes the count through; a host's own `IOReader` still reports 0. Measured on a 49.5 GB Blu-ray ISO served over HTTP: 0.0 MB across a 15 s `daxctl play` before, 107.5 MB rising to 367.5 MB over 25 s after. Contributed by yipengfei329.
 
 ## [7.31.1] - 2026-10-08
 
 ### Fixed
 
-- **HEVC declared as private PES takes the #268 VOD ingest (#718).** The carriage probe only read PMT `stream_type 0x24` as HEVC, so a finite HEVC-in-MPEG-TS HLS VOD that declares its video as `stream_type 0x06` plus `registration_descriptor("HEVC")` stayed on the native route, where AVFoundation builds no video track (`0x0` dimensions). That form now counts as HEVC when the registration descriptor is well formed; a truncated descriptor or ES_info loop is not evidence, and the registration never reinterprets another stream type. Checked with aetherctl on a twin of the offset fixture that differs only in the PMT stream type: before, no displayable frame; after, the ingest route with seeks to 90 s and 30 s landing like the `0x24` original. Reported by qoli.
+- **HEVC declared as private PES takes the #268 VOD ingest (#718).** The carriage probe only read PMT `stream_type 0x24` as HEVC, so a finite HEVC-in-MPEG-TS HLS VOD that declares its video as `stream_type 0x06` plus `registration_descriptor("HEVC")` stayed on the native route, where AVFoundation builds no video track (`0x0` dimensions). That form now counts as HEVC when the registration descriptor is well formed; a truncated descriptor or ES_info loop is not evidence, and the registration never reinterprets another stream type. Checked with daxctl on a twin of the offset fixture that differs only in the PMT stream type: before, no displayable frame; after, the ingest route with seeks to 90 s and 30 s landing like the `0x24` original. Reported by qoli.
 
 ## [7.31.0] - 2026-10-08
 
@@ -4141,7 +4141,7 @@ third-party patent licensing; integrators who enable them are responsible for th
 ### Added
 
 - **An audio-track switch holds the picture instead of flashing black.** Every switch rebuilds the session, and every rebuild showed black until the new pipeline's first frame. The outgoing frame is now read and laid over the video until then. Native path: #711 keeps the old item mounted while the source reopens, but `replaceCurrentItem` still blanks the player layer until the new item decodes, so the frame is read from the paused item through an `AVPlayerItemVideoOutput` (about 20 ms paused). Software path: the rebuild replaces host and layer, and the old host's `stop()` flushed its layer for the whole startup of the new one; the frame is read back from the renderer (`displayedPixelBuffer`, or the newest frame enqueued). Dolby Vision with a displayable base layer (8.x, 10.1+) holds that base layer as HDR. Profile 5 and AV1 Profile 10 have none, so their frame is decoded from the resident segment through the RPU reshaping the scrub stills already use, frame-accurately and 960 wide (measured on an M1 Pro, Profile 5 UHD: 1.53 s at 1920 wide, 0.40 s at 960, the reshaping runs per pixel on the CPU); the switch waits up to 3 s for it with the outgoing picture paused. Nothing is held in PiP or on external playback. Verified on an Apple TV 4K for native H.264; the software path and Dolby Vision are covered by tests, Profile 5 and 8.1 against Dolby's own clips.
-- **`AetherStillView`, `bindStillView(_:)`, `unbindStillView(_:)`** for a host that renders the native path through AVKit rather than `AetherPlayerView` and so gave the engine no surface to hold the picture on. Transparent and input-free; place it above the video and below the host's chrome (for instance at the top of `AVPlayerViewController.contentOverlayView`) and set its `videoGravity` to the host player's fill.
+- **`DaxStillView`, `bindStillView(_:)`, `unbindStillView(_:)`** for a host that renders the native path through AVKit rather than `DaxPlayerView` and so gave the engine no surface to hold the picture on. Transparent and input-free; place it above the video and below the host's chrome (for instance at the top of `AVPlayerViewController.contentOverlayView`) and set its `videoGravity` to the host player's fill.
 - **`setSoftwareSubtitleDelay(_:)` and `softwareSubtitleDelaySeconds` (#709).** A media-time offset for both subtitle channels composited into software PiP frames, persistent across loads, taking effect on the next frame without a seek or a clock change. Native renditions, native PiP and AirPlay are not shifted. Contributed by yucelokan.
 - **`needsForegroundVideoRestore` (#710).** True once background policy has actually released the video item, so a host restores through `reloadAtCurrentPosition(applying:)` before playing instead of inferring a teardown from `state` and `playbackBackend`. Contributed by yucelokan.
 
@@ -4162,13 +4162,13 @@ third-party patent licensing; integrators who enable them are responsible for th
 
 ### Changed
 
-- **A bounded live start on a source the engine cuts itself no longer waits a second grace (#686).** AVPlayer opens with two plain `/media.m3u8` requests, and on raw MPEG-TS under `.fastZap` each one waited out the bounded-start grace; #684's first-serve latch spared only ingest sessions. It now covers engine-cut sources too, the behaviour 7.26.3 put behind `AETHER_FIRST_SERVE_LATCH_ALL=1`. Measured by cmcpherson274 on an Apple TV 4K (1080p59.94 H.264 + AAC, 1.001 s segments, three runs per cell): every bounded start reached its picture 1.003 to 1.039 s sooner, the session sat 0.5 to 1.5 s nearer the edge after 60 s, and 18 latched launches logged no stall, `-16832` or `-12888`. Rebuilds from a backlog served a full cushion either way. `AETHER_FIRST_SERVE_LATCH_ALL=0` restores the old gate. No API change.
+- **A bounded live start on a source the engine cuts itself no longer waits a second grace (#686).** AVPlayer opens with two plain `/media.m3u8` requests, and on raw MPEG-TS under `.fastZap` each one waited out the bounded-start grace; #684's first-serve latch spared only ingest sessions. It now covers engine-cut sources too, the behaviour 7.26.3 put behind `DAX_FIRST_SERVE_LATCH_ALL=1`. Measured by cmcpherson274 on an Apple TV 4K (1080p59.94 H.264 + AAC, 1.001 s segments, three runs per cell): every bounded start reached its picture 1.003 to 1.039 s sooner, the session sat 0.5 to 1.5 s nearer the edge after 60 s, and 18 latched launches logged no stall, `-16832` or `-12888`. Rebuilds from a backlog served a full cushion either way. `DAX_FIRST_SERVE_LATCH_ALL=0` restores the old gate. No API change.
 
 ## [7.28.1] - 2026-10-06
 
 ### Fixed
 
-- **`[SWDiag]` reports `aLead` on live DVR sessions as well (#395).** 7.27.2 added the marker to the combined demux loop only. A live session loaded with `dvrWindowSeconds` feeds its audio from the ring pump, which never wrote it, so its line still read `aLead=-` throughout. The line now reads the pump's own fed PTS there, the value the pump paces on. Measured with `aetherctl dvr --path sw`: `aLead=-` before, `aLead=4.00`, `3.12`, `2.12` after. Diagnostic only, pacing unchanged, no API change.
+- **`[SWDiag]` reports `aLead` on live DVR sessions as well (#395).** 7.27.2 added the marker to the combined demux loop only. A live session loaded with `dvrWindowSeconds` feeds its audio from the ring pump, which never wrote it, so its line still read `aLead=-` throughout. The line now reads the pump's own fed PTS there, the value the pump paces on. Measured with `daxctl dvr --path sw`: `aLead=-` before, `aLead=4.00`, `3.12`, `2.12` after. Diagnostic only, pacing unchanged, no API change.
 - **HEVC with a parameter-set change mid-title keeps its picture.** On an Annex-B HEVC source (Blu-ray M2TS, broadcast TS) movenc converted the samples itself and, under the `hvc1` sample entry, dropped every in-band VPS/SPS/PPS, so a stream that sends a new PPS mid-title had every later slice decoded against the stale one: sound continued over a frozen or black picture. The session muxer now gets a length-prefixed record and converts the samples itself with their parameter sets kept, the shape a Matroska remux of the same stream already had; `init.mp4` and `CODECS` are unchanged. The I-frame rendition muxer takes the same path. Measured on a fixture whose PPS changes at 20 s: 463 presented frames in 42 s before (none after the change), 936 after. Diagnosed by yipengfei329 (#703).
 - **A keyframe index that stops minutes before the end is no longer trusted.** A partial scan (an MKV whose Cues are missing or point past EOF) passed both the gap and the coverage check, and the keyframe planner then cut a final segment from the last scanned keyframe to the end of the title, which the producer can never finish. The index now also has to reach within 60 s of the source duration, otherwise the session takes the uniform plan. Diagnosed by yipengfei329 (#703).
 
@@ -4176,7 +4176,7 @@ third-party patent licensing; integrators who enable them are responsible for th
 
 ### Added
 
-- **HDR Vivid (CUVA) detection in the opt-in probe (#699).** `ProbeDetail.hdrVivid` scans HEVC packets for the CUVA T/UWA 005.1 T.35 SEI and sets the new `SourceProbe.carriesHDRVividMetadata`. It runs in the same packet pass as `.hdr10Plus` and under the same `HDR10PlusDetectionOptions` budget; asking for both still opens one connection, and a cap that ends the pass after one of the two was confirmed keeps that confirmation. libavcodec's CUVA parser is internal, so `HDRVividMetadataScan` walks the body with the same field widths and only counts a complete message with a defined `system_start_code` and zero bits after its last field. `videoFormat` does not move (Vivid rides an HLG or PQ base, which stays the label), and playback is unchanged: the SEI is stream-copied as before and no Apple platform applies it. `aetherctl probe --detect-hdr-vivid` prints the finding, and `Scripts/make-hdr10plus-fixture.py --vivid` builds a fixture ffprobe parses as Vivid. Requested by ijuniorfu.
+- **HDR Vivid (CUVA) detection in the opt-in probe (#699).** `ProbeDetail.hdrVivid` scans HEVC packets for the CUVA T/UWA 005.1 T.35 SEI and sets the new `SourceProbe.carriesHDRVividMetadata`. It runs in the same packet pass as `.hdr10Plus` and under the same `HDR10PlusDetectionOptions` budget; asking for both still opens one connection, and a cap that ends the pass after one of the two was confirmed keeps that confirmation. libavcodec's CUVA parser is internal, so `HDRVividMetadataScan` walks the body with the same field widths and only counts a complete message with a defined `system_start_code` and zero bits after its last field. `videoFormat` does not move (Vivid rides an HLG or PQ base, which stays the label), and playback is unchanged: the SEI is stream-copied as before and no Apple platform applies it. `daxctl probe --detect-hdr-vivid` prints the finding, and `Scripts/make-hdr10plus-fixture.py --vivid` builds a fixture ffprobe parses as Vivid. Requested by ijuniorfu.
 
 ## [7.27.3] - 2026-10-05
 
@@ -4188,7 +4188,7 @@ third-party patent licensing; integrators who enable them are responsible for th
 
 ### Added
 
-- **The software path names its audio route, its audio lead on live, and its renderer state (#395).** A live software session that was silent on an AirPlay 2 receiver and audible over HDMI logged the same on both. The software host now writes `[SoftwarePlaybackHost] audioRoute ...` at session start with the route's output latency (same fields as the native host's line), the engine writes `[AetherEngine] audioRoute changed reason=N ...` on every route change once per process, `[SWDiag]` reports `aLead` on live sessions too (diagnostic marker only, pacing unchanged), and it carries `aRend=status/sufficient/error` for the audio renderer, whose error was only logged in DEBUG builds before. No API change.
+- **The software path names its audio route, its audio lead on live, and its renderer state (#395).** A live software session that was silent on an AirPlay 2 receiver and audible over HDMI logged the same on both. The software host now writes `[SoftwarePlaybackHost] audioRoute ...` at session start with the route's output latency (same fields as the native host's line), the engine writes `[DaxEngine] audioRoute changed reason=N ...` on every route change once per process, `[SWDiag]` reports `aLead` on live sessions too (diagnostic marker only, pacing unchanged), and it carries `aRend=status/sufficient/error` for the audio renderer, whose error was only logged in DEBUG builds before. No API change.
 
 ### Fixed
 
@@ -4214,7 +4214,7 @@ third-party patent licensing; integrators who enable them are responsible for th
 
 ### Added
 
-- **A measurement arm for the first-serve latch on engine-cut sources (#686).** On raw MPEG-TS under `.fastZap` a bounded start held AVPlayer's second plain `/media.m3u8` request for a second grace (1.0 to 1.4 s on the reporter's Apple TV). `AETHER_FIRST_SERVE_LATCH_ALL=1` applies #684's latch to those sources too; read once per process, off by default, so default behaviour is unchanged. Both arms now log how long that second request waited (`repeat live manifest request held Xs`), which was silent before. No API change.
+- **A measurement arm for the first-serve latch on engine-cut sources (#686).** On raw MPEG-TS under `.fastZap` a bounded start held AVPlayer's second plain `/media.m3u8` request for a second grace (1.0 to 1.4 s on the reporter's Apple TV). `DAX_FIRST_SERVE_LATCH_ALL=1` applies #684's latch to those sources too; read once per process, off by default, so default behaviour is unchanged. Both arms now log how long that second request waited (`repeat live manifest request held Xs`), which was silent before. No API change.
 
 ## [7.26.2] - 2026-10-03
 
@@ -4258,7 +4258,7 @@ third-party patent licensing; integrators who enable them are responsible for th
 ### Added
 
 - **Each native live item says what it started on (#684):** `#684 item #N starts at its own Xs: segment K + Ys, whose picture opens at ... and whose sound runs ...`, and every `live seg-N finalized` line carries `sound=first..last`. The audio route line adds the route's output latency.
-- **`aetherctl play --served-url`** prints the loopback URL of each native item, and **`Scripts/hls-burst-origin.py`** is a live HLS origin whose delivery rhythm is scripted (jitter cycle, outage, window depth, mixed and inflated EXTINF, shared link rate).
+- **`daxctl play --served-url`** prints the loopback URL of each native item, and **`Scripts/hls-burst-origin.py`** is a live HLS origin whose delivery rhythm is scripted (jitter cycle, outage, window depth, mixed and inflated EXTINF, shared link rate).
 
 ### Changed
 
@@ -4278,8 +4278,8 @@ third-party patent licensing; integrators who enable them are responsible for th
 
 - **Several engines in one process share the audio session, its channel preference, the panel and Now Playing correctly (Sodalite#175, #681).** Measured with two live tiles on an Apple TV: every stop that released the session paused the OTHER engine within 10 ms, picture frozen, 4 of 4. An internal coordinator now tracks which engines are active (join on `load()`, leave on `stop()`): the session is released only by the last engine out and only when a release is owed in that round, the preferred output channel count is the widest playing source, display-criteria resets (on stop and the two load-time clears) wait for the last engine, and activation and release run on one process-wide queue (AE#538 ordering across engines). Owners are held weakly, so an engine released without `stop()` cannot pin the session. A host with one engine sees no change. See `docs/api.md`, "Running several engines at once".
 - **`LoadOptions.sharedOutputRole`** (`SharedOutputRole.primary` default, `.secondary`). A secondary never writes display criteria, skips the play-gate wait for a criteria write nobody will make, and never claims Now Playing, on the video and the audio-only path. Identity field.
-- **`AetherEngine.logTag`**: a short instance name carried by the `[SharedOutput]` lines and a `[AetherEngine:<tag>] state=` line per transition. Set it before `load()`.
-- **`aetherctl play` checks the served `.vtt` against the window its playlist declares (#680):** segments are picked at the playhead by walking EXTINF, `MISPLACED=N` names cues outside their segment's window, and an empty served `.vtt` is now a visible log line.
+- **`DaxEngine.logTag`**: a short instance name carried by the `[SharedOutput]` lines and a `[DaxEngine:<tag>] state=` line per transition. Set it before `load()`.
+- **`daxctl play` checks the served `.vtt` against the window its playlist declares (#680):** segments are picked at the playhead by walking EXTINF, `MISPLACED=N` names cues outside their segment's window, and an empty served `.vtt` is now a visible log line.
 
 ## [7.24.0] - 2026-09-30
 
@@ -4340,7 +4340,7 @@ Second full audit of the engine (2026-09-29, against 7.22.2): about 107 verified
 - **The local server's session token no longer appears in the log** (audit SUB-107). Request lines, `load url=` and `asset.url=` used to hand a live LAN capability to anyone reading a shared log.
 - **A LAN peer without the session token can no longer flood or forge the log** (audit NET-111). Its lines are throttled with a tally, and its request text is logged with control characters escaped.
 - **The first-request header dump prints header names, not values** (audit Vcred-102). On the stand-in route AVPlayer sends the host's credentials to the loopback server too.
-- **aetherctl banners print the redacted source URL** (audit OPS-106). New public `EngineLog.redacted(_:)` returns a line exactly as the log handler would receive it.
+- **daxctl banners print the redacted source URL** (audit OPS-106). New public `EngineLog.redacted(_:)` returns a line exactly as the log handler would receive it.
 - **The local server's exposure is documented accurately.** `SECURITY.md`, `architecture.md` and `cli.md` no longer say it is loopback-only: it binds all interfaces for AirPlay behind a per-session 128-bit path token, a 32-connection cap (24 for non-loopback peers) and a 10 s head deadline. `docs/api.md` also states that on the native bypass AVFoundation sends `LoadOptions.httpHeaders` to every host and redirect target (audit OPS-102, Vcred-104).
 - **The bridge memory telemetry no longer reads freed FFmpeg contexts** (audit DEC-104). `liveBytes` and `fifoSampleCount` read a snapshot published under the bridge lock, instead of calling `swr_get_delay` on a resampler or encoder that feed or restart may have just freed.
 - **A crafted Blu-ray or DVD image can no longer stall or exhaust memory during disc recognition** (audit NET-103). Playlists are capped at 999 PlayItems, at most 4000 `.mpls` entries and 32 MiB of playlist data are read, retained PlayItems are budgeted, and a title is cut at 65 536 extents. Clips and IFOs are found through one name index instead of a scan per item, and a DVD only groups title sets 1 to 99.
@@ -4355,7 +4355,7 @@ Second full audit of the engine (2026-09-29, against 7.22.2): about 107 verified
 - **`dvrWindowSeconds: .infinity` no longer crashes the first live manifest request.** The window is clamped to a day inside the live window sizing (audit SEG-107).
 - **A non-finite or absurd audio sample rate on the remote-HLS bypass reads as 0 instead of crashing at readyToPlay** (audit NAT-106).
 - **ASS `\pos(nan,nan)` or `PlayResX: inf` no longer publish a NaN placement.** The cue falls back to its alignment (audit SUB-112).
-- **aetherctl rejects huge or negative numeric flags with exit 64, and `pktdump` survives overflowing dts deltas** (audit OPS-110, SUB-112).
+- **daxctl rejects huge or negative numeric flags with exit 64, and `pktdump` survives overflowing dts deltas** (audit OPS-110, SUB-112).
 - **Going to the background during a load no longer makes `load()` throw `CancellationError`** (audit LIF-101, LIF-105). The teardown owed since `didEnterBackground` ran when the native load passed item readiness, seconds before it returned, so the host read a supersede and left its spinner up without a start report. It now runs after `load()` returns. A PiP window closed in the background during a load or seek is torn down once it settles, instead of never.
 - **An audio-track switch on a paused session stays paused** (audit LIF-102). The same goes for every custom-source `reloadAtCurrentPosition` (audio-delay nudge, option correction), including a mount with `autoplay = false`.
 - **An audio or disc-title switch after a media services reset builds a fresh AVPlayer** (audit LIF-104).
@@ -4363,16 +4363,16 @@ Second full audit of the engine (2026-09-29, against 7.22.2): about 107 verified
 - **Cancelled or superseded loads stop waiting on a display mode switch at the next tick, and the #667 wait and the play gate share one 6 s cap** (audit LIF-106, DEC-105).
 - **An in-place item swap releases its clock hold only on the fresh item's own playback** (audit NAT-103).
 - **A load superseded during its Dolby Vision RPU audit no longer writes its geometry over its successor's** (audit LIF-107).
-- **A live channel the engine reconnects keeps playing instead of freezing on its last segment** (audit HLS-101). Only the session's first producer reported its segments to the playlist. A live reopen, a muxer-failure rebuild or the AE#222 rebuild cut new segments that the playlist never listed, so AVPlayer froze after "live reopen succeeded" until the host retuned (Sodalite) or the viewer acted (AetherPlayer). Every producer the session builds now reports into the playlist.
+- **A live channel the engine reconnects keeps playing instead of freezing on its last segment** (audit HLS-101). Only the session's first producer reported its segments to the playlist. A live reopen, a muxer-failure rebuild or the AE#222 rebuild cut new segments that the playlist never listed, so AVPlayer froze after "live reopen succeeded" until the host retuned (Sodalite) or the viewer acted (the reference player). Every producer the session builds now reports into the playlist.
 - **A rate-limited source's delayed revive no longer drags a recovered session back to where it failed** (audit HLS-104). The #377 revive waited 3 to 45 s and then re-anchored whichever producer was running, usually the working one a seek or segment request had already put in. It now runs only while its dead producer is still installed and the session is unchanged.
 - **A seek that re-cuts a keyframe drought keeps the clock and captions on the picture when the re-cut opens late** (audit HLS-105). If the AE#412 re-cut took longer than the seek's 2 s wait, its mark was dropped and its backoff went into the published axis, up to one GOP off until the AE#418 reconcile. The mark now belongs to the restart that performs it.
 - **A seek burst no longer leaves a stale timeline entry or a truncated segment behind** (audit SEG-104). A producer replaced while a read was in flight could still record its gate-open epoch, or adopt its half-written segment when the aborted read came back as end of file, so a later backward seek hit a short segment. Replaced producers are now ignored, and a stopped pump drops the read it had in flight.
 - **A sequential archive with bridged audio plays to its real end** (audit SEG-103). When the last GOP crossed the last plan boundary, the audio tail flushed at end of file opened a segment the video never reached, and ENDLIST landed one segment early. The flush now follows the video cutter like the rest of the audio.
 - **A damaged keyframe at a seek or restart point is repaired like the same frame played through** (audit BIT-104). The framing verdict that lets the AE#561 sanitizer cut an overlong NAL length reset with every muxer, so the sample a restart landed on reached movenc uncut and failed with `-19602` on every retry. The verdict is now kept for the whole session.
 - **Manual DMG runs build the tag they upload to.** `release-dmg.yml` dispatched by hand checked out the dispatching branch and then signed, notarized and `--clobber`-uploaded it under the tag's name; the checkout is now pinned to the tag and the log names the built commit (audit OPS-101).
-- **`aetherctl dovitest` reads Annex-B sources and fails loudly.** The probe resolves the NAL framing once and uses it for the converter and the writer, so a disc remux is no longer reported as converted while writing one bogus NAL per packet. A full disk or a read error now ends the run with an error instead of an abort or a silent EOF, and the output is opened without following symlinks (audit BIT-106).
-- **`aetherctl` no longer leaves a new debug directory per run.** Debug artefacts go to one private per-user directory that the next run overwrites, and `dovitest` takes `--out` (audit OPS-107).
-- **`aetherctl seektest` and `smbtest` can fail.** `seektest` reads its counters under the log lock and exits 1 when a probe prints FAIL or a wedge is left unrecovered. `smbtest`'s random-seek check compares against the bytes the sequential pass saw and no longer passes when reads fail (audit OPS-104, OPS-105).
+- **`daxctl dovitest` reads Annex-B sources and fails loudly.** The probe resolves the NAL framing once and uses it for the converter and the writer, so a disc remux is no longer reported as converted while writing one bogus NAL per packet. A full disk or a read error now ends the run with an error instead of an abort or a silent EOF, and the output is opened without following symlinks (audit BIT-106).
+- **`daxctl` no longer leaves a new debug directory per run.** Debug artefacts go to one private per-user directory that the next run overwrites, and `dovitest` takes `--out` (audit OPS-107).
+- **`daxctl seektest` and `smbtest` can fail.** `seektest` reads its counters under the log lock and exits 1 when a probe prints FAIL or a wedge is left unrecovered. `smbtest`'s random-seek check compares against the bytes the sequential pass saw and no longer passes when reads fail (audit OPS-104, OPS-105).
 - **The demo DMG drops two hardened-runtime exceptions.** `disable-library-validation` and `allow-unsigned-executable-memory` are gone from the notarized demo, effective at the next release build (audit OPS-112).
 - **Audio-only files and radio streams whose timestamps start late play instead of staying silent** (audit DEC-102). The audio-only host anchored its clock at the load position and ignored the first sample, so a source starting an hour in (an Ogg Icecast stream, a mid-broadcast audio TS) stamped every buffer far ahead of a clock at 0. It now anchors at the first sample, publishes position relative to it, and seeks on the source axis.
 - **Dolby Vision Profile 5 scrub thumbnails lose the green and magenta cast again** (audit BIT-102). The cache-backed still path took VideoToolbox for every title, and its P010 output skips the Dolby Vision converter. No-base-layer Dolby Vision (P5, AV1 P10.0) stays on software for stills.
@@ -4481,7 +4481,7 @@ Second full audit of the engine (2026-09-29, against 7.22.2): about 107 verified
   was displayed from ("P010 (x420)"), republished on change; it is nil on the native routes, where
   AVPlayer decodes and no frame passes through the engine. `TrackInfo` gains `sampleRate`,
   `bitsPerSample`, `sampleFormat`, `channelLayout` and `profile`, the last being where DTS:X and
-  TrueHD Atmos show up. `aetherctl probe` and `aetherctl play` print all of it.
+  TrueHD Atmos show up. `daxctl probe` and `daxctl play` print all of it.
 
 ## [7.20.1] - 2026-09-27
 
@@ -4492,7 +4492,7 @@ Second full audit of the engine (2026-09-29, against 7.22.2): about 107 verified
   `.playing`; the next load replayed that on subscribe, treated the transport as already rolled, and
   let its own pre-roll `.paused` through as a real pause (`loading, playing, paused, playing` within a
   millisecond). A host raising its transport on an external pause showed it over every
-  auto-advanced episode. `aetherctl play --host-calls reloadnext` reproduces the seam (#661).
+  auto-advanced episode. `daxctl play --host-calls reloadnext` reproduces the seam (#661).
 
 ## [7.20.0] - 2026-09-27
 
@@ -4556,7 +4556,7 @@ Second full audit of the engine (2026-09-29, against 7.22.2): about 107 verified
 ### Added
 
 - **`SoftwareDecodeProbeResult.firstFrameColor`**: the colour tags the first picture reaches the
-  display layer with, as `primaries / transfer / matrix`. Printed by `aetherctl swdecode`.
+  display layer with, as `primaries / transfer / matrix`. Printed by `daxctl swdecode`.
 
 ## [7.18.2] - 2026-09-26
 
@@ -4587,7 +4587,7 @@ Second full audit of the engine (2026-09-29, against 7.22.2): about 107 verified
 
 ### Changed
 
-- **A remote disc image adopts a warm (#647).** `AetherEngine.prewarm` on an `.iso` / `.img` /
+- **A remote disc image adopts a warm (#647).** `DaxEngine.prewarm` on an `.iso` / `.img` /
   `.udf` URL was fetched and then never used: the disc reader kept its own buffer, probed the size
   with `bytes=0-0` and fetched the head again, and the warm stayed in the store. The disc reader now
   takes the size from the warm, serves the disc structure and the title's opening extents out of it,
@@ -4689,7 +4689,7 @@ Second full audit of the engine (2026-09-29, against 7.22.2): about 107 verified
   parse, and the sidecar playlist fetch is size-capped (audit NET-3, NET-4, NET-5, NET-11, NAT-1,
   NAT-5).
 - **SECURITY.md names the current supported release line** instead of 2.1.x, CI pins third-party
-  GitHub Actions to commit SHAs with Dependabot proposing updates, and aetherctl writes its debug
+  GitHub Actions to commit SHAs with Dependabot proposing updates, and daxctl writes its debug
   files into a private per-run temporary directory instead of fixed names in `/tmp` (audit OPS-1,
   OPS-2, OPS-3).
 - **The HDR10+ and Atmos probes no longer read a crafted file to its end.** Blocks of the streams
@@ -4820,7 +4820,7 @@ Second full audit of the engine (2026-09-29, against 7.22.2): about 107 verified
   took the display two minutes later, the item died with -11868, and the recovery started the
   title and dismissed the screensaver. Both now resume only when the host's durable intent (#122),
   which the in-place swap keeps, says the viewer was playing; a playing viewer is resumed as before.
-  `aetherctl play --host-calls pausereload,playreload,extplayreload` drills it headless: before,
+  `daxctl play --host-calls pausereload,playreload,extplayreload` drills it headless: before,
   a paused session came back from a forced stage-2 reload at `+7.20 s, state=playing`; after, it
   holds at `+0.00 s, state=paused`, and a session resumed past the engine through AVKit still
   comes back playing.
@@ -4888,10 +4888,10 @@ Second full audit of the engine (2026-09-29, against 7.22.2): about 107 verified
   clock still read zero and a correction in that window rebuilt the session at its head. A
   playable session whose clock reads exactly the reset zero now answers with the parked position;
   an accepted seek retires it, so a genuine seek to 0 is never overridden.
-- **`aetherctl` builds in Release again (AE#610).** The stallclock drill called two DEBUG-only test
+- **`daxctl` builds in Release again (AE#610).** The stallclock drill called two DEBUG-only test
   hooks unguarded, so `swift build -c release` failed from 7.6.0 through 7.15.0. The library
   products were never affected. A Release binary now reports that the drill needs a DEBUG build,
-  and CI builds `aetherctl` in Release.
+  and CI builds `daxctl` in Release.
 
 ## [7.15.0] - 2026-09-23
 
@@ -4974,7 +4974,7 @@ Second full audit of the engine (2026-09-29, against 7.22.2): about 107 verified
 - **A harness arm for sources whose timestamps do not start at zero**, so an axis run can be read on
   offset media (AE#534).
 - **A measurement arm that prices `fastZap`'s bounded start against the holdback**, behind
-  `AETHER_BOUNDED_START_FLOOR`. The policy is unchanged: the floor costs one more segment minus the
+  `DAX_BOUNDED_START_FLOOR`. The policy is unchanged: the floor costs one more segment minus the
   grace, and the harm it would buy is not demonstrable on a harness whose client joins at the head
   of the window (AE#594).
 
@@ -5109,7 +5109,7 @@ Second full audit of the engine (2026-09-29, against 7.22.2): about 107 verified
 
 ### Added
 
-- **A probe can identify HDR10+ before playback.** `AetherEngine.probe(url:detecting:)` takes a
+- **A probe can identify HDR10+ before playback.** `DaxEngine.probe(url:detecting:)` takes a
   `ProbeDetail` option set and runs the opt-in passes it names over one open handle: `.hdr10Plus`
   scans demuxed video packets for ST 2094-40 carriage, `.atmos` is the bounded E-AC-3 JOC decode
   that `probeDetectingAtmos` already ran (which stays, as a spelling of `detecting: .atmos`). Asking
@@ -5120,7 +5120,7 @@ Second full audit of the engine (2026-09-29, against 7.22.2): about 107 verified
   (only `hevcdec` surfaces it, post-decode), and Matroska's `AV_PKT_DATA_DYNAMIC_HDR10_PLUS` side
   data is read as the second carriage. Bounded by `HDR10PlusDetectionOptions` (32 packets, 16 MiB,
   2 s) and additive: a cap leaves the base probe's answer exactly where it was, and a negative means
-  "not seen inside the budget", never "proven absent". `aetherctl probe` gained
+  "not seen inside the budget", never "proven absent". `daxctl probe` gained
   `--detect-hdr10plus` and `--detect-atmos`. Suggested by Geordie.
 
 ### Fixed
@@ -5283,7 +5283,7 @@ Second full audit of the engine (2026-09-29, against 7.22.2): about 107 verified
   follows the source rather than the playhead, so pause and DVR scrubbing do not interrupt it, and
   a source reset ends it cleanly instead of writing past a seam. `nativeRemoteHLS`
   (`.remoteBypass`) cannot record and throws `.unsupportedRoute`: AVFoundation holds the source
-  connection there and the engine never sees a byte. `aetherctl play --record <path>` drives it.
+  connection there and the engine never sees a byte. `daxctl play --record <path>` drives it.
 
 
 ## [7.7.1] - 2026-09-19
@@ -5322,7 +5322,7 @@ Second full audit of the engine (2026-09-29, against 7.22.2): about 107 verified
 - **A source can be warmed before anything asks to play it.** The engine cached VOD bytes well once
   a session existed and not at all before one, so every open started cold, and a cold open is two to
   three sequential round trips before the first sample read on a non-fast-start MP4 (#281).
-  `AetherEngine.prewarm(url:httpHeaders:byteBudget:)` fetches the opening bytes of a source the
+  `DaxEngine.prewarm(url:httpHeaders:byteBudget:)` fetches the opening bytes of a source the
   engine is not playing; the next `load()` of that exact URL adopts them, serves its parse reads out
   of RAM, takes the size with the bytes instead of probing for it, and starts its data connection at
   the warm frontier rather than at byte zero. Nothing waits on a first byte. Static and off the main
@@ -5330,7 +5330,7 @@ Second full audit of the engine (2026-09-29, against 7.22.2): about 107 verified
   origin, the bytes live in memory only until they are used and are dropped under memory pressure,
   and the headers are part of the key: an origin that varies on Referer or Authorization answers a
   different body under one URL, so a warm fetched with other headers is not adopted. Not applicable
-  to `nativeRemoteHLS`, where AVPlayer issues the requests. `aetherctl play --prewarm` measures it,
+  to `nativeRemoteHLS`, where AVPlayer issues the requests. `daxctl play --prewarm` measures it,
   and it has to be measured against a real origin: on loopback the round trip it removes costs
   nothing to begin with. (#551)
 
@@ -5364,7 +5364,7 @@ Second full audit of the engine (2026-09-29, against 7.22.2): about 107 verified
   resume, an un-anchored clock is still never rate-changed, and a clock stopped by nothing on this side
   is re-anchored where it stands. `[SWDiag]` now carries the synchronizer rate, because a stopped clock
   and a running one whose timebase stalled under a deactivated session are the same `dclk=0.00` and two
-  different defects. ([#549](https://github.com/superuser404notfound/AetherEngine/issues/549))
+  different defects. (#549 (upstream issue #549))
 
 - **Only the native backend claims to hand a picture to an external screen.** External playback is an
   AVPlayer feature and the wireless half of it is this engine serving its loopback to the receiver, so a
@@ -5373,7 +5373,7 @@ Second full audit of the engine (2026-09-29, against 7.22.2): about 107 verified
   alone, so such a session announced an external screen and latched the first-frame promise on it while
   the picture was still on the phone. The property asks the backend first, and the routing line says what
   a wireless route means on that backend, which is the sentence the person hearing a film they cannot see
-  needs. ([#550](https://github.com/superuser404notfound/AetherEngine/issues/550))
+  needs. (#550 (upstream issue #550))
 
 - **The cue prewarm no longer runs where a seek is a linear read.** It seeks into the middle of the file
   so libavformat loads the container index, priced as a byte-range read plus a seek that fails fast where
@@ -5382,7 +5382,7 @@ Second full audit of the engine (2026-09-29, against 7.22.2): about 107 verified
   2.5 s having read the entire 30.9 MB file, the single unranged GET was spent, and the session died on
   `VOD pump reached eof without producing anything`. With it skipped the same source plans on uniform
   stride and plays. The planner already skipped its IRAP spacing scan two blocks below for this exact
-  reason. ([#550](https://github.com/superuser404notfound/AetherEngine/issues/550))
+  reason. (#550 (upstream issue #550))
 
 ### Added
 
@@ -5394,10 +5394,10 @@ Second full audit of the engine (2026-09-29, against 7.22.2): about 107 verified
   never in doubt. The readback runs after readiness, never selects anything, and compares the two tags
   through the engine's ISO-synonym table, because AVFoundation normalizes what it is handed (matroska
   "ger" reads back as "de") and a raw compare would flag every second German title:
-  `[AetherEngine] AE#458 audible readback: served=deu, master, options=1, resolved="German" (deu)`.
+  `[DaxEngine] AE#458 audible readback: served=deu, master, options=1, resolved="German" (deu)`.
   A declared rendition that comes back as no group names the consequence a viewer sees; a media-direct
   session with nothing declared reads `no audible group, as declared` and is not a finding.
-  ([#458](https://github.com/superuser404notfound/AetherEngine/issues/458))
+  (#458 (upstream issue #458))
 
 ## [7.5.0] - 2026-09-18
 
@@ -5414,7 +5414,7 @@ Second full audit of the engine (2026-09-29, against 7.22.2): about 107 verified
   rebuild lands inside that window, so it now routes from the table its load composed, the way it already
   routes from the load's panel readout (AE#541), and says so in the log when the two differ. What this
   does NOT reach is a process whose FIRST read falls in that window: there is nothing behind it to carry.
-  ([#535](https://github.com/superuser404notfound/AetherEngine/issues/535))
+  (#535 (upstream issue #535))
 
 ### Changed
 
@@ -5428,7 +5428,7 @@ Second full audit of the engine (2026-09-29, against 7.22.2): about 107 verified
   existing call sites are unchanged, and a correction whose every changed field is session-owned
   returns without any teardown at all, leaving the session exactly where a rebuild would have left
   it. `--reload-applying autoplay=true` prints the partition.
-  ([#464](https://github.com/superuser404notfound/AetherEngine/issues/464))
+  (#464 (upstream issue #464))
 
 ## [7.4.1] - 2026-09-18
 
@@ -5444,7 +5444,7 @@ Second full audit of the engine (2026-09-29, against 7.22.2): about 107 verified
   encoder that advertises no list keeps the source rate, which leaves `.lossless` FLAC bit-perfect at
   96 kHz. The resampler was already configured from the encoder's rate on every bridged packet, so
   the conversion costs nothing that was not being paid.
-  ([#548](https://github.com/superuser404notfound/AetherEngine/issues/548))
+  (#548 (upstream issue #548))
 
 ## [7.4.0] - 2026-09-18
 
@@ -5461,13 +5461,13 @@ Second full audit of the engine (2026-09-29, against 7.22.2): about 107 verified
   `SUPPLEMENTAL-CODECS="dav1.10.XX/db1p"` and `VIDEO-RANGE=PQ`, rather than a bare `dav1` that left a
   client which cannot read Dolby Vision with nothing to fall back to. Affects hosts with hardware AV1
   decode; on a device without it an AV1 Profile 10.0 source still fails fast rather than rendering
-  green. ([#547](https://github.com/superuser404notfound/AetherEngine/issues/547))
+  green. (#547 (upstream issue #547))
 
 ## [7.3.0] - 2026-09-18
 
 ### Added
 
-- **`AetherEngine.version`, the engine's own account of which release it is.** A host could not work
+- **`DaxEngine.version`, the engine's own account of which release it is.** A host could not work
   this out: SwiftPM resolves a package to a revision rather than to a tag, so an About panel or the
   header of a handed-over diagnostic log had nothing to read, and a report analysed without it got
   the engine version guessed from an older thread. The constant is pinned in the test suite to the
@@ -5489,7 +5489,7 @@ Second full audit of the engine (2026-09-29, against 7.22.2): about 107 verified
   moments. It drives a real `SoftwareVideoDecoder`, so an interlaced 704x480 SAR 10:11 broadcast frame comes
   back deinterlaced and 4:3 rather than combed and stretched. Hosts need no change: a caller already asking
   `liveScrubThumbnail` starts getting frames.
-- **`aetherctl play --host-calls still`** asks for a still at three aims and writes each to a PNG, so the
+- **`daxctl play --host-calls still`** asks for a still at three aims and writes each to a PNG, so the
   file is the verdict and not the hit count.
 
 ### Fixed
@@ -5498,7 +5498,7 @@ Second full audit of the engine (2026-09-29, against 7.22.2): about 107 verified
   right across a seek and wrong sixteen times a second: rebuilding it means a fresh Metal pipeline, a fresh
   full-resolution hwframes pool and an unconditional log line, and a host's diagnostic ring is 300 lines.
   The still path keeps the graph.
-- **`aetherctl dvr` paces its origin.** The matrix asserts liveness and built an unpaced fixture, so the
+- **`daxctl dvr` paces its origin.** The matrix asserts liveness and built an unpaced fixture, so the
   producer ran hundreds of segments ahead, `live window slid past the consumer` fired 1485 times in a run,
   and three of its five checks had been failing on `main` for as long as anyone had run it. None of it was
   playback: the same invariants against a paced origin pass.
@@ -5556,7 +5556,7 @@ Second full audit of the engine (2026-09-29, against 7.22.2): about 107 verified
 
 ### Added
 
-- **`AetherEngine.dolbyVisionConversion`** publishes the Dolby Vision profile rewrite applied to the served
+- **`DaxEngine.dolbyVisionConversion`** publishes the Dolby Vision profile rewrite applied to the served
   stream, a `DolbyVisionConversion?`. `.profile7ToProfile81` is a Profile 7 source on a display presenting
   Dolby Vision, which the engine has always served as Profile 8.1 without saying so anywhere but the
   manifest, so an info panel reading `sourceDVProfile` next to `videoFormat` could only print "Dolby Vision
@@ -5602,16 +5602,16 @@ Second full audit of the engine (2026-09-29, against 7.22.2): about 107 verified
 ### Fixed
 
 - **A surface remounted by identity keeps the engine's picture (AE#536).** The engine held one weak
-  reference to its bound view. A host that keys `AetherPlayerSurface` with `.id(...)` and keeps the
+  reference to its bound view. A host that keys `DaxPlayerSurface` with `.id(...)` and keeps the
   engine across the swap (a next-episode flow) gets the incoming view made and bound first, and SwiftUI
   then still updates the outgoing view on its way out, which rebinds to it through #188's rebind, before
   dismantling it. The engine was left bound to nothing, and the next `load()` built a layer that
   reported `isReadyForDisplay` with no superlayer and a zero frame: audio over a black picture,
   measured on an iPhone 16e, iOS 26.7. The engine now keeps every bound surface weakly in bind order
   and presents on the most recently bound one still alive, so when the presenting view is unbound or
-  released the layer moves to the next one. `AetherPlayerSurface` unbinds synchronously on dismantle
+  released the layer moves to the next one. `DaxPlayerSurface` unbinds synchronously on dismantle
   instead of detaching in a `Task`, and a view taken over by another engine drops out of the previous
-  engine's fallbacks. An `AetherPlayerView` now removes a previously hosted layer only while that
+  engine's fallbacks. An `DaxPlayerView` now removes a previously hosted layer only while that
   layer still sits in it, so a layer an engine has moved to another surface is not pulled back out.
   No public API changed.
 - **The renderer paths activate the audio session off the main actor (AE#538).**
@@ -5670,7 +5670,7 @@ Second full audit of the engine (2026-09-29, against 7.22.2): about 107 verified
 
 ### Added
 
-- `aetherctl live` prints `item=` (the item's own playhead) and `buf=` (how long the consumer can
+- `daxctl live` prints `item=` (the item's own playhead) and `buf=` (how long the consumer can
   keep playing out of what it holds) per tick. The freeze leg could only report the published
   session clock, which is item time plus a shift, so the depth an outage decision spends was not
   observable at all.
@@ -5749,7 +5749,7 @@ Second full audit of the engine (2026-09-29, against 7.22.2): about 107 verified
 - `LiveWindow.isAtEdge` is the settled verdict with hysteresis; `isWithinEdgeTolerance` is the
   instantaneous test the old name stood for. Both are internal.
 
-- `aetherctl live` gained `--origin-lead N`, how far ahead of the wall clock the paced origin is
+- `daxctl live` gained `--origin-lead N`, how far ahead of the wall clock the paced origin is
   allowed to run, which is the standing distance a raw live client ends up reading behind it. The
   built-in 2 s sits exactly on the old edge tolerance and hides both sides of it.
 
@@ -5943,7 +5943,7 @@ Second full audit of the engine (2026-09-29, against 7.22.2): about 107 verified
   `reloadAtCurrentPosition(applying:)`; it wins over `forceDolbyVisionOnNonDVDisplay`,
   and under it a Profile 5 record the VUI contradicts no longer refuses the software
   path (#176), whose decoder was presenting the base layer anyway.
-  `aetherctl serve | validate | segverify | play --dv-base-layer` and
+  `daxctl serve | validate | segverify | play --dv-base-layer` and
   `play --reload-applying dolby-vision=baseLayerOnly` drive it. Covered by
   `DolbyVisionBaseLayerTests`.
 - **A disc's tracks arrive with the languages the disc declares, so preferred-language
@@ -5960,7 +5960,7 @@ Second full audit of the engine (2026-09-29, against 7.22.2): about 107 verified
   the stream id the demuxer reports and applied in one place, so it reaches the published
   track lists, auto-selection and both playback backends together. Only an undetermined
   track is filled in; a language the container really declares stays authoritative.
-  `aetherctl disc-inspect` prints what a disc declares per title, so a disc whose tracks
+  `daxctl disc-inspect` prints what a disc declares per title, so a disc whose tracks
   stay undetermined can be told apart from a disc that declares nothing. Reported by
   bitxeno.
 
@@ -6018,7 +6018,7 @@ Second full audit of the engine (2026-09-29, against 7.22.2): about 107 verified
   deliberately does not: a scrub storm that fetches and renders nothing is the
   #35 / #79 wedge. The `PARK` line now carries the `stuck=` field this
   investigation had to reconstruct from target differences across log lines.
-  Found in a log attached to #496, not reported. A/B under `aetherctl seektest`
+  Found in a log attached to #496, not reported. A/B under `daxctl seektest`
   is identical on the player side (981 samples, 0.28 s max wedge, 155 segments).
 
 - **A seek on a VC-1 track could leave the parser without a picture size, and
@@ -6062,7 +6062,7 @@ Second full audit of the engine (2026-09-29, against 7.22.2): about 107 verified
   way back the host's reload did nothing at all for twenty minutes while the
   player sat on a spinner. The refusal is right, a forward-only origin cannot be
   reopened at a position, and the vocabulary for saying so already existed
-  (`sessionReloadRefusal`, `AetherEngineError.sessionNotReloadable`); only this
+  (`sessionReloadRefusal`, `DaxEngineError.sessionNotReloadable`); only this
   path did not use it. It now throws that refusal and logs it, so a host can
   tell "cannot be rebuilt" from "rebuilt", and a live host's answer to it is to
   tune again.
@@ -6108,7 +6108,7 @@ Second full audit of the engine (2026-09-29, against 7.22.2): about 107 verified
 
 ### Added
 
-- **`aetherctl play --trust-any-certificate`, so the AE#495 origin relay has a
+- **`daxctl play --trust-any-certificate`, so the AE#495 origin relay has a
   harness.** The relay stands up when the system refuses an origin's certificate
   and a host has answered `EngineTLS.serverTrustEvaluator` for it, because
   `AVURLAsset` asks no delegate and cannot be told about a private certificate.
@@ -6308,7 +6308,7 @@ Second full audit of the engine (2026-09-29, against 7.22.2): about 107 verified
   LPCM. The software path never needed the entry: it opens its own
   `AudioDecoder` and would have decoded WMA the moment the build carried it. It
   is the native path and its HLS serving that the table gates. Verified with
-  `aetherctl` on real media: `wmv3` + `wmav2` plays through, WMA Pro 5.1 opens
+  `daxctl` on real media: `wmv3` + `wmav2` plays through, WMA Pro 5.1 opens
   at 48 kHz across six channels into CoreAudio, WMA Voice decodes at 8 kHz.
 
 ### Changed
@@ -6331,7 +6331,7 @@ Second full audit of the engine (2026-09-29, against 7.22.2): about 107 verified
   `URLSessionStreamTask`, whose reads are demand driven, so it asks once and
   pulls, and the framing URLSession would do is the engine's: request line,
   response head, Content-Length or chunked, bounded redirects, OS TLS through
-  the engine's own trust delegate. Measured with `aetherctl` against a
+  the engine's own trust delegate. Measured with `daxctl` against a
   Range-logging origin, 150 s of continuous playback of the same 66 MB source
   with identical decode on both arms (14617 packets read, 6000 written): the
   pushed path spent five ranges, each ending at the window high water, and the
@@ -6342,10 +6342,10 @@ Second full audit of the engine (2026-09-29, against 7.22.2): about 107 verified
   than tuning it, since the transport is chosen when the source is opened, so a
   reload that changes it is refused rather than silently ignored, and side
   readers do not inherit it: their multi-minute parks are the one shape a held
-  connection must not take. `aetherctl --held-connection` drives it. Reported
+  connection must not take. `daxctl --held-connection` drives it. Reported
   by Rasmusmart57 (#377).
 
-- **`aetherctl live` prints the item clock beside the published clock, and
+- **`daxctl live` prints the item clock beside the published clock, and
   `live --start-position` drives a live join with a resume anchor.** A live
   report's sharpest field is the playhead off `AVPlayerItem.currentTime()`, and
   the harness had no counterpart for it: it printed the engine's published
@@ -6383,7 +6383,7 @@ Second full audit of the engine (2026-09-29, against 7.22.2): about 107 verified
 - **The generated-PTS repair reaches AVI, so an XviD rip with a reorder delay
   plays in presentation order.** The gate was Matroska-only for want of a
   measured AVI. On a 2000 s XviD rip (mpeg4 ASP, tag XVID, video_delay 1, packed
-  B-frames) `aetherctl swdecode` reported 12 backward steps of 37 before and 0
+  B-frames) `daxctl swdecode` reported 12 backward steps of 37 before and 0
   of 37 after. AVI needs no `ms_compat` equivalence to establish the same fact,
   because avidec has no other mode: the container carries no presentation
   timestamps at all, so on an AVI input any PTS present was necessarily invented
@@ -6450,7 +6450,7 @@ Second full audit of the engine (2026-09-29, against 7.22.2): about 107 verified
   leaves a trace instead of an empty overlay with no author. Raised by
   RadicalMuffinMan (#496).
 
-- **`aetherctl play --present-times`: how many frames actually reached the
+- **`daxctl play --present-times`: how many frames actually reached the
   screen on the native path.** `--frame-times` reads the software renderer's own
   reports, so the AVPlayer route had no frame observable at all and every judder
   report against it could only be argued about from a track-rate estimate. The
@@ -6678,7 +6678,7 @@ Second full audit of the engine (2026-09-29, against 7.22.2): about 107 verified
   entailment of the claim. An assertion only ever adds, so `false` cannot hide an observed
   capability, and a wrong one costs the existing single in-place media-playlist fallback (-11868 /
   -11848) at the same position rather than the item. Proposed in this shape by Rasmusmart57.
-- **`aetherctl play --assert-dv`.** The Dolby Vision route was reachable from no macOS harness at
+- **`daxctl play --assert-dv`.** The Dolby Vision route was reachable from no macOS harness at
   all, which is why the reporter had to A/B a local patch instead of a session option. Measured
   against Dolby's own Profile 5 UHD clip on macOS 26.5: `effective-format=hdr10` with
   `dvModeAvailable=false` without the flag, `effective-format=dolbyVision` with
@@ -6734,7 +6734,7 @@ Second full audit of the engine (2026-09-29, against 7.22.2): about 107 verified
   falling back to `codecpar`, so zimg had no path to linear and failed `code 3074`. The still then
   fell through to the plain sws conversion, which is an untone-mapped PQ picture. `ColorDescription`
   resolves the two declarations once, per field, with the bitstream winning wherever it committed
-  to a value and two silences staying silent. Measured with `aetherctl extract` on one clip muxed
+  to a value and two silences staying silent. Measured with `daxctl extract` on one clip muxed
   twice: the container-only file now produces the byte-identical image the VUI file always did, and
   the VUI file's own output did not move. The software decoder was the same defect one layer down
   and unreported: it built its CoreVideo attachments from the frame while the hardware decoder
@@ -6795,7 +6795,7 @@ Second full audit of the engine (2026-09-29, against 7.22.2): about 107 verified
 
 ### Changed
 
-- `aetherctl play --deinterlace-field-rate field|frame` drives `LoadOptions.deinterlaceFieldRate`
+- `daxctl play --deinterlace-field-rate field|frame` drives `LoadOptions.deinterlaceFieldRate`
   (#492). `send_field`, the default, emits one output frame per FIELD, so a 29.97i source hands the
   layer 59.94 frames per second against 23.976 for a progressive one, and that factor is the
   confound in any per-seek counter compared across the two. The lever existed in no harness, so the
@@ -6957,7 +6957,7 @@ Second full audit of the engine (2026-09-29, against 7.22.2): about 107 verified
   clears the marker when it flushes, and the pump's writes carry the generation they were produced
   under, so a write from before the flush cannot republish the flushed queue's PTS. `parkedPkts`
   and `rebuf` are unchanged: they are the pump's own state and were never stale.
-  `aetherctl play --host-calls pauseseek` (pause at t=12, seek at t=15 while paused, resume at
+  `daxctl play --host-calls pauseseek` (pause at t=12, seek at t=15 while paused, resume at
   t=20) reproduces the paused shape. Reported by @classicjazz.
 
 ### Changed
@@ -6974,7 +6974,7 @@ Second full audit of the engine (2026-09-29, against 7.22.2): about 107 verified
 ### Added
 
 - **The segment cache states where it holds picture (AE#468, PR by @sitepilotusa).**
-  `AetherEngine.$residentRanges` publishes the loopback cache's resident spans as disjoint
+  `DaxEngine.$residentRanges` publishes the loopback cache's resident spans as disjoint
   ascending ranges on the `currentTime` axis, so a host can mark a timeline with what the session
   can actually serve. AVPlayer's `loadedTimeRanges` cannot answer this: a measured session held 64
   segments over more than four minutes across several islands while AVPlayer exposed roughly twelve
@@ -7112,7 +7112,7 @@ Second full audit of the engine (2026-09-29, against 7.22.2): about 107 verified
   background return) reopened the source from byte 0, because a fresh `AVIOContext` starts its byte
   axis there. For a VOD reader that is correct and load-bearing: the reopen has to re-read the
   container header. For a LIVE reader it is a rewind of the host's spool to its base. Measured on
-  `aetherctl customio --live`: the playhead fell from 41.5 s to 1.9 s and the host was asked to
+  `daxctl customio --live`: the playhead fell from 41.5 s to 1.9 s and the host was asked to
   re-deliver every byte it had already delivered, 15 MB and a 61 s window, at I/O speed. A live
   reopen now leaves the reader alone and moves the axis to its cursor instead, which is the same
   invariant satisfied from the other end and makes the rebuild the edge rejoin `LiveReloadPolicy`
@@ -7235,7 +7235,7 @@ Second full audit of the engine (2026-09-29, against 7.22.2): about 107 verified
   `"libavcodec AC3 -> CoreAudio"`. It is now built from the host's own resolved index, which also
   fixes the case the label got wrong the other way: the #133 live-TS by-type fallback resolves an
   index the engine's pick does not know about. Measured in both arms on a forced drop
-  (`aetherctl play --sw --drop-audio`): `pipeline=libavcodec AAC -> CoreAudio` before,
+  (`daxctl play --sw --drop-audio`): `pipeline=libavcodec AAC -> CoreAudio` before,
   `pipeline=none` after, with `audio delivery=droppedNoPipeline` in both.
 
 ## [6.64.0] - 2026-09-02
@@ -7264,7 +7264,7 @@ Second full audit of the engine (2026-09-29, against 7.22.2): about 107 verified
   prefer and the engine logs that it ignored the preference. Composes with #460: measured on a 300 s
   H.264 fixture, a session dispatching `codec=27 -> native` took
   `reloadAtCurrentPosition { $0.preferredDecodePath = .software }` at t=9.90 s and came back
-  `codec=27 -> software`, playing, at 10.81 s. `aetherctl play --sw` now drives the real option
+  `codec=27 -> software`, playing, at 10.81 s. `daxctl play --sw` now drives the real option
   instead of the test hook, and `--reload-applying decode-path=software` drives the correction.
   Requested by @cmcpherson274.
 
@@ -7283,7 +7283,7 @@ Second full audit of the engine (2026-09-29, against 7.22.2): about 107 verified
   lost session state on the way. AN OPTION THAT NAMES THE SESSION IS NOT AN OPTION IT CAN BE
   CORRECTED ON: `isLive`, `audioOnly`, `nativeRemoteHLS` and `sequentialOrigin` each open the source
   on a different pipeline, and the engine writes the last two itself, so a change to one is refused
-  by name (`AetherEngineError.loadIdentityNotCorrectable`) rather than half-applied. Both refusals,
+  by name (`DaxEngineError.loadIdentityNotCorrectable`) rather than half-applied. Both refusals,
   that one and `sessionNotReloadable`, are raised before any teardown, so a refused correction
   leaves the session playing untouched, and both are all-or-nothing. The change is installed into
   `loadedOptions` before the rebuild, which is what makes the internal reopens that follow (an audio
@@ -7429,7 +7429,7 @@ Second full audit of the engine (2026-09-29, against 7.22.2): about 107 verified
   set. `hasAudioRendition` is now a fourth reason of the same shape as `hasNativeSubs`: it forces the
   master only where routing is safe, so an HDR source on an unready panel still routes media-direct
   rather than risking a -11848 for a label, and it is gated on the audio having actually reached the
-  variant. Measured through `aetherctl serve --no-dv` on a `cmn`-tagged SDR H.264 fixture: 6.60.0
+  variant. Measured through `daxctl serve --no-dv` on a `cmn`-tagged SDR H.264 fixture: 6.60.0
   serves `media.m3u8` with `useMaster=false`, this release serves `master.m3u8` carrying
   `LANGUAGE="zho"`. The serving log line now also names the language it advertises. Consumers whose
   libraries are largely SDR H.264 should expect most sources to move from the media playlist to the
@@ -7472,7 +7472,7 @@ Second full audit of the engine (2026-09-29, against 7.22.2): about 107 verified
   source instead of assumed (AE#418).** 6.56.7 established that a composition lands on a BASE one
   presentation lead under the axis, measured it on a fixture with a two-frame reorder depth, and
   shipped it as arithmetic for every source. It is a property of the content. Measured with
-  `aetherctl play --picture-probe` on three clips that differ in reorder depth alone
+  `daxctl play --picture-probe` on three clips that differ in reorder depth alone
   (`Scripts/timecode-fixture.sh` now writes the third, `tc-bf1.mkv`), same burst arm, three runs
   each, the reading and the picture agreeing in all nine: a source presented at its decode time and
   one presented a single frame after it both land ON the axis, while one presented two frames after
@@ -7498,7 +7498,7 @@ Second full audit of the engine (2026-09-29, against 7.22.2): about 107 verified
   back into decode order. Motion steps forward, back, forward, back for the length of the title, at
   an even frame spacing, with no drop, no late frame and no corrupted frame to count, which is why
   every counter in the report read healthy. Such a stream now has its invented PTS cleared and
-  `best_effort_timestamp` places the picture. Measured through `aetherctl swdecode` on the WVC1
+  `best_effort_timestamp` places the picture. Measured through `daxctl swdecode` on the WVC1
   sample from samples.ffmpeg.org remuxed with a plain `ffmpeg -c copy`: 49 of 98 steps backwards
   before, 0 after. The gate is an equivalence rather than a heuristic, since `matroskadec` sets
   `ms_compat` and `par->codec_tag` out of the same VFW header and no natively mapped Matroska track
@@ -7508,7 +7508,7 @@ Second full audit of the engine (2026-09-29, against 7.22.2): about 107 verified
 ### Added
 
 - **`SoftwareDecodeProbeResult.frameTimesSeconds`** records the decoded picture timestamps in
-  decoder output order, and `aetherctl swdecode` prints that ladder with a backwards-step count and
+  decoder output order, and `daxctl swdecode` prints that ladder with a backwards-step count and
   its own verdict. A picture paired with the wrong timestamp is invisible to every packet-level and
   renderer-level counter, which is how AE#407 survived three rounds of instrumented captures.
 
@@ -7523,7 +7523,7 @@ Second full audit of the engine (2026-09-29, against 7.22.2): about 107 verified
   the per-frame RPU to the pixels before they leave the device, where the default route hands the
   panel the HDR10 base layer and its single static grade. The bitstream is untouched; what changes is
   the container's claim about it. Profile 8.1 only, ignored on a display that does Dolby Vision, and
-  reachable from `aetherctl serve|validate|segverify --no-dv --force-dv`. Device-verified against
+  reachable from `daxctl serve|validate|segverify --no-dv --force-dv`. Device-verified against
   Dolby's own test kit, which ships the same graded content as Profile 5 and as 8.1: on an Apple TV
   4K (tvOS 26.6) at a Samsung HDR10+ panel without Dolby Vision, the 8.1 with the opt-in renders like
   the genuine P5 and the default route does not, so the composition really does engage rather than
@@ -7565,7 +7565,7 @@ Second full audit of the engine (2026-09-29, against 7.22.2): about 107 verified
 
 ### Changed
 
-- **The FFmpeg frameworks ship under an `Aether` prefix (FFmpegBuild 3.0.0).** Every FFmpeg packaged
+- **The FFmpeg frameworks ship under an `Dax` prefix (FFmpegBuild 3.0.0).** Every FFmpeg packaged
   for Apple platforms declares targets named `Libavcodec`, `Libavformat` and friends, and SwiftPM
   target names are unique across the whole dependency graph, so an app whose player keeps a second
   engine (KSPlayer, mpv, MobileVLCKit) could not resolve a graph holding this one at all: `multiple
@@ -7573,9 +7573,9 @@ Second full audit of the engine (2026-09-29, against 7.22.2): about 107 verified
   'ffmpegbuild' and 'ffmpegkit'`. `moduleAliases` does not reach it, since it renames Swift source
   targets rather than binary ones. Behind it sat a second collision on one install name in
   `App.app/Frameworks/`. Both are name problems, so both are settled by naming: the modules are
-  `AetherLibavcodec` and friends, the install names follow
-  (`@rpath/AetherLibavcodec.framework/AetherLibavcodec`), and the umbrella product is
-  `AetherFFmpegBuild`. Same n8.1.2 binaries as before, and the FFmpeg C API is untouched.
+  `DaxLibavcodec` and friends, the install names follow
+  (`@rpath/DaxLibavcodec.framework/DaxLibavcodec`), and the umbrella product is
+  `DaxFFmpegBuild`. Same n8.1.2 binaries as before, and the FFmpeg C API is untouched.
 
   **Hosts see nothing**: the public API never exposed an FFmpeg type. Only a host that imports
   `Libav*` itself has a line to change.
@@ -7718,7 +7718,7 @@ Second full audit of the engine (2026-09-29, against 7.22.2): about 107 verified
 - **`NativeAVPlayerHost.seekableStart`**, the start of the item's seekable range. Only the end was ever
   mirrored, which follows a live edge and cannot answer whether a position is inside the item at all.
 
-- **`aetherctl live --live-only`** loads with no DVR window. Because live-only retention is a sliding
+- **`daxctl live --live-only`** loads with no DVR window. Because live-only retention is a sliding
   60 s, it is the only arm in which an item's own axis is observable at all; every DVR leg passed
   because an 1800 s window does not slide inside one run.
 
@@ -8048,7 +8048,7 @@ Second full audit of the engine (2026-09-29, against 7.22.2): about 107 verified
   ended, which on a live source that never EOFs is unbounded by construction. The engine had paid for this
   twice already and fixed it one reader down both times; the pool now sits at `CustomIOReaderBridge`, the
   single door every custom reader comes through, around read, seek, the size and seekability probes and
-  cancel. Measured on the new `aetherctl customio --live` harness at a 0.95 MB/s mux rate: 0.95 MB/s of
+  cancel. Measured on the new `daxctl customio --live` harness at a 0.95 MB/s mux rate: 0.95 MB/s of
   retention before, 0.00 after. A reader that preads into the buffer the bridge hands it allocates nothing
   per read and was never affected by this: that arm is the harness default now and measures flat (ratio
   -0.03 over 541 s, 0.00 with a 300 s DVR window) across 900 MB of source.
@@ -8127,7 +8127,7 @@ Second full audit of the engine (2026-09-29, against 7.22.2): about 107 verified
 
 ### Changed
 
-- **`aetherctl` shows the origin link next to the consumer link.** The two are not the same and on
+- **`daxctl` shows the origin link next to the consumer link.** The two are not the same and on
   the native path they cannot be: `rx` is what AVPlayer pulled from the engine's own loopback server,
   while an origin question is about the source. `play` prints `origin=` beside `rx=`, and `live`
   prints `origin=` and `restarts=` per tick, which is where a `--drop-after` recovery is driven.
@@ -8153,7 +8153,7 @@ Second full audit of the engine (2026-09-29, against 7.22.2): about 107 verified
   decide. Set `false` and `play()` moves nothing; the engine keeps publishing `behindLiveSeconds` and
   `seekableLiveRange`, and `seekToLiveEdge()` performs the same recovery on request. Defaults to `true`,
   today's behaviour, and the decision is now one pure function rather than two inline branches (AE#444).
-- **`aetherctl play` prints a `PHASE` line on every `playbackPhase` edge**, and takes
+- **`daxctl play` prints a `PHASE` line on every `playbackPhase` edge**, and takes
   `--live-start-immediately`. The 1 Hz telemetry samples the phase, which cannot tell a start signal apart
   from the roll. Its live telemetry also carries `edge=`, `behind=` and `range=` now, which previously
   needed a patched copy of the CLI to sample at all.
@@ -8290,7 +8290,7 @@ Second full audit of the engine (2026-09-29, against 7.22.2): about 107 verified
   it builds, re-clamped to that host's ceiling, so the rebuilds a session makes on its own keep it.
   The speed belongs to the item: a load of a different source, or `stop()`, returns to 1.0.
 
-  `aetherctl play --host-calls ratehold` is the measurement: it sets 1.5, pauses, resumes without the
+  `daxctl play --host-calls ratehold` is the measurement: it sets 1.5, pauses, resumes without the
   client writing a rate, and reads the rate back off the transport itself. It reproduces the report
   on the previous code and passes on this one, on the native and the software path.
 
@@ -8402,7 +8402,7 @@ Second full audit of the engine (2026-09-29, against 7.22.2): about 107 verified
 - **Every emitted log line carried its URL's credentials into OSLog and into the host handler.**
   The engine logs whole URLs on purpose, since host, path and query are what a playback report is
   diagnosed from, but media servers routinely put the access token in that same query (Jellyfin's
-  `api_key=`). So `[AetherEngine] load url=`, `[NativeAVPlayerHost] load url=` and `asset.url=` held
+  `api_key=`). So `[DaxEngine] load url=`, `[NativeAVPlayerHost] load url=` and `asset.url=` held
   a live credential, emitted at `.public` privacy, which means a Console.app capture or a
   sysdiagnose showed it in clear text and the host handler passed it to whatever in-app log a
   consumer built on it. This belongs here rather than in each consumer: the engine composes the
@@ -8510,7 +8510,7 @@ Second full audit of the engine (2026-09-29, against 7.22.2): about 107 verified
   early-opening gate was built on the assumption that a segment keeping its own timestamps leaves
   the item axis where the plan puts it, so it published no shift for that case. The assumption is
   false, and nothing in the engine could see it: every axis observable here describes what the
-  engine WROTE, none said where AVPlayer PUT it. `aetherctl play --picture-probe` now reads the
+  engine WROTE, none said where AVPlayer PUT it. `daxctl play --picture-probe` now reads the
   source time out of AVPlayer's own video output, against a fixture whose picture states its own
   frame number (`Scripts/timecode-fixture.sh`), and the reading is that **AVPlayer presents a
   segment at the position the playlist gives it, not at the tfdt it carries, and then plays
@@ -8699,7 +8699,7 @@ Second full audit of the engine (2026-09-29, against 7.22.2): about 107 verified
   restart re-arms the FLAC bridge and glitches the audio. Residency of the target segment alone does
   not carry that: a scrub band left by an earlier pump is resident too, and it ends. Nothing else
   aimed the pump at the new target, so the band running out was what finally did, which pays the
-  whole re-anchor at the one moment the buffer is empty. Reproduced headless (`aetherctl play`,
+  whole re-anchor at the one moment the buffer is empty. Reproduced headless (`daxctl play`,
   backward seek to seg38 into a three-segment band while the pump was anchored at seg99): the ask
   for seg41 arrived 4 s later with 5 s of buffer left; on a longer band the pump instead sat parked
   for 24 s until the #65 backpressure wedge breaker moved it. The gate now holds only while the
@@ -8807,7 +8807,7 @@ All three reported by tschuegy from a Syravo device trace on tvOS 26.6.
   the same word, so one field means one thing on every route. `sourceContainerFormat` carries what
   libavformat opened ("matroska,webm", "mpegts"), nil on the bypass where there is no libav context to
   ask. Verified against h264/mp4, h264/mkv, hevc/mp4 and h264/mpegts.
-- **`aetherctl play` prints a `SOURCE` line** with those fields plus dimensions, frame rate, bitrate and
+- **`daxctl play` prints a `SOURCE` line** with those fields plus dimensions, frame rate, bitrate and
   dynamic range, read from the session rather than from a separate probe, because the session is what a
   host panel binds to and the two can disagree.
 
@@ -8877,7 +8877,7 @@ All three reported by tschuegy from a Syravo device trace on tvOS 26.6.
 
 ### Added
 
-- **`aetherctl audiotap --software`, a headless driver for the tap path that had none.** The two existing
+- **`daxctl audiotap --software`, a headless driver for the tap path that had none.** The two existing
   modes drive their readers directly, so the software sink, which only exists inside a real session, could
   not be run from the CLI at all. That is how AE#400 shipped and survived: every path around it had a
   harness. The new mode loads the source through the whole engine, refuses it if it did not route to the
@@ -9006,7 +9006,7 @@ All three reported by tschuegy from a Syravo device trace on tvOS 26.6.
 
 ## [6.30.1] - 2026-08-17
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.30.1))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.30.1))
 
 ### Fixed
 
@@ -9054,7 +9054,7 @@ All three reported by tschuegy from a Syravo device trace on tvOS 26.6.
 
 ## [6.30.0] - 2026-08-17
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.30.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.30.0))
 
 ### Added
 
@@ -9086,7 +9086,7 @@ All three reported by tschuegy from a Syravo device trace on tvOS 26.6.
 
 ## [6.29.0] - 2026-08-17
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.29.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.29.0))
 
 ### Added
 
@@ -9193,7 +9193,7 @@ All three reported by tschuegy from a Syravo device trace on tvOS 26.6.
 
 ## [6.28.0] - 2026-08-17
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.28.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.28.0))
 
 ### Fixed
 
@@ -9206,7 +9206,7 @@ All three reported by tschuegy from a Syravo device trace on tvOS 26.6.
   growing backoff (3 s, 8 s, 20 s, 45 s) instead of an immediate reopen, and the terminal surface is a
   new `PlaybackErrorKind.sourceRateLimited`: the source is being metered, not lost, so a host that
   reacts to a dead source by handing off to a second engine only has that engine refused by the same
-  origin. Raised by Rasmusmart57 (AetherEngine#377).
+  origin. Raised by Rasmusmart57 (DaxEngine#377).
 
 ### Added
 
@@ -9221,23 +9221,23 @@ All three reported by tschuegy from a Syravo device trace on tvOS 26.6.
   limit arrives either from the host (`LoadOptions.maxConcurrentSourceRequests`) or from the origin
   itself, halving from the concurrency actually reached on each refusal. At one request at a time the
   speculative parallel paths (detour blocks, tail prefetch) switch off rather than queue, each falling
-  back to the serial path it already had. Raised by Rasmusmart57 (AetherEngine#377).
+  back to the serial path it already had. Raised by Rasmusmart57 (DaxEngine#377).
 - **The negotiated transport is named once per origin, and a slow read reports the concurrency it ran
   at.** Whether a per-session connection cap can do anything against a given CDN is unanswerable from
   outside the engine, since over HTTP/2 it bounds nothing while the origin still counts every request.
   `URLSessionTaskMetrics.networkProtocolName` was read nowhere; it now logs one line per origin saying
   which case that origin is. The `slow read:` summary gains `origin=<n>inflight/<peak>peak`, the number
-  a metered origin was reacting to (AetherEngine#377).
+  a metered origin was reacting to (DaxEngine#377).
 
 ## [6.27.1] - 2026-08-16
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.27.1))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.27.1))
 
 ### Added
 
 - **The first live manifest now reports the interval it was held for.** A loopback live session's whole
   join latency is one withheld `/media.m3u8` response: the first serve waits until the window carries
-  the live-edge holdback (`3 x TARGETDURATION`, AetherEngine#189) of content behind the edge, while
+  the live-edge holdback (`3 x TARGETDURATION`, DaxEngine#189) of content behind the edge, while
   everything else the engine does for that session finishes before the gate is even entered. Only a
   FAILED gate used to log, so a successful hold of eighteen seconds left no trace and a host had to
   measure it from the outside. Every exit now names what it held, the window it served and the holdback
@@ -9245,11 +9245,11 @@ All three reported by tschuegy from a Syravo device trace on tvOS 26.6.
   silence. The bounded `.fastZap` start reported its grace alone, which is the last leg of the wait
   rather than the wait: a start measured here at 10.284 s reported itself as 2.000 s. `docs/api.md`
   gains the paragraph that says where a live start's seconds go, and how `startupProgress` separates
-  this wait from the probe and the display handshake. Raised by ksktech-dev (AetherEngine#374).
+  this wait from the probe and the display handshake. Raised by ksktech-dev (DaxEngine#374).
 
 ## [6.27.0] - 2026-08-16
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.27.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.27.0))
 
 ### Added
 
@@ -9271,7 +9271,7 @@ All three reported by tschuegy from a Syravo device trace on tvOS 26.6.
 
 ## [6.26.0] - 2026-08-15
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.26.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.26.0))
 
 ### Added
 
@@ -9298,7 +9298,7 @@ All three reported by tschuegy from a Syravo device trace on tvOS 26.6.
 
 ## [6.25.4] - 2026-08-14
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.25.4))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.25.4))
 
 ### Fixed
 
@@ -9322,7 +9322,7 @@ All three reported by tschuegy from a Syravo device trace on tvOS 26.6.
 
 ## [6.25.3] - 2026-08-14
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.25.3))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.25.3))
 
 ### Fixed
 
@@ -9345,7 +9345,7 @@ All three reported by tschuegy from a Syravo device trace on tvOS 26.6.
 
 ## [6.25.2] - 2026-08-14
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.25.2))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.25.2))
 
 ### Fixed
 
@@ -9423,7 +9423,7 @@ All three reported by tschuegy from a Syravo device trace on tvOS 26.6.
 
 ## [6.25.1] - 2026-08-13
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.25.1))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.25.1))
 
 ### Fixed
 
@@ -9441,7 +9441,7 @@ All three reported by tschuegy from a Syravo device trace on tvOS 26.6.
 
 ## [6.25.0] - 2026-08-13
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.25.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.25.0))
 
 ### Added
 
@@ -9508,7 +9508,7 @@ All three reported by tschuegy from a Syravo device trace on tvOS 26.6.
 
 ## [6.24.0] - 2026-08-13
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.24.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.24.0))
 
 ### Changed
 
@@ -9518,7 +9518,7 @@ All three reported by tschuegy from a Syravo device trace on tvOS 26.6.
   the engine builds the `HLSLiveIngestReader` it used to name in the error, and
   that reader puts `LoadOptions.httpHeaders` on the playlist, on every segment
   and on every AES key, which is what a tokenized IPTV origin enforces per
-  request. `AetherEngineError.hlsPlaylistOnRawLivePath` still exists and still
+  request. `DaxEngineError.hlsPlaylistOnRawLivePath` still exists and still
   throws for a custom `IOReader`, which has no playlist URL to ingest from.
 
 ### Fixed
@@ -9532,7 +9532,7 @@ All three reported by tschuegy from a Syravo device trace on tvOS 26.6.
   recovery, fires once per session, and is deliberately not remembered for the
   next load, because a refusal can be an expired token or a full connection
   cap rather than a property of the master.
-- `aetherctl` can drive a header-enforcing origin at last: `play --header
+- `daxctl` can drive a header-enforcing origin at last: `play --header
   "Name: Value"` (repeatable) fills `LoadOptions.httpHeaders` and rides into
   the ingest reader, and `hlsfixture` grew `--require-header`,
   `--deny-status`, `--deny-user-agent`, `--deny-segments-only`,
@@ -9542,7 +9542,7 @@ All three reported by tschuegy from a Syravo device trace on tvOS 26.6.
 
 ## [6.23.1] - 2026-08-13
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.23.1))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.23.1))
 
 ### Fixed
 
@@ -9569,7 +9569,7 @@ All three reported by tschuegy from a Syravo device trace on tvOS 26.6.
 
 ## [6.23.0] - 2026-08-13
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.23.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.23.0))
 
 ### Added
 
@@ -9589,7 +9589,7 @@ All three reported by tschuegy from a Syravo device trace on tvOS 26.6.
 
 ## [6.22.1] - 2026-08-13
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.22.1))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.22.1))
 
 ### Fixed
 
@@ -9605,7 +9605,7 @@ All three reported by tschuegy from a Syravo device trace on tvOS 26.6.
 
 ## [6.22.0] - 2026-08-13
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.22.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.22.0))
 
 ### Added
 
@@ -9629,7 +9629,7 @@ All three reported by tschuegy from a Syravo device trace on tvOS 26.6.
   channels actually showing a teletext track are re-decoded. `teletextPage`
   reads the page in force; the value lands in the session's load options, so
   the internal reopens (audio switch, background reload) replay it.
-- `aetherctl play --teletext-page N` fixes the page at load and
+- `daxctl play --teletext-page N` fixes the page at load and
   `--switch-teletext-page <page|auto>[@ms]` changes it on the playing channel,
   which is what makes the runtime path measurable from the CLI at all.
 
@@ -9646,7 +9646,7 @@ All three reported by tschuegy from a Syravo device trace on tvOS 26.6.
 
 ## [6.21.1] - 2026-08-12
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.21.1))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.21.1))
 
 ### Fixed
 
@@ -9667,7 +9667,7 @@ All three reported by tschuegy from a Syravo device trace on tvOS 26.6.
 
 ## [6.21.0] - 2026-08-11
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.21.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.21.0))
 
 ### Added
 
@@ -9680,7 +9680,7 @@ All three reported by tschuegy from a Syravo device trace on tvOS 26.6.
   `TrackInfo` entries under `liveSubtitleRenditionTrackIDBase` (300_000), and
   selecting one starts a poll of that rendition's playlist. Nothing is fetched
   before that: a channel watched without subtitles pays no second HTTP loop.
-- `aetherctl play --live-ingest` loads a URL through `HLSLiveIngestReader` as a
+- `daxctl play --live-ingest` loads a URL through `HLSLiveIngestReader` as a
   custom source, the shape a host uses for a live channel it ingests itself.
   The live ingest had no CLI harness against a real channel, which is why the
   gap above went unnoticed.
@@ -9705,7 +9705,7 @@ All three reported by tschuegy from a Syravo device trace on tvOS 26.6.
 
 ## [6.20.2] - 2026-08-11
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.20.2))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.20.2))
 
 ### Fixed
 
@@ -9736,7 +9736,7 @@ All three reported by tschuegy from a Syravo device trace on tvOS 26.6.
 
 ## [6.20.1] - 2026-08-11
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.20.1))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.20.1))
 
 ### Fixed
 
@@ -9762,7 +9762,7 @@ All three reported by tschuegy from a Syravo device trace on tvOS 26.6.
 
 ## [6.20.0] - 2026-08-10
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.20.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.20.0))
 
 ### Changed
 
@@ -9802,7 +9802,7 @@ All three reported by tschuegy from a Syravo device trace on tvOS 26.6.
 
 ## [6.19.4] - 2026-08-10
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.19.4))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.19.4))
 
 ### Fixed
 
@@ -9819,7 +9819,7 @@ engine code.
 
 ## [6.19.3] - 2026-08-10
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.19.3))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.19.3))
 
 ### Fixed
 
@@ -9829,7 +9829,7 @@ engine code.
   they'd be copied to". It since did, so the binary loads nine frameworks
   through `@rpath` and the bundle contained none of them: the demo aborted at
   launch with `Library not loaded: @rpath/Libavcodec.framework/...` on every
-  machine, which cost a reporter a round of testing on AetherPlayer#2. The
+  machine, which cost a reporter a round of testing on reference player issue #2. The
   frameworks are now embedded and signed inside out, and the stale comment is
   replaced by a check that fails the build when an `@rpath` dependency is
   missing from the bundle.
@@ -9838,7 +9838,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [6.19.2] - 2026-08-10
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.19.2))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.19.2))
 
 ### Changed
 
@@ -9863,7 +9863,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [6.19.1] - 2026-08-10
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.19.1))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.19.1))
 
 ### Added
 
@@ -9888,7 +9888,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [6.19.0] - 2026-08-10
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.19.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.19.0))
 
 ### Fixed
 
@@ -9985,7 +9985,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
   the native path instead of being forced to software, and the session serves an
   append-only EVENT playlist carrying the durations actually muxed, completed with
   `ENDLIST` at true source EOF. Seeking is unavailable by construction; re-request
-  the archive with a shifted start timestamp instead. `aetherctl play` gains
+  the archive with a shifted start timestamp instead. `daxctl play` gains
   `--sequential-origin` / `--declared-duration`. Contributed by @tschuegy (#346).
 
 ### Changed
@@ -10001,7 +10001,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [6.18.1] - 2026-08-09
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.18.1))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.18.1))
 
 ### Fixed
 
@@ -10020,7 +10020,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [6.18.0] - 2026-08-09
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.18.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.18.0))
 
 ### Changed
 
@@ -10043,7 +10043,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [6.17.1] - 2026-08-09
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.17.1))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.17.1))
 
 ### Fixed
 
@@ -10066,11 +10066,11 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [6.17.0] - 2026-08-09
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.17.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.17.0))
 
 ### Added
 
-- `AetherEngine.softwareDisplaySize`: the size the software path's picture
+- `DaxEngine.softwareDisplaySize`: the size the software path's picture
   presents at, the coded frame under the pixel aspect ratio the decoder attached
   (#353). A host laying an overlay out over the picture had only
   `sourceVideoWidth` / `sourceVideoHeight`, which are the CODED size, so
@@ -10103,7 +10103,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [6.16.2] - 2026-08-09
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.16.2))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.16.2))
 
 ### Fixed
 
@@ -10128,7 +10128,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [6.16.1] - 2026-08-09
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.16.1))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.16.1))
 
 ### Fixed
 
@@ -10145,7 +10145,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [6.16.0] - 2026-08-09
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.16.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.16.0))
 
 ### Changed
 
@@ -10173,7 +10173,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [6.15.3] - 2026-08-08
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.15.3))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.15.3))
 
 ### Fixed
 
@@ -10190,7 +10190,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [6.15.2] - 2026-08-08
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.15.2))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.15.2))
 
 ### Fixed
 
@@ -10235,7 +10235,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [6.15.1] - 2026-08-08
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.15.1))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.15.1))
 
 ### Fixed
 
@@ -10254,11 +10254,11 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [6.15.0] - 2026-08-08
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.15.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.15.0))
 
 ### Added
 
-- **`AetherEngine.videoRoute`: the pipeline actually serving the session (#321).** `LoadOptions
+- **`DaxEngine.videoRoute`: the pipeline actually serving the session (#321).** `LoadOptions
   .nativeRemoteHLS` is the request, not the outcome. The #168 carriage watchdog reroutes onto the
   ingest loopback mid-session, #199 takes it straight away for a remembered master, AE#268 does the
   same for a HEVC-in-MPEG-TS VOD, and AE#154 / AE#246 move the other way onto the bypass; none of it
@@ -10266,11 +10266,11 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
   native pipelines. The new `@Published` value publishes `.remoteBypass` / `.loopback` / `.software`
   / `.audio` / `.none` and is derived from `playbackBackend` plus the session's effective options,
   so it cannot desync from them. Hosts can now decide who draws subtitles, and react to a reroute
-  instead of inferring it. `aetherctl play` prints `route=` next to `backend=`.
+  instead of inferring it. `daxctl play` prints `route=` next to `backend=`.
 
 ## [6.14.0] - 2026-08-07
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.14.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.14.0))
 
 ### Fixed
 
@@ -10296,13 +10296,13 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
   `AVMediaSelection` rather than the overlay, so the two cannot draw at once. Live playlists, bitmap
   sidecars, an unrewritable playlist and a slow origin all keep the origin URL and overlay-only
   subtitles; the load is never failed over this.
-- **`aetherctl play --sidecar <lang>=<path>`** declares sidecars at load, so the whole chain is
+- **`daxctl play --sidecar <lang>=<path>`** declares sidecars at load, so the whole chain is
   observable from the CLI (served master body, injected count, the `subs_N.m3u8` / `.vtt` fetches).
   The end-of-run summary now also prints the settled subtitle track list and the active selection.
 
 ## [6.13.0] - 2026-08-07
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.13.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.13.0))
 
 ### Added
 
@@ -10324,11 +10324,11 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
   #298 is about. For "has this seek reached the screen", `SeekEvent.landed` remains the answer,
   since a seek keeps the previous frame up and the layer never stops being ready for display
   (#315, reported by [@edde746](https://github.com/edde746)).
-  `aetherctl play` prints the edge (`FIRSTFRAME ... t+`) and carries `rfd=y/n` per telemetry tick.
+  `daxctl play` prints the edge (`FIRSTFRAME ... t+`) and carries `rfd=y/n` per telemetry tick.
 
 ## [6.12.1] - 2026-08-07
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.12.1))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.12.1))
 
 ### Fixed
 
@@ -10368,7 +10368,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [6.12.0] - 2026-08-07
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.12.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.12.0))
 
 ### Fixed
 
@@ -10392,7 +10392,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [6.11.0] - 2026-08-07
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.11.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.11.0))
 
 ### Fixed
 
@@ -10432,7 +10432,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [6.10.0] - 2026-08-07
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.10.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.10.0))
 
 ### Added
 
@@ -10446,12 +10446,12 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
   makes them ascending in presentation order and excludes frames refused for an unschedulable
   timestamp or skipped after a seek. `generation` moves on every renderer flush, so entries recorded
   before a seek are distinguishable from the ones after it even where the timestamps repeat (#311).
-- **`aetherctl play --frame-times`** installs that observer before `load()` and appends `ft`,
+- **`daxctl play --frame-times`** installs that observer before `load()` and appends `ft`,
   `ftLast`, `ftGen`, `ooo` and the timebase reading to the 1 Hz line.
 
 ## [6.9.0] - 2026-08-07
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.9.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.9.0))
 
 ### Added
 
@@ -10464,7 +10464,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
   stays nil there: the demux loop reads on renderer back-pressure, so no seconds-deep reservoir of
   arrived-but-unplayed media exists to report, and publishing the sub-second cushion under that name
   would read as a near-stall on a healthy session (#306).
-- **`aetherctl play` prints the network half of the snapshot** on its 1 Hz line (`net`, `rx`,
+- **`daxctl play` prints the network half of the snapshot** on its 1 Hz line (`net`, `rx`,
   `ahead`, `cushion`, `fwd`, `drop`, `delay`), omitting whatever the running path has no answer for.
 
 ### Fixed
@@ -10478,7 +10478,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [6.8.0] - 2026-08-07
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.8.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.8.0))
 
 ### Added
 
@@ -10504,7 +10504,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [6.7.0] - 2026-08-04
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.7.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.7.0))
 
 ### Added
 
@@ -10521,7 +10521,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 ### Changed
 
 - **`bufferedPosition` on a VOD software session reports the decoded cushion instead of the
-  playhead.** The AetherEngine#54 contract is unchanged (it never trails the playhead) and the live
+  playhead.** The DaxEngine#54 contract is unchanged (it never trails the playhead) and the live
   frontier still wins where it is larger; what changes is that the VOD software case stops
   publishing a frontier that was only ever a placeholder.
 
@@ -10537,7 +10537,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [6.6.4] - 2026-08-04
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.6.4))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.6.4))
 
 ### Fixed
 
@@ -10557,14 +10557,14 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [6.6.3] - 2026-08-04
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.6.3))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.6.3))
 
 ### Added
 
 - **A software session says when its frames are decoding into nothing.** The
   software path renders into an `AVSampleBufferDisplayLayer` the engine owns,
   and that layer reaches the screen only once the host binds a surface with
-  `bind(view:)` or `AetherPlayerSurface`. A host that presents an
+  `bind(view:)` or `DaxPlayerSurface`. A host that presents an
   `AVPlayerViewController` for a software-routed source instead gets audio, a
   completely healthy engine log and no picture, because this path has no
   `AVPlayerItem` for AVKit to show, and a layer bound to a view that never got a
@@ -10589,7 +10589,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [6.6.2] - 2026-08-04
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.6.2))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.6.2))
 
 ### Fixed
 
@@ -10612,7 +10612,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [6.6.1] - 2026-08-04
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.6.1))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.6.1))
 
 ### Fixed
 
@@ -10638,7 +10638,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [6.6.0] - 2026-08-03
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.6.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.6.0))
 
 ### Added
 
@@ -10705,7 +10705,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [6.5.6] - 2026-08-03
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.5.6))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.5.6))
 
 ### Fixed
 
@@ -10725,7 +10725,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [6.5.5] - 2026-08-03
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.5.5))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.5.5))
 
 ### Fixed
 
@@ -10733,7 +10733,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
   released when the demuxer finished parsing, on the reasoning that a far seek
   from there on is a scrub. After a trailing-index parse the anchored connection
   sits at the END of the file, so playback's first read is a backward one, and it
-  lands at the head: measured landings of 48 and 263303 under `aetherctl` and
+  lands at the head: measured landings of 48 and 263303 under `daxctl` and
   5752 in a field trace, where it cost a fresh connection whose first byte took
   865 ms. No `probe`-based measurement could see it, because `probe` exits at
   exactly that call. Against a 300 ms origin on a fragmented fixture, playback's
@@ -10752,7 +10752,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [6.5.4] - 2026-08-03
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.5.4))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.5.4))
 
 ### Changed
 
@@ -10778,7 +10778,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [6.5.3] - 2026-08-02
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.5.3))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.5.3))
 
 ### Fixed
 
@@ -10803,7 +10803,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [6.5.2] - 2026-08-02
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.5.2))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.5.2))
 
 ### Fixed
 
@@ -10813,7 +10813,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
   regardless, which resets `winStart` and drops everything still resident. A
   consumer slower than the transfer, which is what the parse pass is (one 256 KB
   AVIO buffer at a time), therefore re-fetched what it had just been handed.
-  Measured with aetherctl against a Range-logging origin: a 764450 B trailing
+  Measured with daxctl against a Range-logging origin: a 764450 B trailing
   `moov` cost three connections and 1506918 delivered bytes, 1.97x its own size.
   It now costs one. Serving what is in hand first also lets the #220 frontier
   refill run, which it could not while this branch preempted it on every
@@ -10834,14 +10834,14 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
   `winStart` has long left the head and the parked copy covers nothing that is
   asked for. The head is now collected as the data connection delivers it, which
   is the only point at which it can be, since `trimWindowLocked` drops it as the
-  parse moves forward. Measured with aetherctl against an origin with 300 ms of
+  parse moves forward. Measured with daxctl against an origin with 300 ms of
   latency per request: opening a fragmented fixture went from 1732 ms and four
   requests to 1219 ms and three. The parked window is gone: across six container
   layouts (four MP4, two MKV) it served no read that the retained head does not.
 
 ## [6.5.1] - 2026-08-02
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.5.1))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.5.1))
 
 ### Fixed
 
@@ -10874,7 +10874,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [6.5.0] - 2026-08-02
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.5.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.5.0))
 
 ### Fixed
 
@@ -10899,7 +10899,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 - **`LocalizedError` conformance on the public error types.** A minor rather
   than a patch: `HLSIngestError`, `PacketTimingProbe.ProbeError`,
-  `AudioTapProbe.ProbeError` and the two `AetherEngineSMB` error structs gain
+  `AudioTapProbe.ProbeError` and the two `DaxEngineSMB` error structs gain
   public conformance and an `errorDescription`, and an adopter that renders a
   caught error with `localizedDescription` sees different text on this version
   than it did on 6.4.x. The text is the `description` those types already
@@ -10907,7 +10907,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [6.4.7] - 2026-08-02
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.4.7))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.4.7))
 
 ### Fixed
 
@@ -10932,7 +10932,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [6.4.6] - 2026-08-02
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.4.6))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.4.6))
 
 ### Fixed
 
@@ -10971,7 +10971,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [6.4.5] - 2026-08-02
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.4.5))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.4.5))
 
 ### Fixed
 
@@ -11011,7 +11011,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [6.4.4] - 2026-08-02
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.4.4))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.4.4))
 
 ### Added
 
@@ -11034,7 +11034,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [6.4.3] - 2026-08-02
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.4.3))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.4.3))
 
 ### Fixed
 
@@ -11061,7 +11061,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [6.4.2] - 2026-08-02
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.4.2))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.4.2))
 
 ### Fixed
 
@@ -11089,7 +11089,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [6.4.1] - 2026-08-01
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.4.1))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.4.1))
 
 ### Changed
 
@@ -11127,7 +11127,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [6.4.0] - 2026-07-31
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.4.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.4.0))
 
 ### Added
 
@@ -11157,7 +11157,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [6.3.0] - 2026-07-31
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.3.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.3.0))
 
 ### Added
 
@@ -11169,7 +11169,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [6.2.1] - 2026-07-30
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.2.1))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.2.1))
 
 ### Fixed
 
@@ -11181,7 +11181,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [6.2.0] - 2026-07-30
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.2.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.2.0))
 
 ### Added
 
@@ -11193,7 +11193,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [6.1.4] - 2026-07-30
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.1.4))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.1.4))
 
 ### Fixed
 
@@ -11201,7 +11201,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [6.1.3] - 2026-07-30
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.1.3))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.1.3))
 
 ### Fixed
 
@@ -11213,7 +11213,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [6.1.2] - 2026-07-30
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.1.2))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.1.2))
 
 ### Fixed
 
@@ -11221,7 +11221,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [6.1.1] - 2026-07-30
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.1.1))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.1.1))
 
 ### Fixed
 
@@ -11229,7 +11229,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [6.1.0] - 2026-07-30
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.1.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.1.0))
 
 ### Added
 
@@ -11244,19 +11244,19 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [6.0.2] - 2026-07-29
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.0.2))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.0.2))
 
 ### Added
 
-- **The subtitle path now states how far it has decoded display state, on the absolute source axis and fenced by generation.** After a far seek lands, nothing in the log could tell "the pipeline has determined the display state here" from "it has produced nothing yet"; on a PGS track with no acquisition point those are indistinguishable from outside, and that distinction is the whole adjudication for a conformance harness. One line per active drain target, at post-seek reconstruction, on the 30 s cadence, at prefetcher EOF, and whenever the frontier's source changes: `[AetherEngine] #250 subtitle-resolution loadGen= seekGen= stream= coveredFrom= resolvedThrough= via= decodedThrough= reason=`. `resolvedThrough` is the decode window clamped to a harvest frontier, never the window's own lead edge (which would claim determination over unread bytes) and never the drain cursor alone (which stands still through every dialogue pause on a sparse track), with `via=prefetch|eof|pump` stating which frontier bounds the claim and therefore what the number is worth. Requested by cmcpherson274. No published property, no behaviour change.
+- **The subtitle path now states how far it has decoded display state, on the absolute source axis and fenced by generation.** After a far seek lands, nothing in the log could tell "the pipeline has determined the display state here" from "it has produced nothing yet"; on a PGS track with no acquisition point those are indistinguishable from outside, and that distinction is the whole adjudication for a conformance harness. One line per active drain target, at post-seek reconstruction, on the 30 s cadence, at prefetcher EOF, and whenever the frontier's source changes: `[DaxEngine] #250 subtitle-resolution loadGen= seekGen= stream= coveredFrom= resolvedThrough= via= decodedThrough= reason=`. `resolvedThrough` is the decode window clamped to a harvest frontier, never the window's own lead edge (which would claim determination over unread bytes) and never the drain cursor alone (which stands still through every dialogue pause on a sparse track), with `via=prefetch|eof|pump` stating which frontier bounds the claim and therefore what the number is worth. Requested by cmcpherson274. No published property, no behaviour change.
 
 ## [6.0.1] - 2026-07-29
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.0.1))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.0.1))
 
 ### Fixed
 
-- **Every 5.x tag stopped resolving, and 6.0.0 pinned the cause.** LibDovi published the visionOS slices and the tvOS floor correction together as 1.1.0. A raised platform floor is a breaking change, so it belonged in a major: SwiftPM resolved that new minor into every consumer pinning `from: "1.0.x"`, then failed the build on the floor mismatch instead of backing off to a version that fits. Any AetherEngine 5.x tag, all of which declare tvOS 16 and `LibDovi from: "1.0.2"`, became unbuildable on a fresh resolve within hours of that release. Reported by cmcpherson274 while retesting #240 on 5.28.0. The same content is now published as LibDovi 2.0.0 and the 1.1.0 tag is withdrawn, so the 5.x line resolves back to 1.0.2 and builds again; this engine pins `from: "2.0.0"`. 6.0.0 itself points at the withdrawn tag and no longer resolves, so it is superseded by this release rather than merely followed by it.
+- **Every 5.x tag stopped resolving, and 6.0.0 pinned the cause.** LibDovi published the visionOS slices and the tvOS floor correction together as 1.1.0. A raised platform floor is a breaking change, so it belonged in a major: SwiftPM resolved that new minor into every consumer pinning `from: "1.0.x"`, then failed the build on the floor mismatch instead of backing off to a version that fits. Any DaxEngine 5.x tag, all of which declare tvOS 16 and `LibDovi from: "1.0.2"`, became unbuildable on a fresh resolve within hours of that release. Reported by cmcpherson274 while retesting #240 on 5.28.0. The same content is now published as LibDovi 2.0.0 and the 1.1.0 tag is withdrawn, so the 5.x line resolves back to 1.0.2 and builds again; this engine pins `from: "2.0.0"`. 6.0.0 itself points at the withdrawn tag and no longer resolves, so it is superseded by this release rather than merely followed by it.
 
 ### Changed
 
@@ -11266,7 +11266,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 **Superseded by 6.0.1: this tag pins the withdrawn LibDovi 1.1.0 and no longer resolves.**
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/6.0.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/6.0.0))
 
 ### Added
 
@@ -11278,7 +11278,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.29.0] - 2026-07-29
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.29.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.29.0))
 
 ### Fixed
 
@@ -11292,7 +11292,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.28.2] - 2026-07-29
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.28.2))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.28.2))
 
 ### Fixed
 
@@ -11304,7 +11304,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.28.1] - 2026-07-29
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.28.1))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.28.1))
 
 ### Fixed
 
@@ -11312,7 +11312,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.28.0] - 2026-07-28
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.28.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.28.0))
 
 ### Fixed
 
@@ -11321,11 +11321,11 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 ### Added
 
 - **Per-reader link attribution in the log.** Every `AVIOReader` carries a label (`pump`, `prefetch`, `nativesubs`, `extract`), the connection-start line names it and reports its range length, and it is no longer `DEBUG`-only; the 30 s memprobe reports `pumpFetchedMB` next to `prefFetchedMB` plus the prefetcher's cumulative link yield. Without those, several readers against one origin are indistinguishable in a field log, and a single reader walking forward in bounded ranges reads like several concurrent connections.
-- **`aetherctl play --seek-pattern a,b,c` and `throttle-origin.py --shared`.** A list of absolute far-seek targets, one per `--seek-every` tick, with the elapsed time printed per seek; and a throttling mode that shapes the sum of all connections rather than each one. Per-connection shaping gives two readers the full rate each, so a contention defect cannot reproduce under it at all.
+- **`daxctl play --seek-pattern a,b,c` and `throttle-origin.py --shared`.** A list of absolute far-seek targets, one per `--seek-every` tick, with the elapsed time printed per seek; and a throttling mode that shapes the sum of all connections rather than each one. Per-connection shaping gives two readers the full rate each, so a contention defect cannot reproduce under it at all.
 
 ## [5.27.0] - 2026-07-28
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.27.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.27.0))
 
 ### Added
 
@@ -11340,7 +11340,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.26.0] - 2026-07-28
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.26.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.26.0))
 
 ### Added
 
@@ -11353,7 +11353,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.25.2] - 2026-07-28
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.25.2))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.25.2))
 
 ### Fixed
 
@@ -11362,7 +11362,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.25.1] - 2026-07-28
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.25.1))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.25.1))
 
 ### Fixed
 
@@ -11370,7 +11370,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.25.0] - 2026-07-28
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.25.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.25.0))
 
 ### Changed
 
@@ -11378,7 +11378,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.24.0] - 2026-07-28
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.24.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.24.0))
 
 ### Changed
 
@@ -11386,7 +11386,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.23.12] - 2026-07-28
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.23.12))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.23.12))
 
 ### Fixed
 
@@ -11401,7 +11401,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.23.11] - 2026-07-27
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.23.11))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.23.11))
 
 ### Fixed
 
@@ -11410,7 +11410,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.23.10] - 2026-07-27
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.23.10))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.23.10))
 
 ### Fixed
 
@@ -11419,7 +11419,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.23.9] - 2026-07-27
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.23.9))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.23.9))
 
 ### Fixed
 
@@ -11432,7 +11432,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.23.8] - 2026-07-27
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.23.8))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.23.8))
 
 ### Fixed
 
@@ -11440,7 +11440,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.23.7] - 2026-07-26
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.23.7))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.23.7))
 
 ### Fixed
 
@@ -11448,7 +11448,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.23.6] - 2026-07-26
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.23.6))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.23.6))
 
 ### Fixed
 
@@ -11456,7 +11456,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.23.5] - 2026-07-26
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.23.5))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.23.5))
 
 ### Fixed
 
@@ -11465,7 +11465,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.23.4] - 2026-07-26
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.23.4))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.23.4))
 
 ### Fixed
 
@@ -11477,7 +11477,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.23.3] - 2026-07-25
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.23.3))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.23.3))
 
 ### Fixed
 
@@ -11487,7 +11487,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.23.2] - 2026-07-25
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.23.2))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.23.2))
 
 ### Fixed
 
@@ -11495,7 +11495,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.23.1] - 2026-07-25
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.23.1))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.23.1))
 
 ### Fixed
 
@@ -11503,15 +11503,15 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.23.0] - 2026-07-25
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.23.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.23.0))
 
 ### Added
 
-- **`AetherEngine.deactivatesAudioSessionOnStop` (default `false`): optionally release the shared `AVAudioSession` on final teardown.** On an E-AC-3 / Atmos BITSTREAM PASSTHROUGH route the HDMI sink keeps its own decode ring, and while the session stays active it can keep looping the last MAT frame after the player is released — audio stutters on after leaving playback, and persists even off-screen. Opting in deactivates the session (with `.notifyOthersOnDeactivation`) once playback is torn down for good, which closes that ring. It is off by default because the native path deliberately never *activates* the session (AVKit does, per playback, #24), so deactivating one the host app owns must be the host's decision — an app playing its own audio (UI sounds, TTS, `AVAudioEngine`, a background music player) would otherwise have its session torn out from under it. Only a genuine final teardown honours it: `stop(resetDisplayCriteria: true)`, never a native→native reload, a native→audio/software handoff, or a live retune. `stop(resetDisplayCriteria:finalTeardown:)` lets a host that keeps display criteria across a stop/load pair still declare a genuine final teardown. An `AVAudioSessionErrorCodeIsBusy` result is logged as the informational diagnostic it is, not retried: per `AVAudioSession.h` the session is deactivated regardless and the code only flags that I/O was still running (and iOS/tvOS 26 stopped returning it altogether). The release applies to every backend and runs as the last step of the teardown, once the item is unloaded, the `AVPlayer` released and the software / audio outputs stopped: for the renderer paths, which bypass AVKit and activate the session themselves, it is the engine releasing what the engine took. Contributed by Brandon Moore (#215), with follow-up hardening moving the release from the native host to the engine's own teardown so the software and audio paths are covered too. Covered by `AudioSessionTeardownPolicyTests`.
+- **`DaxEngine.deactivatesAudioSessionOnStop` (default `false`): optionally release the shared `AVAudioSession` on final teardown.** On an E-AC-3 / Atmos BITSTREAM PASSTHROUGH route the HDMI sink keeps its own decode ring, and while the session stays active it can keep looping the last MAT frame after the player is released — audio stutters on after leaving playback, and persists even off-screen. Opting in deactivates the session (with `.notifyOthersOnDeactivation`) once playback is torn down for good, which closes that ring. It is off by default because the native path deliberately never *activates* the session (AVKit does, per playback, #24), so deactivating one the host app owns must be the host's decision — an app playing its own audio (UI sounds, TTS, `AVAudioEngine`, a background music player) would otherwise have its session torn out from under it. Only a genuine final teardown honours it: `stop(resetDisplayCriteria: true)`, never a native→native reload, a native→audio/software handoff, or a live retune. `stop(resetDisplayCriteria:finalTeardown:)` lets a host that keeps display criteria across a stop/load pair still declare a genuine final teardown. An `AVAudioSessionErrorCodeIsBusy` result is logged as the informational diagnostic it is, not retried: per `AVAudioSession.h` the session is deactivated regardless and the code only flags that I/O was still running (and iOS/tvOS 26 stopped returning it altogether). The release applies to every backend and runs as the last step of the teardown, once the item is unloaded, the `AVPlayer` released and the software / audio outputs stopped: for the renderer paths, which bypass AVKit and activate the session themselves, it is the engine releasing what the engine took. Contributed by Brandon Moore (#215), with follow-up hardening moving the release from the native host to the engine's own teardown so the software and audio paths are covered too. Covered by `AudioSessionTeardownPolicyTests`.
 
 ## [5.22.1] - 2026-07-25
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.22.1))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.22.1))
 
 ### Fixed
 
@@ -11521,7 +11521,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.22.0] - 2026-07-25
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.22.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.22.0))
 
 ### Added
 
@@ -11529,15 +11529,15 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.21.0] - 2026-07-25
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.21.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.21.0))
 
 ### Added
 
-- **`AetherEngine.probeDetectingAtmos(url:/source:)`: opt-in, authoritative E-AC-3 JOC (Dolby Atmos) detection.** Nothing in libavformat ever sets `AV_PROFILE_EAC3_DDP_ATMOS` (30); even the MP4 `dec3` box reader takes only data rate, channel mode and LFE and drops the complexity index, so the profile appears on `codecpar` only when `avformat_find_stream_info` happened to decode an audio frame on its own. The lightweight `probe(url:)`/`probe(source:)` path therefore reported `TrackInfo.isAtmos` for JOC roughly by chance. The new API opens an E-AC-3 decoder and reads the authoritative post-decode profile, bounded by `AtmosDetectionOptions` (packet, byte and wall-clock caps, default 64 packets / 8 MiB / 2 s) with no video decode, no HLS server and no playback session. Non-target streams are discarded for the pass, so the caps budget the *audio* rather than the interleaved container; without that, a UHD remux's multi-MB video packets exhaust the byte cap before any audio reaches the decoder and a genuinely Atmos track reports as not-Atmos. The scan does not answer off the first decoded frame: `libavcodec/ac3dec.c` assigns the profile per frame and resets it to unknown whenever the JOC flag is absent, so it keeps decoding within the same budget until the JOC profile appears or a cap fires, and a cap reached after real decodes still reports the observation instead of a give-up. Malformed, no-audio and non-EAC3 sources degrade to "not confirmed" rather than throwing, and a track's `isAtmos` is only ever set, never cleared. Scope is E-AC-3 JOC, which is what `TrackInfo.isAtmos` has always meant; TrueHD carrying Atmos is out of scope. `probe(url:)`/`probe(source:)` themselves are unmodified: this is a separate, strictly opt-in entry point for hosts (a details screen, say) that need an authoritative Atmos badge, not a flag on the default probe. Contributed by Brandon Moore (#214), with follow-up hardening in the scan, the option-range handling and the probe enrichment. Covered by `AtmosDetectionOptionsTests` and `AtmosDetectionProbeIntegrationTests`.
+- **`DaxEngine.probeDetectingAtmos(url:/source:)`: opt-in, authoritative E-AC-3 JOC (Dolby Atmos) detection.** Nothing in libavformat ever sets `AV_PROFILE_EAC3_DDP_ATMOS` (30); even the MP4 `dec3` box reader takes only data rate, channel mode and LFE and drops the complexity index, so the profile appears on `codecpar` only when `avformat_find_stream_info` happened to decode an audio frame on its own. The lightweight `probe(url:)`/`probe(source:)` path therefore reported `TrackInfo.isAtmos` for JOC roughly by chance. The new API opens an E-AC-3 decoder and reads the authoritative post-decode profile, bounded by `AtmosDetectionOptions` (packet, byte and wall-clock caps, default 64 packets / 8 MiB / 2 s) with no video decode, no HLS server and no playback session. Non-target streams are discarded for the pass, so the caps budget the *audio* rather than the interleaved container; without that, a UHD remux's multi-MB video packets exhaust the byte cap before any audio reaches the decoder and a genuinely Atmos track reports as not-Atmos. The scan does not answer off the first decoded frame: `libavcodec/ac3dec.c` assigns the profile per frame and resets it to unknown whenever the JOC flag is absent, so it keeps decoding within the same budget until the JOC profile appears or a cap fires, and a cap reached after real decodes still reports the observation instead of a give-up. Malformed, no-audio and non-EAC3 sources degrade to "not confirmed" rather than throwing, and a track's `isAtmos` is only ever set, never cleared. Scope is E-AC-3 JOC, which is what `TrackInfo.isAtmos` has always meant; TrueHD carrying Atmos is out of scope. `probe(url:)`/`probe(source:)` themselves are unmodified: this is a separate, strictly opt-in entry point for hosts (a details screen, say) that need an authoritative Atmos badge, not a flag on the default probe. Contributed by Brandon Moore (#214), with follow-up hardening in the scan, the option-range handling and the probe enrichment. Covered by `AtmosDetectionOptionsTests` and `AtmosDetectionProbeIntegrationTests`.
 
 ## [5.20.8] - 2026-07-25
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.20.8))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.20.8))
 
 ### Fixed
 
@@ -11545,7 +11545,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.20.7] - 2026-07-24
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.20.7))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.20.7))
 
 ### Added
 
@@ -11553,7 +11553,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.20.6] - 2026-07-24
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.20.6))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.20.6))
 
 ### Fixed
 
@@ -11561,7 +11561,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.20.5] - 2026-07-24
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.20.5))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.20.5))
 
 ### Fixed
 
@@ -11570,7 +11570,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.20.4] - 2026-07-24
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.20.4))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.20.4))
 
 ### Fixed
 
@@ -11578,15 +11578,15 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.20.3] - 2026-07-24
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.20.3))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.20.3))
 
 ### Fixed
 
-- **The first automatically deinterlaced software session after a process launch now warms the Metal deinterlace pipeline before playback reaches its first video frame.** FFmpeg created the `yadif_videotoolbox` Metal compute pipeline synchronously while processing the first interlaced frame. On a cold process this could delay video for roughly ten seconds while audio had already started; the same-URL reload was fast because the pipeline was then cached. A process-wide detached task now builds and destroys a small real hardware-deinterlace graph when `AetherEngine` initializes. Automatic deinterlacing awaits that shared warm-up before renderer audio activation and software-host creation, while forced software deinterlacing bypasses the wait. Warm-up failure remains nonfatal, so the real session still attempts hardware and retains its CPU fallback. Reported with precise cold-vs-warm timing by Simpendaal (#203). Covered by `Issue203SoftwareColdStartTests` and `DeinterlaceHardwareTests`.
+- **The first automatically deinterlaced software session after a process launch now warms the Metal deinterlace pipeline before playback reaches its first video frame.** FFmpeg created the `yadif_videotoolbox` Metal compute pipeline synchronously while processing the first interlaced frame. On a cold process this could delay video for roughly ten seconds while audio had already started; the same-URL reload was fast because the pipeline was then cached. A process-wide detached task now builds and destroys a small real hardware-deinterlace graph when `DaxEngine` initializes. Automatic deinterlacing awaits that shared warm-up before renderer audio activation and software-host creation, while forced software deinterlacing bypasses the wait. Warm-up failure remains nonfatal, so the real session still attempts hardware and retains its CPU fallback. Reported with precise cold-vs-warm timing by Simpendaal (#203). Covered by `Issue203SoftwareColdStartTests` and `DeinterlaceHardwareTests`.
 
 ## [5.20.2] - 2026-07-23
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.20.2))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.20.2))
 
 ### Fixed
 
@@ -11594,7 +11594,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.20.1] - 2026-07-23
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.20.1))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.20.1))
 
 ### Fixed
 
@@ -11602,7 +11602,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.20.0] - 2026-07-23
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.20.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.20.0))
 
 ### Fixed
 
@@ -11610,7 +11610,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.19.1] - 2026-07-22
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.19.1))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.19.1))
 
 ### Fixed
 
@@ -11618,15 +11618,15 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.19.0] - 2026-07-22
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.19.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.19.0))
 
 ### Added
 
-- **`LoadOptions.liveJoinProfile` with a `.fastZap` opt-in for low-latency live joins (IPTV channel zapping).** Raw live MPEG-TS on the native loopback path took 10-18 s to first frame on a strict-real-time origin: the 5.18.5 startup cushion gates the first manifest on `HOLD-BACK = 3 x TARGETDURATION` of content (the RFC 8216bis floor, which cannot be undercut without reintroducing the `-16832` restart loop), and with the fixed ~4 s segment cut target `TARGETDURATION` never fell below 6, so the holdback was always >= 18 s regardless of how short the source GOPs were. `.fastZap` cuts live segments at every keyframe past 0.5 s instead, so segments quantize to the source keyframe cadence, `TARGETDURATION` follows the real GOP length, and the holdback the join waits for shrinks proportionally: a short-GOP 1080p50 IPTV stream on a strict-real-time origin reaches `readyToPlay` in ~2 s instead of ~20 s. The holdback contract itself is unchanged in both profiles, so long-GOP sources degrade to `.standard` behavior automatically and bursty ingest origins keep the observed-cadence `TARGETDURATION` floor (#167). Trade-off, documented on the option: a smaller `TARGETDURATION` tightens AVPlayer's unchanged-playlist patience and live-edge buffer, so mid-stream stalls or bursts rebuffer more readily than under `.standard` (the default, byte-identical to 5.18.7). `aetherctl live` gains `--fast-zap` and `--preroll N` (0 models a strict-real-time origin with no backlog burst) for reproducible A/B join-latency runs. Proposed with field measurements by Simpendaal (#195). Covered by `Issue195FastLiveJoinTests`.
+- **`LoadOptions.liveJoinProfile` with a `.fastZap` opt-in for low-latency live joins (IPTV channel zapping).** Raw live MPEG-TS on the native loopback path took 10-18 s to first frame on a strict-real-time origin: the 5.18.5 startup cushion gates the first manifest on `HOLD-BACK = 3 x TARGETDURATION` of content (the RFC 8216bis floor, which cannot be undercut without reintroducing the `-16832` restart loop), and with the fixed ~4 s segment cut target `TARGETDURATION` never fell below 6, so the holdback was always >= 18 s regardless of how short the source GOPs were. `.fastZap` cuts live segments at every keyframe past 0.5 s instead, so segments quantize to the source keyframe cadence, `TARGETDURATION` follows the real GOP length, and the holdback the join waits for shrinks proportionally: a short-GOP 1080p50 IPTV stream on a strict-real-time origin reaches `readyToPlay` in ~2 s instead of ~20 s. The holdback contract itself is unchanged in both profiles, so long-GOP sources degrade to `.standard` behavior automatically and bursty ingest origins keep the observed-cadence `TARGETDURATION` floor (#167). Trade-off, documented on the option: a smaller `TARGETDURATION` tightens AVPlayer's unchanged-playlist patience and live-edge buffer, so mid-stream stalls or bursts rebuffer more readily than under `.standard` (the default, byte-identical to 5.18.7). `daxctl live` gains `--fast-zap` and `--preroll N` (0 models a strict-real-time origin with no backlog burst) for reproducible A/B join-latency runs. Proposed with field measurements by Simpendaal (#195). Covered by `Issue195FastLiveJoinTests`.
 
 ## [5.18.7] - 2026-07-22
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.18.7))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.18.7))
 
 ### Fixed
 
@@ -11635,7 +11635,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.18.6] - 2026-07-22
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.18.6))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.18.6))
 
 ### Fixed
 
@@ -11643,7 +11643,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.18.5] - 2026-07-22
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.18.5))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.18.5))
 
 ### Fixed
 
@@ -11651,15 +11651,15 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.18.4] - 2026-07-22
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.18.4))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.18.4))
 
 ### Fixed
 
-- **`AetherPlayerSurface` now rebinds its engine on every SwiftUI update, so replacing the `AetherEngine` instance at the same structural position no longer leaves fresh video black over working audio.** The surface bound the engine to its platform view only in `makeUIView`/`makeNSView`; the update path was empty. When a host tears down and recreates its engine at the same position (a retry/reload flow), SwiftUI reuses the platform view and calls only `updateUIView`, so the new engine's `bind(view:)` never ran: its `boundView` stayed nil, the post-load `presentCurrentLayer()` no-oped on the guard, and the reused view kept displaying the previous engine's detached layer. `isReadyForDisplay` read true throughout, because the host's layer reports ready without being attached to any on-screen view. `updateUIView`/`updateNSView` now call `engine.bind(view:)`; steady-state passes are a cheap no-op (`presentCurrentLayer()` re-attaches the same layer and `attach` short-circuits on identical layer), while an engine swap points the new engine at the reused view and re-attaches its layer. Hosts that keyed the surface identity to the engine (`.id(ObjectIdentifier(engine))`) as a workaround no longer need to. Root-caused and reported by rrgomes (#188). Covered by `Issue188SurfaceRebindTests`.
+- **`DaxPlayerSurface` now rebinds its engine on every SwiftUI update, so replacing the `DaxEngine` instance at the same structural position no longer leaves fresh video black over working audio.** The surface bound the engine to its platform view only in `makeUIView`/`makeNSView`; the update path was empty. When a host tears down and recreates its engine at the same position (a retry/reload flow), SwiftUI reuses the platform view and calls only `updateUIView`, so the new engine's `bind(view:)` never ran: its `boundView` stayed nil, the post-load `presentCurrentLayer()` no-oped on the guard, and the reused view kept displaying the previous engine's detached layer. `isReadyForDisplay` read true throughout, because the host's layer reports ready without being attached to any on-screen view. `updateUIView`/`updateNSView` now call `engine.bind(view:)`; steady-state passes are a cheap no-op (`presentCurrentLayer()` re-attaches the same layer and `attach` short-circuits on identical layer), while an engine swap points the new engine at the reused view and re-attaches its layer. Hosts that keyed the surface identity to the engine (`.id(ObjectIdentifier(engine))`) as a workaround no longer need to. Root-caused and reported by rrgomes (#188). Covered by `Issue188SurfaceRebindTests`.
 
 ## [5.18.3] - 2026-07-22
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.18.3))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.18.3))
 
 ### Fixed
 
@@ -11667,7 +11667,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.18.2] - 2026-07-21
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.18.2))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.18.2))
 
 ### Fixed
 
@@ -11676,7 +11676,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.18.1] - 2026-07-21
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.18.1))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.18.1))
 
 ### Fixed
 
@@ -11686,7 +11686,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.18.0] - 2026-07-21
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.18.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.18.0))
 
 ### Fixed
 
@@ -11694,11 +11694,11 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ### Added
 
-- New public error case `AetherEngineError.dolbyVisionUnplayableOnSoftwarePath(profile:)` (hence the minor bump).
+- New public error case `DaxEngineError.dolbyVisionUnplayableOnSoftwarePath(profile:)` (hence the minor bump).
 
 ## [5.17.5] - 2026-07-21
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.17.5))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.17.5))
 
 ### Fixed
 
@@ -11706,7 +11706,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.17.4] - 2026-07-21
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.17.4))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.17.4))
 
 ### Fixed
 
@@ -11714,7 +11714,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.17.3] - 2026-07-21
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.17.3))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.17.3))
 
 ### Fixed
 
@@ -11722,7 +11722,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.17.2] - 2026-07-21
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.17.2))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.17.2))
 
 ### Fixed
 
@@ -11730,7 +11730,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.17.1] - 2026-07-21
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.17.1))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.17.1))
 
 ### Fixed
 
@@ -11738,7 +11738,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.17.0] - 2026-07-21
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.17.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.17.0))
 
 ### Added
 
@@ -11751,7 +11751,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.16.2] - 2026-07-21
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.16.2))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.16.2))
 
 ### Fixed
 
@@ -11760,7 +11760,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.16.1] - 2026-07-21
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.16.1))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.16.1))
 
 ### Fixed
 
@@ -11768,7 +11768,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.16.0] - 2026-07-21
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.16.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.16.0))
 
 ### Added
 
@@ -11780,7 +11780,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.15.5] - 2026-07-21
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.15.5))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.15.5))
 
 ### Fixed
 
@@ -11788,7 +11788,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.15.4] - 2026-07-21
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.15.4))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.15.4))
 
 ### Fixed
 
@@ -11796,7 +11796,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.15.3] - 2026-07-20
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.15.3))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.15.3))
 
 ### Fixed
 
@@ -11804,7 +11804,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.15.2] - 2026-07-20
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.15.2))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.15.2))
 
 ### Fixed
 
@@ -11812,7 +11812,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.15.1] - 2026-07-20
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.15.1))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.15.1))
 
 ### Fixed
 
@@ -11820,7 +11820,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.15.0] - 2026-07-20
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.15.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.15.0))
 
 ### Added
 
@@ -11828,7 +11828,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.14.1] - 2026-07-20
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.14.1))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.14.1))
 
 ### Fixed
 
@@ -11836,7 +11836,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.14.0] - 2026-07-20
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.14.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.14.0))
 
 ### Added
 
@@ -11844,7 +11844,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.13.0] - 2026-07-20
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.13.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.13.0))
 
 ### Added
 
@@ -11852,7 +11852,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.12.0] - 2026-07-20
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.12.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.12.0))
 
 ### Added
 
@@ -11860,7 +11860,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.11.0] - 2026-07-20
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.11.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.11.0))
 
 ### Added
 
@@ -11868,7 +11868,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.10.0] - 2026-07-19
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.10.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.10.0))
 
 ### Added
 
@@ -11876,7 +11876,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.9.7] - 2026-07-19
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.9.7))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.9.7))
 
 ### Fixed
 
@@ -11884,7 +11884,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.9.6] - 2026-07-19
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.9.6))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.9.6))
 
 ### Fixed
 
@@ -11892,7 +11892,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.9.5] - 2026-07-19
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.9.5))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.9.5))
 
 ### Fixed
 
@@ -11904,7 +11904,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.9.4] - 2026-07-19
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.9.4))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.9.4))
 
 ### Fixed
 
@@ -11912,7 +11912,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.9.3] - 2026-07-19
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.9.3))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.9.3))
 
 ### Fixed
 
@@ -11920,7 +11920,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.9.2] - 2026-07-19
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.9.2))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.9.2))
 
 ### Fixed
 
@@ -11928,7 +11928,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.9.1] - 2026-07-19
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.9.1))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.9.1))
 
 ### Fixed
 
@@ -11936,7 +11936,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.9.0] - 2026-07-19
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.9.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.9.0))
 
 ### Fixed
 
@@ -11944,11 +11944,11 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ### Added
 
-- **`AetherEngineError.hlsPlaylistOnRawLivePath`.** `load()` now throws this typed, catchable error (with an actionable `LocalizedError` description) when an `.m3u8` playlist is misrouted onto the raw live path, pointing the caller at `LoadOptions.nativeRemoteHLS` / `HLSLiveIngestReader` instead of looping silently.
+- **`DaxEngineError.hlsPlaylistOnRawLivePath`.** `load()` now throws this typed, catchable error (with an actionable `LocalizedError` description) when an `.m3u8` playlist is misrouted onto the raw live path, pointing the caller at `LoadOptions.nativeRemoteHLS` / `HLSLiveIngestReader` instead of looping silently.
 
 ## [5.8.9] - 2026-07-19
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.8.9))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.8.9))
 
 ### Fixed
 
@@ -11956,7 +11956,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.8.8] - 2026-07-19
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.8.8))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.8.8))
 
 ### Fixed
 
@@ -11964,7 +11964,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.8.7] - 2026-07-19
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.8.7))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.8.7))
 
 ### Fixed
 
@@ -11972,7 +11972,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.8.6] - 2026-07-18
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.8.6))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.8.6))
 
 ### Changed
 
@@ -11980,7 +11980,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.8.5] - 2026-07-18
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.8.5))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.8.5))
 
 ### Fixed
 
@@ -11988,7 +11988,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.8.4] - 2026-07-18
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.8.4))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.8.4))
 
 ### Fixed
 
@@ -11996,15 +11996,15 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.8.3] - 2026-07-18
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.8.3))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.8.3))
 
 ### Fixed
 
-- **iOS / tvOS build fix for the #2 decodability probe.** `VTCapabilityProbe.canHardwareDecode` used `kVTVideoDecoderSpecification_RequireHardwareAcceleratedVideoDecoder` without the iOS 17 / tvOS 17 availability guard (the symbol did not exist on iOS before 17), so 5.8.2 compiled on macOS but failed the iOS / tvOS simulator build. Guarded the same way `HardwareVideoDecoder` does. No behavior change on shipping deployment targets. macOS (AetherPlayer) was unaffected in 5.8.2.
+- **iOS / tvOS build fix for the #2 decodability probe.** `VTCapabilityProbe.canHardwareDecode` used `kVTVideoDecoderSpecification_RequireHardwareAcceleratedVideoDecoder` without the iOS 17 / tvOS 17 availability guard (the symbol did not exist on iOS before 17), so 5.8.2 compiled on macOS but failed the iOS / tvOS simulator build. Guarded the same way `HardwareVideoDecoder` does. No behavior change on shipping deployment targets. macOS (the reference player) was unaffected in 5.8.2.
 
 ## [5.8.2] - 2026-07-18
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.8.2))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.8.2))
 
 ### Fixed
 
@@ -12012,7 +12012,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.8.1] - 2026-07-18
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.8.1))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.8.1))
 
 ### Fixed
 
@@ -12020,11 +12020,11 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ### Added
 
-- **Full Enhancement Layer (FEL) sources are logged during P7 to P8.1 conversion (#135).** The first RPU's enhancement-layer type is probed once; a FEL source (whose enhancement layer is discarded in the single-layer conversion, unlike a MEL source where the drop is lossless) now emits a one-line log, so a flatter-looking FEL disc can be triaged against a native P7 player. Also surfaced on `DoviConvertProbeResult.enhancementLayerType` for `aetherctl dovitest` validation. Thanks to rrgomes.
+- **Full Enhancement Layer (FEL) sources are logged during P7 to P8.1 conversion (#135).** The first RPU's enhancement-layer type is probed once; a FEL source (whose enhancement layer is discarded in the single-layer conversion, unlike a MEL source where the drop is lossless) now emits a one-line log, so a flatter-looking FEL disc can be triaged against a native P7 player. Also surfaced on `DoviConvertProbeResult.enhancementLayerType` for `daxctl dovitest` validation. Thanks to rrgomes.
 
 ## [5.8.0] - 2026-07-18
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.8.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.8.0))
 
 ### Added
 
@@ -12036,7 +12036,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.7.0] - 2026-07-18
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.7.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.7.0))
 
 ### Added
 
@@ -12049,7 +12049,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.6.2] - 2026-07-17
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.6.2))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.6.2))
 
 ### Fixed
 
@@ -12058,7 +12058,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.6.1] - 2026-07-17
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.6.1))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.6.1))
 
 ### Fixed
 
@@ -12066,7 +12066,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.6.0] - 2026-07-17
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.6.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.6.0))
 
 ### Added
 
@@ -12074,7 +12074,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.5.1] - 2026-07-17
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.5.1))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.5.1))
 
 ### Fixed
 
@@ -12082,7 +12082,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.5.0] - 2026-07-17
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.5.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.5.0))
 
 ### Changed
 
@@ -12090,7 +12090,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.4.1] - 2026-07-17
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.4.1))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.4.1))
 
 ### Fixed
 
@@ -12100,7 +12100,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.4.0] - 2026-07-17
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.4.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.4.0))
 
 ### Added
 
@@ -12112,7 +12112,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.3.1] - 2026-07-16
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.3.1))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.3.1))
 
 ### Fixed
 
@@ -12120,17 +12120,17 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.3.0] - 2026-07-16
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.3.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.3.0))
 
 ### Added
 
 - **Live audio delivery is decoupled from video decode pace (#107).** The software live (DVR) feeder fed audio interleaved behind the video renderer's back-pressure gate, capping the audio renderer's lead over the clock below one second; on devices where software 1080i decode plus deinterlacing runs near real time that margin is zero and every feeder stall was an audible dropout. An audio look-ahead pump now decodes and enqueues audio from the DVR ring up to a 4 s lead independent of the video path, so a slow video decode degrades to late video frames under smooth audio. DVR seeks reset the pump cursor atomically alongside the combined cursor.
 - **Live-edge source underruns pause and rebuffer instead of chopping forever (#107).** When the source itself briefly delivers below real time and playback drains the ring at the live edge, the free-running synchronizer clock used to outrun the stream permanently, leaving every later sample in the clock's past (continuous chopping that never recovered). The clock now pauses at 0.15 s of remaining audio lead, refills, and resumes at 2 s, mirroring AVPlayer's stall handling on the native path.
-- **`aetherctl play --audio-stats` and `--host-calls seekback`.** The play harness can now tap the decoded PCM and report per-second audio lead plus source-PTS continuity gaps, and script a DVR rewind plus live-edge return; this is the tooling the audio-chopping report was diagnosed and verified with.
+- **`daxctl play --audio-stats` and `--host-calls seekback`.** The play harness can now tap the decoded PCM and report per-second audio lead plus source-PTS continuity gaps, and script a DVR rewind plus live-edge return; this is the tooling the audio-chopping report was diagnosed and verified with.
 
 ## [5.2.1] - 2026-07-16
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.2.1))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.2.1))
 
 ### Changed
 
@@ -12138,12 +12138,12 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.2.0] - 2026-07-16
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.2.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.2.0))
 
 ### Added
 
 - **Teletext subtitles render on the overlay with page-state semantics (#107).** DVB teletext (libzvbi) captions now reach `subtitleCues` on every software session shape. libzvbi emits page content open-ended ("until replaced") and page erases as rect-less clear events; both now carry a text trim that closes earlier open cues at the event start, so live roll-up captions build and replace cleanly instead of accumulating. Open-ended windows are additionally capped at 120 s as a ghost-line bound. Validated end-to-end against Australian FTA broadcasts (1080i25 H.264, captions on page 801). Thanks to tresby for the tuner access that made the live validation possible.
-- **`aetherctl play`.** Full load+play session smoke test: 1 Hz transport telemetry, `--live` / `--dvr-window`, `--subs <codec-or-lang>` cue logging, and `--host-calls` mimicry of host post-load call sequences. Fails loud when the clock does not advance or a selected subtitle track produces no cues.
+- **`daxctl play`.** Full load+play session smoke test: 1 Hz transport telemetry, `--live` / `--dvr-window`, `--subs <codec-or-lang>` cue logging, and `--host-calls` mimicry of host post-load call sequences. Fails loud when the clock does not advance or a selected subtitle track produces no cues.
 
 ### Fixed
 
@@ -12153,7 +12153,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.1.0] - 2026-07-16
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.1.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.1.0))
 
 ### Added
 
@@ -12166,7 +12166,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.0.7] - 2026-07-15
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.0.7))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.0.7))
 
 ### Fixed
 
@@ -12174,7 +12174,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.0.6] - 2026-07-15
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.0.6))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.0.6))
 
 ### Fixed
 
@@ -12182,7 +12182,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.0.5] - 2026-07-14
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.0.5))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.0.5))
 
 ### Added
 
@@ -12194,7 +12194,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.0.4] - 2026-07-13
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.0.4))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.0.4))
 
 ### Fixed
 
@@ -12202,7 +12202,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.0.3] - 2026-07-12
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.0.3))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.0.3))
 
 ### Fixed
 
@@ -12210,7 +12210,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.0.2] - 2026-07-11
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.0.2))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.0.2))
 
 ### Fixed
 
@@ -12218,7 +12218,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.0.1] - 2026-07-10
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.0.1))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.0.1))
 
 ### Fixed
 
@@ -12230,7 +12230,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [5.0.0] - 2026-07-09
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/5.0.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/5.0.0))
 
 ### Breaking
 
@@ -12245,7 +12245,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 - **Buffered position for host scrub bars (#33).** `bufferedPosition` reports the disk cache's contiguous read-ahead frontier on the playlist axis for native direct play, so hosts can draw a buffered band ahead of the playhead.
 - **Interlaced live TV: software deinterlace + DVB teletext (#107).** Interlaced H.264 routes to the software path with bwdif deinterlacing, and DVB teletext decodes through libzvbi into WebVTT cues. FFmpegBuild 1.0.5.
 - **Cache-backed VOD scrub stills (#106).** Single-connection VOD sources render scrub thumbnails from the segment cache, the VOD twin of the live-TV path, instead of opening a second origin connection.
-- **Remote-HLS audio tap delivery (#95).** `installAudioTap()` now delivers on the remote-HLS path (VOD and live): rendition/variant resolver, segment fetch + decrypt, self-contained TS/fMP4 decode, a playhead-follow reader, a monotonic gate trimming seam overlaps, and `audioTapHasDeliverySource` for host fail-loud. `aetherctl audiotap --remote` drives it.
+- **Remote-HLS audio tap delivery (#95).** `installAudioTap()` now delivers on the remote-HLS path (VOD and live): rendition/variant resolver, segment fetch + decrypt, self-contained TS/fMP4 decode, a playhead-follow reader, a monotonic gate trimming seam overlaps, and `audioTapHasDeliverySource` for host fail-loud. `daxctl audiotap --remote` drives it.
 - **Subtitle-preserving reduced-master fallback (#98).** Display-rejection fallback now stages master to reduced to media: the served reduced master keeps HDR and the subtitle renditions instead of dropping straight to a bare media playlist. `nativeSubtitleRenditionsServed` is published for the host external-subtitle window.
 - **`SubtitleImage.canvasSize` (#112).** Bitmap cues carry their composition canvas size so hosts can map them onto the rendered video rect (defaulted parameter, source-compatible).
 - **Stats surface.** Declared source video bitrate (with Matroska `BPS` fallback), nominal frame rate, audio bitrate, and bridge output are published for host stats overlays.
@@ -12256,7 +12256,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 - **DV P5 still tone-map (#103).** The DV P5 still converter matches libplacebo's BT.2390 tone-map and applies the RPU reshaping curves.
 - **Backward-scrub cold read reconnects fast (#93, #96).** The detour fetch a starved backward scrub rides is bounded to a ~4 s budget instead of waiting out the 15/35 s socket timeouts, and `markClosed` cancels the persistent connection.
 - **Stall-recovery nudge reads the rendered frame (#115).** The stalled-consumer nudge re-reads the position at nudge time instead of reusing the pre-grace wedge capture, which skipped VOD playback backward on re-engage.
-- **AVAudioSession hang-risk diagnostic from the engine constructor (#114).** `AetherEngine.init()` runs on the main actor, so its `setCategory(.playback, ...)` / `setSupportsMultichannelContent(true)` pair, both XPC round-trips to mediaserverd, executed on the main thread. The category is now declared on a detached task; every load path awaits it before the first activation, preserving issue #24's "declare early, never activate at init" contract.
+- **AVAudioSession hang-risk diagnostic from the engine constructor (#114).** `DaxEngine.init()` runs on the main actor, so its `setCategory(.playback, ...)` / `setSupportsMultichannelContent(true)` pair, both XPC round-trips to mediaserverd, executed on the main thread. The category is now declared on a detached task; every load path awaits it before the first activation, preserving issue #24's "declare early, never activate at init" contract.
 - **Cold DV/HDR master start gates on real track readiness (#35),** falling back to media when the tracks never materialize, and the #65 backpressure wedge detector is suspended until the first rendered frame so a slow DV-master pre-roll is not treated as a wedge.
 - **Scrub clock held through a wedged-restart recovery (#37 resurface, #93).**
 - **Resolved content lengths shared across demuxer opens (#112).** `SourceContentLengthCache` lets an open whose size probe was starved under concurrent load (or 429'd) reuse an already-resolved length for the same origin and stay byte-seekable; a genuinely length-less source never populates the cache.
@@ -12266,7 +12266,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [4.12.1] - 2026-07-05
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/4.12.1))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/4.12.1))
 
 ### Fixed
 
@@ -12274,11 +12274,11 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [4.12.0] - 2026-07-05
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/4.12.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/4.12.0))
 
 ### Added
 
-- **Opt-in decoded PCM audio tap (#95).** `installAudioTap()` streams playback audio as mono Float32 48 kHz `AVAudioPCMBuffer`s with source-PTS timestamps and discontinuity flags, for host-side speech/audio features (live transcription, ShazamKit). Native path decodes the engine's own loopback segments near the playhead (zero extra network, follows the active track, cannot stall playback); software path mirrors the existing PCM decode. New `aetherctl audiotap` verification command.
+- **Opt-in decoded PCM audio tap (#95).** `installAudioTap()` streams playback audio as mono Float32 48 kHz `AVAudioPCMBuffer`s with source-PTS timestamps and discontinuity flags, for host-side speech/audio features (live transcription, ShazamKit). Native path decodes the engine's own loopback segments near the playhead (zero extra network, follows the active track, cannot stall playback); software path mirrors the existing PCM decode. New `daxctl audiotap` verification command.
 - **Configurable forward-buffer window (#102).** `LoadOptions.forwardBufferSegments` sets how many segments the native path buffers ahead (clamped 4...150); nil keeps the adaptive default, letting hosts trade memory for resilience on slow or unstable sources.
 - **Dolby Vision profile exposed for stats (#103).** `SourceProbe.dvProfile` and the live `sourceDVProfile` publish the source's DV profile number (5 / 7 / 8 / 10), so hosts can label "Dolby Vision P5" without a separate probe.
 - **CEA-608 as a native WebVTT rendition on iOS (#98).** Decoded 608 captions are bridged into the native rendition machinery, so they survive PiP and AirPlay through the existing WebVTT path.
@@ -12309,7 +12309,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ## [4.11.0] - 2026-07-03
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/4.11.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/4.11.0))
 
 ### Fixed
 
@@ -12327,11 +12327,11 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ### Added
 
-- **`aetherctl pktdump`.** Raw video packet timing (dts / pts / duration, NOPTS and monotonicity stats, delta histograms) as delivered by the demuxer under a selectable open profile (`--profile playback|restartReopen|stillExtraction`). The differential between profiles is what isolated the #93 judder root cause; backed by the public `PacketTimingProbe`.
+- **`daxctl pktdump`.** Raw video packet timing (dts / pts / duration, NOPTS and monotonicity stats, delta histograms) as delivered by the demuxer under a selectable open profile (`--profile playback|restartReopen|stillExtraction`). The differential between profiles is what isolated the #93 judder root cause; backed by the public `PacketTimingProbe`.
 
 ## [4.10.0] - 2026-07-02
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/4.10.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/4.10.0))
 
 ### Added
 
@@ -12353,7 +12353,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 - **tvOS build.** The segment-retention free-space clamp queried `volumeAvailableCapacityForImportantUsage`, which does not exist on tvOS; tvOS now uses the plain `volumeAvailableCapacity` key.
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/4.9.1))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/4.9.1))
 
 ## [4.9.0] - 2026-07-02
 
@@ -12369,16 +12369,16 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 - **A producer restart now continues the fMP4 media timeline instead of zero-basing it (Sodalite#32, #93).** Every restart allocates a fresh mp4 muxer, and movenc zero-based each instance's timeline, so a restart-produced segment carried `tfdt=0` while the VOD playlist placed it at its plan offset: an implicit timeline discontinuity on every seek-restart. AVPlayer papered over it for plain playback, but it detaches AVKit's legible renderer mid-PiP (Sodalite#32) and matches the playhead/loaded-range decoupling signature (#93). The muxer now sets `movflags +frag_discont` with `avoid_negative_ts=disabled` so `tfdt` carries the producer's absolute output timestamps, the restart audio gate inherits the session shift (video shift rescaled, as head-of-stream always did) instead of snapping audio onto the video seam and off the source frame grid, and leading head-of-stream audio that would map below zero is dropped. A restarted segment is now byte-identical to its continuously-produced twin modulo the per-muxer `mfhd` sequence number, pinned by a new witness test on a committed A/V fixture; the init segment stays byte-identical across restarts. Head-of-stream audio also no longer has its first frame artificially stretched to absorb the intrinsic A/V offset; the true offset lands in `tfdt`.
 - **E-AC-3/AC-3/TrueHD no longer wedge the fragmented-mp4 muxer on an out-of-cache backward seek (#94).** Under `+delay_moov` the mp4 muxer writes `moov` lazily on the first flush, and for AC-3/E-AC-3/TrueHD the audio sample entry (`dac3`/`dec3`/`dmlp`) can only be built from a parsed audio packet — so a first `moov` flush that fires video-only errors `-22` ("Cannot write moov atom before EAC3 packets parsed"), the segment cut fails, and the fresh muxer the producer builds at a backward-seek restart is retried forever (AVPlayer 503 → forever-loading spinner). `MP4SegmentMuxer` now latches at init whether the audio codec needs a parsed packet and, scoped to those codecs only, guards the #64 RAM-cap interim flush and proactively primes `moov` with the first audio packet. AAC and every other codec keep the stock path (no early flush, full RAM-cap bound), so there is no audio-dropout regression.
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/4.9.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/4.9.0))
 
 ## [4.8.0] - 2026-06-30
 
 ### Added
 
 - **Unified `playbackPhase` as the playback-status source of truth (#85).** A published `playbackPhase` enum replaces ad hoc status flags, with a typed `.stalled(reconnecting:)` case and a typed `onNetworkPhaseChanged` reader callback wired across the native, software, and audio hosts.
-- **Software-path background audio on iOS.** Software-decode playback keeps audio alive when the app backgrounds, via a background-audio-only demux loop and a wedge-safe keepalive policy. Exercised by the new `aetherctl bgaudio` harness.
-- **`aetherctl segverify`.** A deterministic, headless probe that decodes each loopback segment in isolation and reports whether it is independently decodable (the segment-independence ground truth used to verify #92).
-- **`aetherctl --throttle-kbps`.** Slow-CDN simulation for `serve` / `segverify`, to reproduce backpressure and recovery behaviour under a bandwidth cap.
+- **Software-path background audio on iOS.** Software-decode playback keeps audio alive when the app backgrounds, via a background-audio-only demux loop and a wedge-safe keepalive policy. Exercised by the new `daxctl bgaudio` harness.
+- **`daxctl segverify`.** A deterministic, headless probe that decodes each loopback segment in isolation and reports whether it is independently decodable (the segment-independence ground truth used to verify #92).
+- **`daxctl --throttle-kbps`.** Slow-CDN simulation for `serve` / `segverify`, to reproduce backpressure and recovery behaviour under a bandwidth cap.
 
 ### Fixed
 
@@ -12389,7 +12389,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 - **No multi-second startup stall on remote PGS subtitles (#87).** The subtitle side demuxer skips `find_stream_info` and reads the codec from the header or PMT, with a bounded fallback, removing the blocking probe at load.
 - **Correct HDR and Dolby Vision format label in Stats for Nerds on iOS.**
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/4.8.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/4.8.0))
 
 ## [4.7.0] - 2026-06-29
 
@@ -12399,7 +12399,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 - **iOS background playback.** A wedge-safe background keepalive policy plus a PiP and background-playback API for hosts, so native-path iOS playback survives backgrounding and Picture-in-Picture.
 - **Experimental native WebVTT subtitles (gated).** A WebVTT `SUBTITLES` rendition served over the loopback so text subtitles can reach PiP / AirPlay via `AVMediaSelection`, opt-in behind `LoadOptions.prepareNativeSubtitles` and inert by default (reliable display through a custom-transport player is still open, #55).
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/4.7.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/4.7.0))
 
 ## [4.6.3] — 2026-06-27
 
@@ -12407,7 +12407,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 - **A remote ISO no longer recognizes the disc twice at startup (#76).** The 4.6.2 cache stopped the per-switch re-open, but the reporter still saw the disc open twice before playback began. The probe demuxer opens the source with no explicit title (`selectTitleID == nil`) and caches the recognition under that key, while the rest of the engine references that same title by its resolved id (the default resolves to title index 0, and `DiscTitle.id == index`): background reloads and the subtitle side demuxer pass the concrete id, never nil. The side demuxer's first open therefore missed the probe's cache entry and re-ran the full UDF / `.mpls` parse, the second "disc tray" open before the first cue. `DiscReader.storeRecognition` now aliases the entry under the resolved selected index when it differs from the requested id, so the nil-probe recognition is hit by the concrete-id lookup. Disc recognition runs once per session; the subtitle side demuxer still attaches its own (probe-capped) demuxer for the bitmap-subtitle stream, which is decoded out-of-band from a separate context by design, but no longer re-recognizes the disc in front of it.
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/4.6.3))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/4.6.3))
 
 ## [4.6.2] — 2026-06-27
 
@@ -12415,7 +12415,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 - **Subtitle and audio track switches on a remote ISO no longer re-open the source (#76).** Selecting a subtitle track, switching audio, or seeking re-opened a demuxer, and every open re-ran disc recognition: the UDF / ISO9660 directory parse plus a read of every `.mpls` (Blu-ray) or `.IFO` (DVD) over HTTP. On a disc with dozens of playlists that round-tripped many times per switch, which the reporter saw as the "disc tray" reopening on each subtitle change. Two changes remove it. (1) `DiscReader.wrap` now memoizes the parsed disc structure (title list + clip extents) per source URL and selected title, so a reopen rebuilds only the cheap concat reader and skips the directory re-parse; the main pump, the subtitle side demuxer, and the audio reload share one cache, so recognition runs once per session. (2) For URL sources the subtitle side demuxer is retained per source + title and reused across track switches and seeks: the open container is re-seeked to the new playhead and re-pointed at the new stream index, with no re-open or re-probe. A successor reader hands off from its predecessor before touching the shared demuxer, so they never read it concurrently. Custom sources (SMB) still open per switch but benefit from the recognition cache.
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/4.6.2))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/4.6.2))
 
 ## [4.6.1] — 2026-06-27
 
@@ -12423,7 +12423,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 - **Hardened the 4.6.0 in-band CEA-608 closed-caption path (#77).** Two robustness fixes from post-merge review. (1) The `ClosedCaptionTap` decoded on the producer pump thread with no lock, on the assumption of a single pump. The restart path abandons an old pump after a 5 s join timeout (`HLSVideoEngine.performRestart`), so an abandoned pump can briefly overlap the new one calling into the same tap, racing the (not-thread-safe) `CEA608Decoder` and the cue buffer. The tap now guards its decode state with a lock, mirroring `NativeSubtitleCueStore` (#55); worst case during the rare overlap is a few garbled cues that self-correct on the next reset / EOC. (2) Seeking with closed captions active left the pre-seek caption on screen until the next caption decoded, because the CC seek path reset the tap but did not clear the mirrored cues. It now clears them immediately, symmetric with the side-demuxer subtitle path.
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/4.6.1))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/4.6.1))
 
 ## [4.6.0] — 2026-06-27
 
@@ -12431,7 +12431,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 - **In-band CEA-608 closed captions from a demuxable caption track, rendered through the host overlay (#77).** A source whose only caption track is an embedded CEA-608 stream (`eia_608`, e.g. a QuickTime/MP4 `c608` track) previously could not render: FFmpegBuild ships no `ccaption` decoder, so the side-demuxer `EmbeddedSubtitleDecoder` open failed and the track sat active-but-blank (`subActive=true / subCues=0`). The engine now reads that caption track's `cc_data` off the segment producer's existing source connection: a read-only observer keeps the `eia_608` stream in the demuxer's keep-set, hands each of its packets to an external `ClosedCaptionTap`, then drops it (never muxed → the loopback-HLS segment output is byte-identical to the no-CC path). An in-house CEA-608 decoder (pop-on / roll-up / paint-on, PAC row addressing, mid-row codes, and the basic / special / extended West-European character sets; odd-parity validation, doubled-control suppression and the character / PAC tables validated against FFmpeg's `ccaption_dec.c`) turns the bytes into cues published on the same `subtitleCues` host-overlay path as every other side-decoded subtitle codec. Because the tap owns the cue buffer and rides the producer (re-threaded onto every restart via `makeProducer`), captions appear instantly on enable (no second demuxer, no extra connection) and survive seek / reload / wedge. The native `mov_text` rendition (#55) is untouched: CC is excluded from that path (it can't become `tx3g`) and rendered through the overlay like the bitmap subtitle codecs, so (as with those) it is host-overlay only (no PiP / AirPlay CC). First cut: 608 field-1 / channel CC1; CEA-708 (DTVCC) and field 2 are follow-ons. Thanks to DrHurt for the externalise-subtitles steer.
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/4.6.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/4.6.0))
 
 ## [4.5.7] — 2026-06-27
 
@@ -12439,23 +12439,23 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 - **On macOS the video image slid off-center during a live window resize, snapping back centered once the drag ended (#80).** The hosted video `CALayer` was added as a sublayer with no autoresizing mask, so its frame only caught up on the next `layout()` pass, a frame behind the continuously-changing view `bounds` during the drag. Because an `NSView`'s backing layer is anchored bottom-left, that one-pass lag read as the image drifting off-center while resizing. The layer now gets a flexible autoresizing mask (`[.layerWidthSizable, .layerHeightSizable]`) in the AppKit branch, so Core Animation stretches it in lockstep with the superlayer's bounds on every frame; initialized to full bounds, it starts and stays full-bounds (and centered) throughout. AppKit-only branch, so iOS/tvOS are untouched, and no effect on decode, timing, or audio. Reported by reckloon from a downstream consumer (Ocelot).
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/4.5.7))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/4.5.7))
 
 ## [4.5.6] — 2026-06-27
 
 ### Fixed
 
-- **A video file silently degraded to the audio-only backend when its open-time probe lost to a transient origin error (#78).** When the probe open hit a rate-limit (a 429 whose body parsed as `AVERROR_INVALIDDATA`), the engine logged `probe failed (...); proceeding without criteria` and then routed a 4K HEVC VOD to the audio-only path: audio played, no picture for the rest of the session, Live state showing `Backend audio, resolution 0x0`. Root cause was a conflation of "probe failed" with "file has no video": on probe failure `hasVideoStream` was false not because the file lacked video but because we never looked, and `shouldUseAudioOnlyPath` read that as no-video and dispatched `audio dispatch: codec=0 -> FFmpeg`. Once connections recovered the demux open enumerated `stream[0] type=video codec=hevc 3840x2160` (the audio-only decision was already locked in). The audio-only path is now reserved for an explicit `audioOnly` request or a *successful* probe that genuinely found no video. A failed probe on a non-audioOnly URL source falls through to the native video path (custom and live sources already fail-fast on a failed probe), so `HLSVideoEngine` reopens the source and discovers the stream. Reported by the AetherPlayer community.
+- **A video file silently degraded to the audio-only backend when its open-time probe lost to a transient origin error (#78).** When the probe open hit a rate-limit (a 429 whose body parsed as `AVERROR_INVALIDDATA`), the engine logged `probe failed (...); proceeding without criteria` and then routed a 4K HEVC VOD to the audio-only path: audio played, no picture for the rest of the session, Live state showing `Backend audio, resolution 0x0`. Root cause was a conflation of "probe failed" with "file has no video": on probe failure `hasVideoStream` was false not because the file lacked video but because we never looked, and `shouldUseAudioOnlyPath` read that as no-video and dispatched `audio dispatch: codec=0 -> FFmpeg`. Once connections recovered the demux open enumerated `stream[0] type=video codec=hevc 3840x2160` (the audio-only decision was already locked in). The audio-only path is now reserved for an explicit `audioOnly` request or a *successful* probe that genuinely found no video. A failed probe on a non-audioOnly URL source falls through to the native video path (custom and live sources already fail-fast on a failed probe), so `HLSVideoEngine` reopens the source and discovers the stream. Reported by the the reference player community.
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/4.5.6))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/4.5.6))
 
 ## [4.5.5] — 2026-06-27
 
 ### Fixed
 
-- **Selecting an embedded subtitle on a network ISO (Blu-ray / DVD over http) never showed cues, while the same disc worked from a local ISO (#76).** The embedded subtitle side-demuxer logged `embedded subtitle reader exited (cancelled=true) packetsRead=0`: it was superseded by a seek / title switch / re-select before it read a single packet. The open was glacially slow on a remote disc. It re-opened with the full 50 MB / 60 s probe, and the disc's sparse `hdmv_pgs_subtitle` streams never resolve codec parameters, so `find_stream_info` read to the full 50 MB over http chasing them (the #75 pattern). It then ran the MKV cue-index prewarm seek (`duration × 0.5`), a cold range read to the middle of a 32 GB ISO that buys nothing for a concat MPEG-TS / VOB disc. Together the open ran tens of seconds; locally both are instant, so it only failed over http. `EmbeddedSubtitleDecoder` needs only codec id / type (carried in the container header / MPEG-TS PMT and resolved by the open itself) and seeds bitmap canvas dims from the source video size, so the full chase is pure cost. The side-demuxer now caps its probe to 4 MB / 5 s (honouring an even tighter caller budget), skips the cue-index prewarm seek for disc sources, and opens the same BD/DVD title the user is watching rather than always title 0. Applied to both the inline reader and the native multi-decode (#55) reader. Reported by the AetherPlayer community.
+- **Selecting an embedded subtitle on a network ISO (Blu-ray / DVD over http) never showed cues, while the same disc worked from a local ISO (#76).** The embedded subtitle side-demuxer logged `embedded subtitle reader exited (cancelled=true) packetsRead=0`: it was superseded by a seek / title switch / re-select before it read a single packet. The open was glacially slow on a remote disc. It re-opened with the full 50 MB / 60 s probe, and the disc's sparse `hdmv_pgs_subtitle` streams never resolve codec parameters, so `find_stream_info` read to the full 50 MB over http chasing them (the #75 pattern). It then ran the MKV cue-index prewarm seek (`duration × 0.5`), a cold range read to the middle of a 32 GB ISO that buys nothing for a concat MPEG-TS / VOB disc. Together the open ran tens of seconds; locally both are instant, so it only failed over http. `EmbeddedSubtitleDecoder` needs only codec id / type (carried in the container header / MPEG-TS PMT and resolved by the open itself) and seeds bitmap canvas dims from the source video size, so the full chase is pure cost. The side-demuxer now caps its probe to 4 MB / 5 s (honouring an even tighter caller budget), skips the cue-index prewarm seek for disc sources, and opens the same BD/DVD title the user is watching rather than always title 0. Applied to both the inline reader and the native multi-decode (#55) reader. Reported by the the reference player community.
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/4.5.5))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/4.5.5))
 
 ## [4.5.4] — 2026-06-26
 
@@ -12463,7 +12463,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 - **Resuming or seeking into a wide-interleave progressive MP4 desynced audio ~1 s ahead of video (#74 follow-up).** The 4.5.1 fix buffered pre-video-gate audio only at head-of-stream, so first-frame playback is in sync, but a mid-file seek/resume on a source that muxes audio ahead of video in file order still drifted. On a restart the demuxer lands before the video keyframe and scans forward to it; the audio that matches the keyframe is muxed earlier in the file, so it is read during that scan while the audio gate is still closed and was dropped. The post-gate restart-target filter then snapped the next (~1 s-later) audio onto the keyframe, putting audio ahead of picture (reporter trace: `audio gate open: actual=44112896 target=44064064 gapMs=1017.3`). The producer now buffers pre-gate audio on a VOD restart as well, not just head-of-stream, so the same restart-target filter selects the matching packet from the `[target, …]` window and the gate opens at `gapMs ≈ 0`. Live restart keeps the original drop (its program-boundary re-anchor handles audio separately); the buffer stays bounded by the existing 8 MB cap, and normal-interleave seeks are unaffected. Reported and root-caused by reckloon.
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/4.5.4))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/4.5.4))
 
 ## [4.5.3] — 2026-06-26
 
@@ -12471,7 +12471,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 - **A rapid scrub burst could leave the loopback-HLS VOD producer permanently anchored away from the playhead (#79).** The 4.2.2 seek-deadline recovery reconciles the engine clock to AVPlayer's real rendered position and re-anchors the segment producer there. Under a sustained bidirectional scrub burst on a bridged-audio title that re-anchor was routed through the burst-coalescing restart path (#35), where a later coalesced scrub target overwrote it, so the producer settled at the stale scrub position (~3914 s) while the clock sat at the rendered position (~5577 s), a ~1660 s gap AVPlayer could never close, leaving it starved with no recovery. The recovery re-anchor is now *authoritative*: computed from AVPlayer's real position, it wins the coalescer's pending slot over any in-flight scrub target (a newer authoritative re-anchor still supersedes an older one), so the producer ends where the clock was reconciled to. The backpressure wedge breaker uses the same authoritative path; live segment-loss reopen is unaffected. Separately, when a restart found the old producer wedged in a blocking network read on the shared demuxer (which `stop()` cannot interrupt), the new producer queued behind that read for the full ~20 s connection-stall timeout (a ~25 s restart). On the single-demuxer VOD path the engine now opens a fresh demuxer, aborts the wedged read, and hands the fresh demuxer to the new producer, which also frees the wedged reader's buffers promptly instead of after 20 s. Thanks to reckloon for the frame-exact trace and the root-cause analysis.
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/4.5.3))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/4.5.3))
 
 ## [4.5.2] — 2026-06-26
 
@@ -12479,7 +12479,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 - **A user pause was misread as a backpressure wedge, deadlocking the loopback-HLS VOD path (#65).** The 4.2.2 wedge-breaker re-anchors the producer when the consumer's fetch target freezes. A paused AVPlayer freezes that target legitimately (it issues no forward fetch by design), so a pause longer than ~24 s on a bridged-audio loopback-HLS title (TrueHD, DTS-HD MA, or any codec that routes through the FLAC/EAC3 bridge) tripped the breaker. The re-anchor loop then ran against a player that cannot advance, exhausted its attempts, and left the producer re-anchored ahead of a buffer stranded behind the playhead, a state resume could not recover (force-quit required). Wedge detection now gates on play intent: it tracks `timeControlStatus` and suspends while the player is paused, so a pause of any length never trips it and the window after resume starts fresh. A genuine starved wedge (the player wants to play but is buffer-starved, `waitingToPlay`) still trips, and the seek-deadline reconcile gets the same pause guard so a paused scrub is not mistaken for a starved seek. Thanks to rrgomes and reckloon for the independent captures and the precise root-cause analysis.
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/4.5.2))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/4.5.2))
 
 ## [4.5.1] — 2026-06-26
 
@@ -12489,7 +12489,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 - **An unresolvable cover-art stream made remote open read to the full probe budget (#75).** A remote MP4 carrying an embedded cover-art stream (mjpeg reported as 0x0) kept `avformat_find_stream_info` reading toward `probesize` (tens of MB pulled over the network) trying to resolve codec parameters that never resolve, even though the real H.264 + AAC streams were available almost immediately. Attached-picture streams are now reclassified to `AVMEDIA_TYPE_ATTACHMENT` before stream-info probing, so they resolve instantly and the probe stops once the real streams are known. Cover-art extraction is unaffected (it reads the attached picture plus the unchanged disposition). Thanks to reckloon for the report.
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/4.5.1))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/4.5.1))
 
 ## [4.5.0] — 2026-06-26
 
@@ -12501,7 +12501,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 - **Bitmap subtitles leaked into the native `mov_text` rendition (#55).** With `prepareNativeSubtitles` set, two sites matched `TrackInfo.codec` (the libavcodec *decoder* name, e.g. `pgssub`) against an exact-match set of *descriptor* names (`hdmv_pgs_subtitle`, `dvb_subtitle`, `dvd_subtitle`, `xsub`), so PGS / DVB / DVD bitmap tracks were not excluded (only `xsub` matched by coincidence). They leaked into the `mov_text` trak table and the native-store-attach set, producing phantom entries in the `AVMediaSelection` legible group and a store/reader index mismatch. Both sites now use a shared decoder-name `isBitmapSubtitleCodec` classifier that agrees with the reader's enum classifier, so only true text tracks become native `mov_text` traks.
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/4.5.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/4.5.0))
 
 ## [4.4.0] — 2026-06-26
 
@@ -12509,7 +12509,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 - **First-frame subtitle selection by language preference (#73).** A host with a saved subtitle-language preference had to read the post-load `subtitleTracks` and language-match `selectSubtitleTrack` itself. New `LoadOptions.preferredSubtitleLanguages` (ordered; ISO 639-1 / 639-2 codes or English names, e.g. `["en", "de"]`; default empty) lets the engine activate the first subtitle track whose language matches a preference (preferences scanned in order, case-insensitive, ISO 639-1/2 B+T and English-name synonyms) at the end of a successful load, mirroring the audio twin (`preferredAudioLanguages`, #72). No match leaves subtitles off (the default). The host-overlay path is used (equivalent to a `selectSubtitleTrack` call), the resolved track is published via the new `activeSubtitleTrackIndex` (parity with `activeAudioTrackIndex` so a picker reflects it), and the side demuxer is anchored at the resume position (clamped to the probe duration) instead of byte 0. Unlike `preferredAudioLanguages` (whose track is muxed into the loopback HLS at the first frame, so a late pick forces a pre-probe or reload), this is pure convenience: subtitles are activated post-load by a side demuxer at no reload or pre-probe cost, so it only spares a host from language-matching `subtitleTracks` itself. Independent of `prepareNativeSubtitles`, whose default selection stays host-driven via `setNativeSubtitleSelected`. Empty preferences is a behavioral no-op, so nothing changes until a host opts in. The audio half of #73 already shipped in 4.3.0. Thanks to reckloon for the request.
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/4.4.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/4.4.0))
 
 ## [4.3.0] — 2026-06-26
 
@@ -12517,7 +12517,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 - **First-frame audio selection by language preference (#72).** A host that wants a saved audio-language preference honored on the first frame previously had to open the source an extra time to pick the track (an audio pre-probe) or reload via `selectAudioTrack` after load. Each extra open re-runs `avformat_open_input` + `find_stream_info` + the size probe, multiplying pre-first-frame latency and request volume against a remote source. New `LoadOptions.preferredAudioLanguages` (ordered; ISO 639-1 / 639-2 codes or English names, e.g. `["en", "de"]`; default empty) lets the engine resolve the audio track from its single internal probe: an explicit `audioSourceStreamIndex` still wins, else the first track matching a preference in order (case-insensitive, ISO 639-1/2 B+T and English-name synonyms), else the container default. The resolved index drives the played audio on both the native and software paths. Empty preferences with no override is a behavioral no-op, so nothing changes until a host opts in; a probe-failed source still honors an explicit override verbatim. The engine already reuses its single probe demuxer as the session demuxer, so honoring the preference here removes the remaining redundant open for the prefer-a-language case. Thanks to reckloon for the request and the staged-reuse framing.
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/4.3.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/4.3.0))
 
 ## [4.2.3] — 2026-06-26
 
@@ -12525,7 +12525,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 - **Redundant open-time size probe on remote HTTP sources (#70).** `AVIOReader.open()` fired a dedicated `probeFileSize()` round-trip (a `Range: bytes=0-0` GET, falling back to HEAD) before opening the real data connection, even though that connection's own `Range: bytes=0-` request returns a 206 whose `Content-Range` already carries the total. On origins that omit a length for `bytes=0-0` the probe also paid a second HEAD round-trip, and that HEAD was the request some origins rate-limited (429), dropping an otherwise-fine source into seekless streaming mode. The playback path now derives the size from the first data connection's response (206 `Content-Range`, or `Content-Length` on a from-0 2xx), so the common case skips the probe entirely; live skips it too (its result was discarded anyway and it burned the Range timeout on transcode endpoints that reject Range). When the data connection resolves no size (a genuinely length-less origin, a transient 429, slow response headers, or a length only reachable via HEAD), the open falls back to the exact prior probe path on a separate connection and budget, so seekability is preserved whenever a size is reachable and only a truly length-less source streams. The size is now folded in under the connection's existing lock, and the remaining still-extraction probe switches `bytes=0-0` to `bytes=0-` for the same one-shot win. Thanks to reckloon for the diagnosis and the confirmed `bytes=0-` probe shape.
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/4.2.3))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/4.2.3))
 
 ## [4.2.2] — 2026-06-26
 
@@ -12533,7 +12533,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 - **Loopback-HLS VOD scrub-burst livelock (#65).** A sustained bidirectional scrub burst on the native (loopback-HLS) direct-play path could deadlock playback: the engine clock latched at an optimistic seek target AVPlayer never physically reached, while the segment producer parked on backpressure with no VOD watchdog. The two halves waited on each other with no recovery floor, so the picture froze 30 to 40 seconds behind the reported clock and never recovered. Two coupled fixes give the path a recovery floor. The native VOD seek await is now bounded by a cadence budget: when a seek does not land and AVPlayer is genuinely starved (no forward buffer), the engine reconciles its clock to AVPlayer's real rendered position instead of the unreachable target and re-anchors the producer there, while a slow-but-buffering seek still awaits its real landing unchanged. And the VOD backpressure park now has the watchdog the live paths always had: a consumer fetch target frozen past a threshold breaks the park and re-anchors the producer on AVPlayer's real position (a slow-but-advancing consumer never trips it, and a storm guard bounds re-anchors if AVPlayer never resumes). Thanks to rrgomes for the frame-exact trace that pinned the root cause.
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/4.2.2))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/4.2.2))
 
 ## [4.2.1] — 2026-06-26
 
@@ -12542,7 +12542,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 - **Persistent AVIOReader reconnect storm on a non-faststart / coarsely-interleaved remote MP4 (#69).** A remote MP4 with a trailing `moov` and track data tens of MB apart makes the demuxer ping-pong across distant file regions during `avformat_find_stream_info` / index parse. The persistent reader used to tear down and reopen its HTTP connection on every such non-sequential read, so the parse storm drove the origin into a 429 and playback never started. Those random-access reads now go through the existing pooled keep-alive session, cached as 4 MB aligned blocks in a small LRU (8 blocks, roughly 32 MB, VOD-only), so the streaming connection stays anchored and the storm collapses to the two legitimate reconnects (open plus the one seek to the moov). The sequential playback fast path never enters the cache, so it carries no overhead; only full-length blocks are cached, so a truncated range response cannot shadow the re-fetch of its uncovered tail; and once detour reads turn sequential past 8 MB the streaming connection re-anchors there, returning steady playback (and large backward scrubs) to the cheap sliding-window path. Thanks to reckloon for the detailed diagnosis and the validated detour-cache design.
 - **Reconnect loop under a sustained 429 (#71).** When an origin rate-limited essentially every request, the reader looped reconnecting (gen=N climbing) instead of failing cleanly: a 429 carried no `Retry-After` so the backoff was zero, and the random-access parse seeks kept resetting the unproductive-reconnect streak before it reached the give-up cap. A 429/503 now drives a separate rate-limit streak that the seek-driven reconnects do not reset and that only real read progress clears, so a throttled origin gives up cleanly after a bounded number of attempts, with exponential backoff that grows even when no `Retry-After` is present. The detour cache's miss-under-429 fallback backs off in place and retries the pooled fetch rather than opening a fresh connection, so it cannot re-enter the churn the cache removes.
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/4.2.1))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/4.2.1))
 
 ## [4.2.0] — 2026-06-26
 
@@ -12550,15 +12550,15 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 - **Caller-bounded demux probe budget per `load()` (#68).** A large remote remux with sparse streams (HDMV PGS subtitles, an mjpeg cover attachment) makes `avformat_find_stream_info` read to the full internal probe budget (50 MB / 60 s) on every open, costing roughly 13-14 s before the first frame over a slow CDN even though the video and audio streams resolve almost immediately. That budget is tuned for local disk, where reading 50 MB is free, and a remote caller had no way to cap it. Two optional `LoadOptions` fields now let a caller cap the open-time probe, both defaulting to `nil` so nothing changes unless set: `probesize` (bytes, maps to `AVFormatContext.probesize`) and `maxAnalyzeDuration` (microseconds, maps to `AVFormatContext.max_analyze_duration`). The cap is applied to every main-playback open that runs `find_stream_info` (the routing probe that becomes the session demuxer, the software and audio fallback opens, the audio/title-switch reopens so a switch does not re-incur the cost, and the native HLS fallback open and live reopen) and only to those: the subtitle side-demuxer, the routing `probe(url:)` API, the Dolby Vision probe, still extraction, and the live companion-audio demuxer all keep the full budget because a complete probe is load-bearing there (sparse PGS / DVB track detection). An over-tight budget fails open (a late-resolving track is silently missing), not closed; `maxAnalyzeDuration: 0` is FFmpeg's shorter heuristic, not "no cap". Both trade-offs are documented on the fields. Internally, `DemuxerOpenProfile.withProbeBudget(probesize:maxAnalyzeDuration:)` overrides only the two probe knobs and leaves the AVIO tuning untouched.
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/4.2.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/4.2.0))
 
 ## [4.1.0] — 2026-06-25
 
 ### Added
 
-- **Disc title and chapter selection for DVD-Video and Blu-ray (#67).** A disc image now exposes every selectable title and the chapters of the playing title, and the host can switch between them. `engine.discTitles` lists the titles (Blu-ray playlists / DVD title sets, longest first so id 0 is the main feature) with each one's duration and chapter count; `engine.selectedDiscTitle` is the active one; `engine.selectTitle(id:)` switches title, rebuilding from the new title's head (the selection survives audio-track switches and background resume, and a fresh `load` defaults to the main title). `engine.discChapters` carries the selected title's chapters and `engine.selectChapter(id:)` seeks to one (a thin seek, no pipeline rebuild). Blu-ray titles and chapters come from the MPLS playlists and their PlayListMark entries; DVD titles, durations, and chapters come from the VMGI TT_SRPT and each title set's program chain (whole-VTS resolution, per-cell / episodic splitting deferred). Chapter starts are title-relative and `selectChapter` rebases them onto the playback clock (the native playlist shift, or the software path's container start PTS) so the seek lands. A new `discTitleID` parameter on `load` opens a disc straight to a chosen title, and `aetherctl disc-inspect` prints the full title + chapter list for a local image.
+- **Disc title and chapter selection for DVD-Video and Blu-ray (#67).** A disc image now exposes every selectable title and the chapters of the playing title, and the host can switch between them. `engine.discTitles` lists the titles (Blu-ray playlists / DVD title sets, longest first so id 0 is the main feature) with each one's duration and chapter count; `engine.selectedDiscTitle` is the active one; `engine.selectTitle(id:)` switches title, rebuilding from the new title's head (the selection survives audio-track switches and background resume, and a fresh `load` defaults to the main title). `engine.discChapters` carries the selected title's chapters and `engine.selectChapter(id:)` seeks to one (a thin seek, no pipeline rebuild). Blu-ray titles and chapters come from the MPLS playlists and their PlayListMark entries; DVD titles, durations, and chapters come from the VMGI TT_SRPT and each title set's program chain (whole-VTS resolution, per-cell / episodic splitting deferred). Chapter starts are title-relative and `selectChapter` rebases them onto the playback clock (the native playlist shift, or the software path's container start PTS) so the seek lands. A new `discTitleID` parameter on `load` opens a disc straight to a chosen title, and `daxctl disc-inspect` prints the full title + chapter list for a local image.
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/4.1.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/4.1.0))
 
 ## [4.0.7] — 2026-06-25
 
@@ -12566,7 +12566,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 - **Remote disc images (ISO 9660 / UDF / Blu-ray BDMV) over HTTP(S) (#64).** A local `.iso` is routed through the disc adapter, but the HTTP open path fed the source straight to libavformat, which fails to probe a disc image (it is a filesystem, not a media container) and returned an error, so network ISO playback never worked. New `HTTPDiscIOReader` is a seekable reader over an http(s) disc image using byte-range requests (the remote twin of the local file reader): it probes total size and range support up front and serves reads from an adaptive sliding read-ahead window (small for the scattered disc-structure reads at open, growing while playback stays sequential), with per-request retry/backoff so a transient blip does not end playback. `openHTTP` now routes a disc-image URL (`.iso` / `.img` / `.udf`) through the disc adapter exactly like the local path, and falls back to the streaming reader when the source is not a recognizable disc (so a mislabeled `.iso` still plays). The server must support byte ranges; if it does not, the reader logs why and falls back. Gated on the extension so normal media URLs keep the optimized streaming open with no probe cost.
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/4.0.7))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/4.0.7))
 
 ## [4.0.6] — 2026-06-25
 
@@ -12574,7 +12574,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 - **DTS-HD Master Audio on a Blu-ray (MPEG-TS / M2TS) played silent (#64).** The bundled FFmpeg build (FFmpegBuild) enables a minimal parser allow-list, and it was missing the `dca` parser. On a byte-stream container the demuxer needs a codec's parser to assemble a complete frame; without `dca`, the MPEG-TS demuxer handed the decoder the DTS core (`0x7FFE8001`) and the following DTS-HD extension substream (`0x64582025`) as two separate packets, so every extension frame was rejected with "Residual encoded channels are present without core" and the track was silent. Matroska was unaffected because its blocks are already whole frames (only the `.m2ts` path was silent), which is why the same disc remuxed to MKV, or its audio extracted with `ffmpeg -c copy`, decoded fine. Fixed by bumping to FFmpegBuild 1.0.3, which enables `dca` and, in the same pass, the other parsers missing for already-bundled decoders: `mlp` (TrueHD/MLP), `vc1` (VC-1 video), and `dvbsub` / `dvdsub` (DVB and DVD bitmap subtitles), so the same framing class cannot bite TrueHD or VC-1 on M2TS either. No engine code change.
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/4.0.6))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/4.0.6))
 
 ## [4.0.5] — 2026-06-25
 
@@ -12582,7 +12582,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 - **A Blu-ray whose content starts late played nothing until you seeked past the start (#64 follow-up).** The 4.0.4 disk-fill fix routes a sparse MPEG-TS keyframe index to the uniform-stride segment plan, but that plan anchored its source-axis boundaries at PTS 0. On a title whose first keyframe is well after zero (one real disc starts at 11.6s) the leading segments covered source time that has no frames, so the producer never emitted them while the playlist still advertised them, and the player's first-segment fetch was permanently out of range (it just kept restarting the producer). Playback only worked after seeking past the content start. The uniform plan now anchors its boundaries at the first keyframe (falling back to the video stream start time), exactly like the keyframe-aligned plan, so segment 0 begins at the content start. No public API change.
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/4.0.5))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/4.0.5))
 
 ## [4.0.4] — 2026-06-25
 
@@ -12594,7 +12594,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 - On the same disc, the default DTS-HD Master Audio track decodes to no audio: its frames code the lossless extension as a residual on top of the core, which libavcodec's DCA decoder cannot reconstruct, so the bridge skips them. The fix above restores video; selecting one of the disc's AC3 tracks gives audio. The DTS-HD MA case is tracked separately.
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/4.0.4))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/4.0.4))
 
 ## [4.0.3] — 2026-06-25
 
@@ -12608,7 +12608,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 - Added a positive content-vs-clock ledger and a VOD backpressure-wedge probe to keep instrumenting the #65 post-seek-burst frame-drift investigation.
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/4.0.3))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/4.0.3))
 
 ## [4.0.2] — 2026-06-25
 
@@ -12616,7 +12616,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 - **DTS-HD Master Audio lost its lossless XLL extension in FLAC bridge mode (#66).** The 4.0.1 fix routed every DTS source through the `dca_core` bitstream filter, stripping each packet to its lossy DTS core before the decoder. For DTS-HD MA streams that decode the full lossless XLL cleanly, that downgraded `.lossless` (FLAC) output to lossy 5.1, audible for hosts bridging to a multichannel-LPCM AVR. The bridge now decodes the full stream again (DTS-HD MA reconstructs the lossless XLL as S32P, re-encoded bit-perfectly to FLAC), and keeps the per-packet `EINVAL` skip that handles the rare residual-XLL-without-core frame (#64). It also re-derives the resampler input format from each decoded frame (the canonical libswresample contract, matching the software audio decoder), so a stream whose `sample_fmt` was unresolved at decoder open, or a bailed live probe, can no longer misread the decoded samples as the seed format. The `dca_core` filter is simply no longer used; no FFmpegBuild change is required.
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/4.0.2))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/4.0.2))
 
 ## [4.0.1] — 2026-06-24
 
@@ -12634,7 +12634,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 - **`PlaybackState` gains a `.ended` case.** Adding a case to a (non-frozen) public enum is source-breaking: an exhaustive `switch` over `PlaybackState` that lacks an `@unknown default` no longer compiles until it handles `case .ended`. This is the only breaking change in 4.0.0 and the reason for the major bump; it ships as a major precisely so `from:`-pinned adopters opt into it deliberately rather than being broken on a routine `swift package update`. Migration: add `case .ended` (run end-of-playback handling) wherever you previously treated `.idle` as end-of-media, and keep `.idle` for pre-load / stopped.
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/4.0.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/4.0.0))
 
 ## [3.13.4] — 2026-06-24
 
@@ -12643,7 +12643,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 - **DTS-HD Master Audio failed to bridge ("Residual encoded channels are present without core", #64).** When the audio bridge decoded a DTS-HD MA / HRA track (common on Blu-ray remuxes), the libavcodec `dca` decoder rejected many frames with `EINVAL` because their lossless XLL extension uses residual coding that cannot reconstruct standalone, so the bridge produced no audio for those frames. The bridge re-encodes to lossy EAC3 (or FLAC) and discards the XLL refinement anyway, so it now decodes the mandatory DTS core only (`core_only`), which reconstructs full-rate 5.1/7.1 PCM on every frame. No effect on plain DTS core streams.
 - **UDF reader follows allocation-extent continuations (tag 258).** A file whose allocation descriptors overflow its (E)FE chains the rest through an Allocation Extent Descriptor (extent type 3). The reader now follows that chain (depth-bounded) instead of treating the continuation pointer as a bogus data extent. Defensive: inline descriptors already cover ~114 GiB per file, so no current Blu-ray needs it, but a heavily fragmented title would otherwise under-resolve.
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/3.13.4))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/3.13.4))
 
 ## [3.13.3] — 2026-06-24
 
@@ -12660,13 +12660,13 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ### Added
 
-- **`AetherEngine.inspectDisc(url:)` plus `aetherctl disc-inspect [--dump]`.** An FFmpeg-free, stage-by-stage walk of a local disc image (ISO9660/UDF signatures, UDF root and BDMV tree, parsed `.mpls` playlists, selected main title, resolved m2ts extents) that reports exactly where recognition bails. `DiscReader` also emits gated `[disc]` diagnostics on the playback path so a future failure is debuggable instead of a silent `nil`.
+- **`DaxEngine.inspectDisc(url:)` plus `daxctl disc-inspect [--dump]`.** An FFmpeg-free, stage-by-stage walk of a local disc image (ISO9660/UDF signatures, UDF root and BDMV tree, parsed `.mpls` playlists, selected main title, resolved m2ts extents) that reports exactly where recognition bails. `DiscReader` also emits gated `[disc]` diagnostics on the playback path so a future failure is debuggable instead of a silent `nil`.
 
 ### Documentation
 
 - **Live MPEG-TS sliding-window and DVR rewind marked device-confirmed** in the formats documentation.
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/3.13.3))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/3.13.3))
 
 ## [3.13.2] — 2026-06-23
 
@@ -12683,7 +12683,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 - **Internal quality pass.** Strict-concurrency and deprecation warnings cleared (27 in total), dead code and redundant comments pruned, FragmentSplitter and SegmentCache index math covered by new tests, and the dual-subtitle API plus `dualsubs` CLI documented.
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/3.13.2))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/3.13.2))
 
 ## [3.13.1] — 2026-06-22
 
@@ -12691,7 +12691,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 - **Embedded ASS subtitle feed fell behind playback on packet-dense tracks (#56).** The embedded subtitle side reader published each decoded event through its own awaited `MainActor.run` hop. On a track that stacks many events on the same (or nearly the same) timestamp, those per-event hops serialize the demux loop against the host's on-MainActor ASS renderer, so demux throughput collapses to the MainActor scheduling rate and the published `subtitleCues` fall far behind the playhead (in the reported sample, 1534 ASS events share a single 5.207 s timestamp). Decoded events are now coalesced and flushed to the MainActor in a single hop once the batch spans a short window of source time (sparse tracks still flush per event, so there is no added latency) or reaches a count cap (the decisive throttle for a same-timestamp burst, turning that 1534-event cluster into roughly a dozen hops instead of 1534). The native `tx3g` reader (3.13.0) already wrote cues off-actor and is unaffected.
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/3.13.1))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/3.13.1))
 
 ## [3.13.0] — 2026-06-22
 
@@ -12699,7 +12699,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 - **Native subtitle tracks for Picture-in-Picture, AirPlay, and external display (#55).** All embedded and sidecar text subtitle tracks can be muxed into the fragmented-MP4 stream as native language-tagged `tx3g` (mov_text) tracks, so AVPlayer renders them itself and they survive PiP, AirPlay, and external-display playback, where a host-drawn overlay is never composited. AVPlayer's stock legible menu enumerates every language for selection. This rides the existing `media.m3u8` path with no master playlist, so SDR / HDR10 / HLG / Dolby Vision (including Profile 5) routing is byte-identical to before. Opt-in via `LoadOptions.prepareNativeSubtitles`; tracks are exposed as `nativeSubtitleTracks` with `setNativeSubtitleSelected(track:)`.
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/3.13.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/3.13.0))
 
 ## [3.12.0] — 2026-06-21
 
@@ -12707,7 +12707,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 - **`clock.bufferedPosition` for buffer-bar indicators (#54).** A new published value on `engine.clock` reports how far ahead the engine has buffered, on the same source axis as `sourceTime`, so a host can draw a YouTube-style buffer bar as `bufferedPosition / duration`. On the native AVPlayer path it is the end of the contiguous `loadedTimeRanges` span covering the playhead, folded with the same seam shift as `sourceTime`; on the software (dav1d / libavcodec) path it is the newest demuxed source PTS, i.e. how far ahead bytes have been fetched and demuxed from the (possibly remote) source; the audio path mirrors `currentTime`. Clamped to never trail the rendered frame, reset on load / stop. Additive, no behavior change to existing surfaces.
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/3.12.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/3.12.0))
 
 ## [3.11.7] — 2026-06-20
 
@@ -12715,7 +12715,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 - **Malformed Dolby Vision "Profile 8.6" rejected by AVPlayer (#53).** Some HEVC sources are tagged DV Profile 8 with an invalid `dv_bl_signal_compatibility_id` (typically 6, which is really P7's marker) because an old tool confused the profile with the `dvhe08.06` level field. The bitstream is a single-layer HDR10-base P8.1 stream, but a `dvvC` whose compat id contradicts the `db1p` brand makes AVPlayer reject the variant outright; previously the engine classified it as P8.1 yet stream-copied the source `dvcC` unmodified, so the invalid compat survived into `init.mp4`. On a DV-capable panel the engine now normalizes the container `dvcC` to a valid P8.1 (compat = 1, profile = 8, el_present = 0) so the `dvvC` and `db1p` supplemental agree and AVPlayer accepts it; no per-packet RPU work is needed since the elementary stream is already P8.1. On a non-DV panel the existing strip path still forces the HDR10 fallback, matching the server's DOVIInvalid remux. Internally this decoupled the container `dvcC` rewrite (`rewriteDoviConfigTo81`) from the P7 per-packet RPU conversion so both routes share the container fix.
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/3.11.7))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/3.11.7))
 
 ## [3.11.6] — 2026-06-20
 
@@ -12723,7 +12723,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 - **Still-image / scrub-preview thumbnails of anamorphic SD content rendered horizontally stretched (#23).** `FrameExtractor` (the on-device frame source for scrub previews and chapter thumbnails) scaled each decoded frame using its coded width and height only, ignoring the sample aspect ratio, so an NTSC DVD (720x480 stored, displayed at 4:3) produced a 3:2 thumbnail. `FrameDecodeContext` now reads the stream SAR at open (per-frame SAR as a fallback, since the software decoder does not reliably attach it) and folds it into the output height via `displayDimensions(...)`, so thumbnails keep the source display aspect (4:3 here, 16:9 for anamorphic widescreen DVDs). Mirrors the main decode-path SAR fix (3.11.3). The HDR tone-map thumbnail path is unchanged (anamorphic content is effectively always SDR). Regression test covers NTSC, PAL, and anamorphic ratios.
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/3.11.6))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/3.11.6))
 
 ## [3.11.5] — 2026-06-20
 
@@ -12731,7 +12731,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 - **Long delay to first subtitle cue when a track is activated mid-playback (no pause) on a slow/remote source (#52).** `selectSubtitleTrack(index:)` mid-playback on a large/remote (high-latency) source showed the first on-screen cue tens of seconds late instead of the ~1-2s the API promises. The side demuxer captured the playhead (`startAt`) before `demuxer.open` and the `duration*0.5` prewarm seek; on a slow source those steps cost several seconds of wall-clock during which unpaused playback advanced, so the reader then seeked to a now-stale position behind the live playhead and paged forward over already-played content. Those cues arrived behind the playhead and were dropped by the current-cue lookup until the read caught up. The reader now re-samples the live playhead after the open + prewarm and re-targets the single existing seek to it (no extra network seek), keeping the bitmap SETUP lead-in and seeding the read-ahead snapshot from the re-sampled value. It is a no-op when paused, on a fast/local open, and on the seek re-arm path.
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/3.11.5))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/3.11.5))
 
 ## [3.11.4] — 2026-06-20
 
@@ -12739,7 +12739,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 - **Spurious terminal `.failed` published while the AVPlayer kept playing (#50).** On engine-native loopback-HLS playback the engine could publish a terminal failure while the player was demonstrably still advancing (clock and subtitle cues moving, segments flowing, title playing to the end), aborting a session that had self-healed. AVPlayer flips `item.status` to `.failed` on transient errors it then recovers from (an in-range loopback 404, or an AVIOReader range-read reconnect), and the `.failed` KVO is not synchronized with the `timeControlStatus` KVO, so the earlier gate (3.11.3) that checked the instantaneous transport state at the failure instant still let a transient through whenever it fired during a brief `.waitingToPlayAtSpecifiedRate` blip. The failure publish now discriminates on whether playback was ever established (a latch set on the first `.playing` transition) instead of an instantaneous sample: before playback establishes a `.failed` surfaces promptly (genuine startup failure), and after it every `.failed` is deferred and only surfaced if, after a settle, the player is both stopped and has not advanced its clock. No transient that keeps the clock moving can publish a terminal failure anymore.
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/3.11.4))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/3.11.4))
 
 ## [3.11.3] — 2026-06-19
 
@@ -12747,7 +12747,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 - **Anamorphic SD content (DVD rips, widescreen DVDs) rendered "flattened" / horizontally squished (#23).** DVD MPEG-2 stores non-square pixels (NTSC 720x480 is encoded for 4:3 display; widescreen DVDs for 16:9), but `SoftwareVideoDecoder` attached only color-space metadata to its output `CVPixelBuffer`, never the sample aspect ratio. `CMVideoFormatDescriptionCreateForImageBuffer` therefore produced a format description with no `PixelAspectRatio` extension, and `AVSampleBufferDisplayLayer` sized the picture with square pixels (a too-wide 3:2). The decoder now captures the container SAR at `open()` and attaches each frame's `sample_aspect_ratio` (with that stream-level fallback) as `kCVImageBufferPixelAspectRatioKey`, so the picture displays at its intended aspect. The native VideoToolbox path already reads SAR from the container, so only the software path needed this.
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/3.11.3))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/3.11.3))
 
 ## [3.11.2] — 2026-06-19
 
@@ -12759,7 +12759,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 - Loopback-HLS request arrivals are now logged at `.info` (was `.debug`) to surface the request path during the #50 plain-playback 404 investigation.
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/3.11.2))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/3.11.2))
 
 ## [3.11.1] — 2026-06-18
 
@@ -12767,60 +12767,60 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 - **System-wide `mediaserverd` wedge after a long background suspension.** A paused native session left running into a multi-hour tvOS suspension kept its AVPlayer decode session, the in-process loopback HLS server sockets, and the upstream AVIO connection all allocated. On resume that wedged the shared `mediaserverd` system-wide: every app (including unrelated ones) could only paint the first frame until the device was rebooted. The `didEnterBackground` handler now tears the video pipeline down instead of merely pausing, releasing the decode session synchronously before suspension. The native host shell and `currentAVPlayer` are kept so Now-Playing survives, and the clock / loaded URL / options are preserved so the host's foreground `reloadAtCurrentPosition()` resumes at the paused position.
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/3.11.1))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/3.11.1))
 
 ## [3.11.0] — 2026-06-18
 
 ### Added
 
-- **Live Dolby Vision Profile 7 to 8.1 conversion.** P7 sources (dual-layer BL+EL+RPU, the common Blu-ray remux profile that Apple platforms cannot decode) now play by routing the base layer as 8.1 and rewriting the RPU live via `DoviRpuConverter` (libdovi, shipped as the new `LibDovi` xcframework). On any conversion failure the path falls back to HDR10 rather than rejecting the file. The conversion is gated off for SSAI re-init. `aetherctl dovitest <file>` exercises the converter. (S1483, S1484, S1489)
+- **Live Dolby Vision Profile 7 to 8.1 conversion.** P7 sources (dual-layer BL+EL+RPU, the common Blu-ray remux profile that Apple platforms cannot decode) now play by routing the base layer as 8.1 and rewriting the RPU live via `DoviRpuConverter` (libdovi, shipped as the new `LibDovi` xcframework). On any conversion failure the path falls back to HDR10 rather than rejecting the file. The conversion is gated off for SSAI re-init. `daxctl dovitest <file>` exercises the converter. (S1483, S1484, S1489)
 - **P8.2 / P10.2 / P9 base-layer playback.** These profiles now play their base layers instead of being rejected outright.
-- **Intel Mac support.** `LibDovi` ships x86_64 fat binaries (macOS and iOS Simulator) as of 1.0.2, so AetherEngine cross-builds for x86_64. (1.0.1 added the iOS slices that 1.0.0 was missing.)
+- **Intel Mac support.** `LibDovi` ships x86_64 fat binaries (macOS and iOS Simulator) as of 1.0.2, so DaxEngine cross-builds for x86_64. (1.0.1 added the iOS slices that 1.0.0 was missing.)
 
 ### Fixed
 
 - **Loopback-HLS 404 `loadFailed` wedge after a rapid seek burst (#50).** An in-range VOD segment (`index < segmentCount`) evicted from the rolling window while the single producer sat elsewhere was answered with a 404, which AVPlayer treats as terminal `loadFailed`. The server now returns a retriable 503 for in-range misses (404 stays for genuinely out-of-range indices), and `serveSegment` re-asserts the producer reposition across bounded waits instead of orphaning it behind the #35 restart coalescer's single pending slot.
 - **Subtitles raced ahead of the picture during post-seek rebuffer (#49).** Under a sustained seek rate the published clock held the optimistic seek target while AVPlayer stayed parked at the pre-seek frame, so subtitles (which read `sourceTime`) led the on-screen image. `sourceTime` now tracks the actually-rendered frame on the native path while `currentTime` keeps scrub intent. Adds the `clockLeadSeconds` diagnostic.
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/3.11.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/3.11.0))
 
 ## [3.10.0] — 2026-06-17
 
 ### Added
 
-- **`preserveASSMarkup` now covers external ASS sidecars.** `selectSidecarSubtitle(url:)` honours the session's `LoadOptions.preserveASSMarkup` for `.ass` / `.ssa` files exactly like embedded tracks: cues carry the raw libavcodec event line (override tags and style references intact) instead of stripped plain text, and the script header (`[Script Info]` + `[V4+ Styles]`) extracted from the file's subtitle-stream extradata is surfaced on the new published `engine.sidecarASSHeader`. Hosts pair the two through `ASSScriptBuilder` to drive a whole-script renderer (swift-ass-renderer's `loadTrack(content:)`) for external subtitles, not just embedded ones. SRT / VTT sidecars and the text-only secondary channel are unaffected (no ASS payload, header stays nil). `SubtitleRectText.rawASSLine(for:)` is now the shared raw-line extractor behind both the inline and sidecar decoders (AetherEngine#48).
+- **`preserveASSMarkup` now covers external ASS sidecars.** `selectSidecarSubtitle(url:)` honours the session's `LoadOptions.preserveASSMarkup` for `.ass` / `.ssa` files exactly like embedded tracks: cues carry the raw libavcodec event line (override tags and style references intact) instead of stripped plain text, and the script header (`[Script Info]` + `[V4+ Styles]`) extracted from the file's subtitle-stream extradata is surfaced on the new published `engine.sidecarASSHeader`. Hosts pair the two through `ASSScriptBuilder` to drive a whole-script renderer (swift-ass-renderer's `loadTrack(content:)`) for external subtitles, not just embedded ones. SRT / VTT sidecars and the text-only secondary channel are unaffected (no ASS payload, header stays nil). `SubtitleRectText.rawASSLine(for:)` is now the shared raw-line extractor behind both the inline and sidecar decoders (DaxEngine#48).
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/3.10.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/3.10.0))
 
 ## [3.9.0] — 2026-06-17
 
 ### Added
 
-- **Independent secondary subtitle track (dual subtitles).** A second, fully independent subtitle channel now runs alongside the primary one, so a host can display two subtitle lines at once (for example the original language plus a translation, for bilingual playback and language learning). The public API mirrors the primary surface: `selectSecondarySubtitleTrack(index:)`, `selectSecondarySidecarSubtitle(url:httpHeaders:)`, `clearSecondarySubtitle()`, plus the published `secondarySubtitleCues`, `isSecondarySubtitleActive`, and `isLoadingSecondarySubtitles`. Internally a `SubtitleChannel` enum threads through the reader, apply, and cancel paths (the primary path stays behavior-identical), each channel owning its own side demuxer, seek re-arm, teardown, and audio-track-reload resume. The secondary channel is text-only (bitmap codecs are rejected) and always decodes to plain text: it never preserves ASS markup, so it stays clean even when the primary is a styled ASS track. `aetherctl dualsubs <file> --primary <i> --secondary <j>` validates the two channels emitting cues independently (AetherEngine#47).
+- **Independent secondary subtitle track (dual subtitles).** A second, fully independent subtitle channel now runs alongside the primary one, so a host can display two subtitle lines at once (for example the original language plus a translation, for bilingual playback and language learning). The public API mirrors the primary surface: `selectSecondarySubtitleTrack(index:)`, `selectSecondarySidecarSubtitle(url:httpHeaders:)`, `clearSecondarySubtitle()`, plus the published `secondarySubtitleCues`, `isSecondarySubtitleActive`, and `isLoadingSecondarySubtitles`. Internally a `SubtitleChannel` enum threads through the reader, apply, and cancel paths (the primary path stays behavior-identical), each channel owning its own side demuxer, seek re-arm, teardown, and audio-track-reload resume. The secondary channel is text-only (bitmap codecs are rejected) and always decodes to plain text: it never preserves ASS markup, so it stays clean even when the primary is a styled ASS track. `daxctl dualsubs <file> --primary <i> --secondary <j>` validates the two channels emitting cues independently (DaxEngine#47).
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/3.9.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/3.9.0))
 
 ## [3.8.0] — 2026-06-17
 
 ### Added
 
-- **SMB2/3 playback via the optional `AetherEngineSMB` product.** Play media off an SMB share through the normal decode path, no server-side mount: `SMBConnection` (backed by AMSMB2 / libsmb2, LGPL-2.1, the same license tier as the bundled FFmpeg) is a read-only `ByteRangeSource`, and `SMBIOReader` adapts it to the engine's existing `IOReader`, bridging each synchronous demux-thread read to AMSMB2's async API. Seekable, so audio-track switching, background reload, embedded subtitles, and scrub previews all work. The SMB dependency is scoped to the new product, so the core engine and its tvOS hosts never link libsmb2. Read-only, NTLMv2 / guest auth; on tvOS the host supplies the local-network entitlement. `aetherctl smbtest <smb-url>` validates a share from macOS (AetherEngine#46).
+- **SMB2/3 playback via the optional `DaxEngineSMB` product.** Play media off an SMB share through the normal decode path, no server-side mount: `SMBConnection` (backed by AMSMB2 / libsmb2, LGPL-2.1, the same license tier as the bundled FFmpeg) is a read-only `ByteRangeSource`, and `SMBIOReader` adapts it to the engine's existing `IOReader`, bridging each synchronous demux-thread read to AMSMB2's async API. Seekable, so audio-track switching, background reload, embedded subtitles, and scrub previews all work. The SMB dependency is scoped to the new product, so the core engine and its tvOS hosts never link libsmb2. Read-only, NTLMv2 / guest auth; on tvOS the host supplies the local-network entitlement. `daxctl smbtest <smb-url>` validates a share from macOS (DaxEngine#46).
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/3.8.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/3.8.0))
 
 ## [3.7.0] — 2026-06-17
 
 ### Fixed
 
-- **Seek on the native loopback-HLS path no longer bounces back through the pre-seek position.** A seek wrote the target clock optimistically and flipped state back to `.playing` without waiting for AVPlayer's seek to physically land, so the 100 ms periodic time observer kept publishing the stale pre-seek clock until the (seconds-late) loopback seek completed — the reported time read the target, snapped back to the old position, then re-settled. `seek(to:)` now awaits the real AVPlayer completion, and the native host suppresses the periodic observer's stale reads while a seek is in flight, so the clock holds the target across the landing (AetherEngine#37).
+- **Seek on the native loopback-HLS path no longer bounces back through the pre-seek position.** A seek wrote the target clock optimistically and flipped state back to `.playing` without waiting for AVPlayer's seek to physically land, so the 100 ms periodic time observer kept publishing the stale pre-seek clock until the (seconds-late) loopback seek completed — the reported time read the target, snapped back to the old position, then re-settled. `seek(to:)` now awaits the real AVPlayer completion, and the native host suppresses the periodic observer's stale reads while a seek is in flight, so the clock holds the target across the landing (DaxEngine#37).
 - **Hang on MKV sources with a missing or out-of-bounds Cues index.** When a file's Cues seek index is absent or points past EOF (truncated / mis-muxed remux), libavformat's matroska seek degrades the VOD cue-prewarm into a multi-GB linear forward scan — tens of minutes (a de-facto hang) on a large remote source, even though every byte range of the stream serves fine. The prewarm seek is now bounded by a deadline (`HLSVideoEngine.cuePrewarmTimeout`); on timeout it falls back to the existing keyframe / uniform-stride segment plan so playback starts promptly. Healthy files (Cues resolve in well under a second) are unaffected.
-- **Playback above 2x no longer goes abnormal.** AVPlayer's HLS fast-forward is undefined above 2x for video (an audio-only session plays cleanly to 3x); driving a higher rate sent both audio and video abnormal. `setRate(_:)` now clamps the requested rate to the path's ceiling, and the new `AetherEngine.maxSupportedRate` exposes it (2.0 for video, 3.0 for audio-only) so a host can size its speed picker correctly (AetherEngine#39).
+- **Playback above 2x no longer goes abnormal.** AVPlayer's HLS fast-forward is undefined above 2x for video (an audio-only session plays cleanly to 3x); driving a higher rate sent both audio and video abnormal. `setRate(_:)` now clamps the requested rate to the path's ceiling, and the new `DaxEngine.maxSupportedRate` exposes it (2.0 for video, 3.0 for audio-only) so a host can size its speed picker correctly (DaxEngine#39).
 
 ### Added
 
-- **`isSeeking` / `seekTarget` published seek signal.** `AetherEngine.isSeeking` is true from seek entry until the seek physically lands (not the optimistic `.playing` flip), uniform across programmatic `seek(to:)` and native AVKit transport-bar scrubs (which drive a producer restart out of the served window). `seekTarget` carries the in-flight destination on the source-PTS axis. A host coordinating playback across devices can gate on these to tell a deliberate seek from a rebuffer or underflow skip without inferring it from `currentTime` jumps (AetherEngine#38).
+- **`isSeeking` / `seekTarget` published seek signal.** `DaxEngine.isSeeking` is true from seek entry until the seek physically lands (not the optimistic `.playing` flip), uniform across programmatic `seek(to:)` and native AVKit transport-bar scrubs (which drive a producer restart out of the served window). `seekTarget` carries the in-flight destination on the source-PTS axis. A host coordinating playback across devices can gate on these to tell a deliberate seek from a rebuffer or underflow skip without inferring it from `currentTime` jumps (DaxEngine#38).
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/3.7.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/3.7.0))
 
 ## [3.6.1] — 2026-06-16
 
@@ -12832,7 +12832,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 - The no-cut stall trace now reports a per-window breakdown (video / keyframe / audio / foreign-stream packet counts, last foreign stream index, and the video PTS advance across the stall) so an undetected live boundary is diagnosable from one log line. Non-audio/video streams are also named by codec in the demuxer open log.
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/3.6.1))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/3.6.1))
 
 ## [3.6.0] — 2026-06-16
 
@@ -12851,7 +12851,7 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 - High-frequency live trace (per-request local-server lines, per-segment captures) now logs at OSLog `.debug` level and is not mirrored to the host log handler, keeping the default Console stream and in-app log buffers focused on decision and error lines. Retrieve the trace on demand with `log stream --level debug`.
 - A successful SDR rate-only display switch (Match Frame Rate engaging on a 50/60 fps stream) no longer logs a misleading "panel stayed SDR despite HDR criteria" warning; the warning is now reserved for genuine HDR handshake failures.
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/3.6.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/3.6.0))
 
 ## [3.5.0] — 2026-06-15
 
@@ -12865,19 +12865,19 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 - **Rapid-seek wedge on loopback HLS.** A burst of seeks could wedge HEVC loopback playback (clock frozen while the state still reads "playing") through an uncoordinated producer-restart cascade. Restart requests are now coalesced, and an `isBuffering` signal distinguishes a genuine rebuffer from a stall. (#35)
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/3.5.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/3.5.0))
 
 ## [3.4.2] — 2026-06-15
 
 ### Fixed
 
-- **EAC3+JOC (Atmos) no longer needlessly bridged on Bluetooth.** EAC3+JOC tracks were force-routed through the FLAC bridge whenever the audio output was Bluetooth A2DP / LE, re-encoding the bitstream and discarding the object metadata. AVPlayer decodes and downmixes EAC3+JOC on Bluetooth natively, so the bridge was unnecessary; a JOC track is signaled in the playlist as `ec-3` (identical to non-JOC EAC3 5.1), which AVPlayer's variant selection accepts on every route. EAC3 now always stream-copies regardless of route: HDMI passes DD+/JOC through, AirPods render Atmos spatially, plain Bluetooth downmixes natively. The only remaining EAC3 bridge case (a source missing the `dec3` extradata the mp4 muxer needs) stays route-independent. Reported and device-verified by DrHurt (#34). ([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/3.4.2))
+- **EAC3+JOC (Atmos) no longer needlessly bridged on Bluetooth.** EAC3+JOC tracks were force-routed through the FLAC bridge whenever the audio output was Bluetooth A2DP / LE, re-encoding the bitstream and discarding the object metadata. AVPlayer decodes and downmixes EAC3+JOC on Bluetooth natively, so the bridge was unnecessary; a JOC track is signaled in the playlist as `ec-3` (identical to non-JOC EAC3 5.1), which AVPlayer's variant selection accepts on every route. EAC3 now always stream-copies regardless of route: HDMI passes DD+/JOC through, AirPods render Atmos spatially, plain Bluetooth downmixes natively. The only remaining EAC3 bridge case (a source missing the `dec3` extradata the mp4 muxer needs) stays route-independent. Reported and device-verified by DrHurt (#34). ([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/3.4.2))
 
 ## [3.4.1] — 2026-06-14
 
 ### Fixed
 
-- **HE-AAC no longer needlessly bridged to EAC3.** HE-AAC (SBR) and HE-AACv2 (PS) audio tracks were unconditionally routed through the audio bridge and re-encoded to EAC3, even from movie containers AVPlayer decodes natively. The forced bridge is now gated on the source lacking an AudioSpecificConfig (live ADTS/MPEG-TS, where a synthesized ASC would mis-signal SBR); a container that ships a valid ASC fMP4 stream-copies and plays natively. Reported by DrHurt (#33). ([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/3.4.1))
+- **HE-AAC no longer needlessly bridged to EAC3.** HE-AAC (SBR) and HE-AACv2 (PS) audio tracks were unconditionally routed through the audio bridge and re-encoded to EAC3, even from movie containers AVPlayer decodes natively. The forced bridge is now gated on the source lacking an AudioSpecificConfig (live ADTS/MPEG-TS, where a synthesized ASC would mis-signal SBR); a container that ships a valid ASC fMP4 stream-copies and plays natively. Reported by DrHurt (#33). ([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/3.4.1))
 
 ## [3.4.0] — 2026-06-12
 
@@ -12895,9 +12895,9 @@ No library changes. Consumers pinning `6.19.2` get byte-identical engine code.
 
 ### Tooling
 
-- `aetherctl live --reload-test` exercises the live rejoin end to end against the built-in fixture, including the Jellyfin full-backlog replay shape.
+- `daxctl live --reload-test` exercises the live rejoin end to end against the built-in fixture, including the Jellyfin full-backlog replay shape.
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/3.4.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/3.4.0))
 
 ## [3.3.1] — 2026-06-12
 
@@ -12910,11 +12910,11 @@ Reliability release: a two-pass full-codebase audit (every file reviewed twice, 
 - **Teardown and supersession races.** `stop()` no longer blocks behind a producer restart's 5 s wait; a scheduled audio-track switch can no longer resurrect a dismissed session or hijack a newer load; seeks landing mid-stop no longer publish a phantom `.playing`; subtitle track switches no longer let a superseded task overwrite the successor's cues or abort handle.
 - **Stale state.** Live TV after an HDR10 film no longer reports `.hdr10` all session; video-to-music switches release the old video AVPlayer; the public `stop()` clears the session identity so background-return hooks can't revive it.
 - **Correctness.** Plain-HLG sources now signal `VIDEO-RANGE=HLG` (was PQ) on the H.264 / HEVC routes; live-variant selection no longer reads `AVERAGE-BANDWIDTH` as `BANDWIDTH` (and ignores quoted-value content); 8-channel AAC is no longer declared stereo in the synthesized AudioSpecificConfig; two simultaneous ASS speaker lines with identical timing both survive dedupe; a VT callback force-unwrap crash and several decoder/renderer data races are locked; keep-alive framing on the loopback server survives a segment file changing size mid-response.
-- **Diagnostics and tooling.** FFmpeg log dedupe actually works under the custom callback; the packet-leak counter no longer drifts on DV5 sources; `aetherctl` no longer hangs on large `validate` reports, crashes on out-of-range/NaN flag values, or kills the reconnect its own `--drop-after` fixture is testing.
+- **Diagnostics and tooling.** FFmpeg log dedupe actually works under the custom callback; the packet-leak counter no longer drifts on DV5 sources; `daxctl` no longer hangs on large `validate` reports, crashes on out-of-range/NaN flag values, or kills the reconnect its own `--drop-after` fixture is testing.
 
 No public API changes (one inert no-op method with no consumers was removed; see release notes).
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/3.3.1))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/3.3.1))
 
 ## [3.3.0] — 2026-06-11
 
@@ -12923,13 +12923,13 @@ No public API changes (one inert no-op method with no consumers was removed; see
 - **Sidecar subtitles with auth headers.** `selectSidecarSubtitle(url:httpHeaders:)` attaches custom HTTP headers to the subtitle fetch and forwards the session's `LoadOptions.httpHeaders` by default, so subtitles on authenticated hosts (WebDAV and friends) load like the media itself (#32, requested by @bitxeno).
 - **Live HLS ingest (`HLSLiveIngestReader`).** Public forward-only `IOReader` that plays a live HLS upstream directly: resolves master playlists (highest-BANDWIDTH variant), polls the media playlist, fetches the MPEG-TS segments sequentially, and feeds them to the demuxer as one continuous TS stream. Phase 1 supports unencrypted TS segments; `EXT-X-KEY` and `EXT-X-MAP` playlists terminate with a typed `HLSIngestError` so hosts can fall back to a server-mediated path. The live-edge join is duration-capped (newest segments covering up to 1.5x the upstream target duration), and the local loopback playlist adapts to the upstream's real cadence: sources whose segments are materially longer than the cut target drop the LL-HLS blocking-reload advertisement and raise `TARGETDURATION` to the arrival cadence, which is what keeps AVPlayer from flagging invalid blocking behavior (-15410) and stalling on bursty upstreams.
 - **Live custom sources reach the native loopback.** `Demuxer.open(reader:)` now threads `isLive` into the demuxer options (suppressing the duration-estimate SEEK_END that latched EOF on forward-only readers), and the forward-only-means-software dispatch rule is exempted for live sessions.
-- **`aetherctl hlsfixture`.** Local HLS live fixture server (sliding window, master indirection, discontinuity/slow-refresh/404/encrypted/fMP4 fault knobs) with a `--self-test` mode that runs `HLSLiveIngestReader` against it end to end.
+- **`daxctl hlsfixture`.** Local HLS live fixture server (sliding window, master indirection, discontinuity/slow-refresh/404/encrypted/fMP4 fault knobs) with a `--self-test` mode that runs `HLSLiveIngestReader` against it end to end.
 
 ### Fixed
 
 - **Live custom-source loss surfaces to the host.** A live custom source whose pump exits no longer enters the URL-reopen backoff (impossible for a synthetic custom URL, it stalled silently after ~23 s of doomed retries); the engine fires the existing `liveSourceReset` retune surface instead.
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/3.3.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/3.3.0))
 
 ## [3.2.0] — 2026-06-11
 
@@ -12941,7 +12941,7 @@ No public API changes (one inert no-op method with no consumers was removed; see
 
 - **tvOS integration note: SwiftUI `Menu` in custom player chrome.** On tvOS 26 an open SwiftUI `Menu` blinks its focused row whenever any render transaction runs in the hosting tree, even in unrelated leaf views (SwiftUI issue, reported to Apple). README now documents the UIKit-owned menu-button pattern (`UIButton` + `button.menu` in a `UIViewRepresentable` that only replaces the `UIMenu` on real item changes), courtesy of @ohjey (#29).
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/3.2.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/3.2.0))
 
 ## [3.1.0] — 2026-06-11
 
@@ -12954,7 +12954,7 @@ No public API changes (one inert no-op method with no consumers was removed; see
 
 - **Post-scrub A/V desync and picture jumps on the software path.** The fragmented-MP4 muxer wrote an edit list into `init.mp4` that baked the producer's restart position into `elst`. AVPlayer pins the first `EXT-X-MAP` it sees, so after a backward scrub the stale edit list shifted the presentation timeline: lipsync drifted and the picture jumped. Edit lists are now disabled (`use_editlist=0`); the restart offset travels exclusively via per-track `tfdt`, making `init.mp4` restart-invariant.
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/3.1.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/3.1.0))
 
 ## [3.0.1] — 2026-06-10
 
@@ -12962,7 +12962,7 @@ No public API changes (one inert no-op method with no consumers was removed; see
 
 - **Persistent-reader window no longer leaks its backing storage.** The sliding window trimmed consumed bytes with `Data.removeFirst`, which only advances the slice's lower bound: the backing allocation kept growing with every byte ever streamed through the connection (~14 MB/s on an 80 Mbps remux) while the window's logical size held at ~20 MB, until jetsam killed the app on large files. The trim now re-bases the window into fresh compact storage; a 512 MB standalone repro went from +513 MB footprint to +9 MB flat. Same pattern fixed in the sequential streaming reader. Second half of #31 (the first half, subtitle side-demuxer pacing, shipped in 3.0.0).
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/3.0.1))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/3.0.1))
 
 ## [3.0.0] — 2026-06-10
 
@@ -12987,7 +12987,7 @@ No public API changes (one inert no-op method with no consumers was removed; see
 - **Live hardening batch.** Server-side stream-replay detection after reconnect (host retune request), program-boundary timeline rebase instead of packet drops, A/V-sync rebase pairing with seam history, source-loss auto-reopen with backoff, deterministic pause/resume, LL-HLS blocking playlist reload for faster startup, fast give-up on dead tuners (hard HTTP errors / never-productive sources), abortable in-flight probes on stop / channel zap.
 - **VOD robustness batch.** Muxer-wedge exit, audio-bridge EOF / restart flush, Range-ignored (200-at-offset) guard, cache-gated backward restart, paused-seek clock anchor, corrupt-source-audio resilience in `swr_convert`.
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/3.0.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/3.0.0))
 
 ## [2.5.0] — 2026-06-08
 
@@ -13010,7 +13010,7 @@ No public API changes (one inert no-op method with no consumers was removed; see
 
 - Live sliding-window memory behavior and `behindLiveSeconds` accuracy were verified off-device (resident-footprint plateau under a sliding playlist, stable behind-live at real-time pacing). On-device confirmation on Apple TV with a real broadcast feed is still recommended.
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/2.5.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/2.5.0))
 
 ## [2.4.0] — 2026-06-07
 
@@ -13021,17 +13021,17 @@ Custom input sources. A new public `IOReader` protocol lets hosts play media fro
 - **Full mid-playback feature set on capable readers.** Audio-track switching and background reload work for seekable readers (the pipeline rebuilds on the retained reader). Embedded-subtitle selection and scrub-preview thumbnails work for readers that implement the new optional `makeIndependentReader()` (a second independent cursor); they no-op when it returns nil.
 - **`cancel()` is now a protocol requirement** (with a default no-op) so a host override dispatches through the `any IOReader` existential. It must only unblock a pending read, never invalidate the reader, since the engine reuses the reader across an internal reload.
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/2.4.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/2.4.0))
 
 ## [2.3.0] — 2026-06-06
 
 New public API for media metadata, plus episode-autoplay playback-reliability fixes. No breaking API change, existing 2.x callers are unaffected.
 
-- **`MediaMetadata` extracted on every load.** The demuxer parses normalized container tags (title, artist, album, albumArtist, with whitespace cleanup) and pulls embedded cover art. The engine publishes it at load time and exposes it through `SourceProbe`, and `aetherctl` prints the parsed container metadata in its probe output. Driven by the AetherPlayer media-player work.
+- **`MediaMetadata` extracted on every load.** The demuxer parses normalized container tags (title, artist, album, albumArtist, with whitespace cleanup) and pulls embedded cover art. The engine publishes it at load time and exposes it through `SourceProbe`, and `daxctl` prints the parsed container metadata in its probe output. Driven by the the reference player media-player work.
 - **Episode autoplay no longer starts audio before video.** The native `AVPlayer` reused across native-to-native reloads (since 2.2.1) carried its previous `rate=1.0` into the next item, so the new episode auto-resumed before the display-criteria handshake and played audio while the panel was still mid Match-Frame-Rate switch. The host now pauses the player across the item swap, so the post-handshake `play()` gates the start.
 - **No more mid-playback stall plus A/V desync a minute or two into a stream.** `SegmentCache` evicted already-produced forward segments when AVPlayer did a transient backward refetch (an audio handover or decode flush moved the prune target back), which forced a cache-miss producer restart that re-muxed from a fresh init segment. The forward prune bound is now anchored on the highest stored index so produced-but-unconsumed segments survive the dip, and the restart decision no longer treats a resident segment the producer merely raced past as a pruned gap.
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/2.3.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/2.3.0))
 
 ## [2.2.2] — 2026-06-06
 
@@ -13040,7 +13040,7 @@ Playback-clock correctness. The engine now presents a single source-PTS timeline
 - **Unified the playback clock onto source PTS.** On the native HLS path `currentTime` previously mirrored AVPlayer's loopback clock (`source_pts - playlistShiftSeconds`) while `sourceTime` carried source PTS, forcing every source-timeline consumer (subtitle scheduling, media-segment intro/outro detection, resume reporting) to pick the right one of two clocks. The shift is now folded into the published `currentTime`, so `currentTime == sourceTime` on every path (the software and audio paths already ran on source time). Resume and `reloadAtCurrentPosition` get slightly more accurate as a result, and on a rare imprecise restart seek the reported position now reflects the true landed frame.
 - **`seek(to:)` is now source-PTS based** and converts to the loopback clock internally (a no-op on the software and audio paths, where the shift is 0). A `seek(toSourceTime:)` alias exists but is deprecated, since `seek(to:)` now covers it. `sourceTime` stays public as a stable alias for callers that want to express source-timeline intent explicitly.
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/2.2.2))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/2.2.2))
 
 ## [2.2.1] — 2026-06-06
 
@@ -13050,7 +13050,7 @@ Playback, audio, and Now-Playing fixes. No public API change, existing 2.2.x cal
 - **Multichannel audio no longer downmixes to stereo with continuous-audio off (#24).** Audio-route capability is sampled after playback settles rather than at `readyToPlay`, when the HDMI route has not finished negotiating yet. The native path lets AVKit own audio-session activation, and the manual reassert is scoped to the renderer paths that actually need it. (Earlier session-reassert and route-renegotiation attempts in this cycle were disproven on device and reverted.)
 - **System Now-Playing survives native-to-native reloads (#15).** Episode autoplay and audio-track switches reuse the existing native `AVPlayer` via `replaceCurrentItem` instead of building a fresh one, which previously blanked the Control Center Now-Playing card on every swap.
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/2.2.1))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/2.2.1))
 
 ## [2.2.0] — 2026-06-05
 
@@ -13058,11 +13058,11 @@ New public API: an audio-only playback path. `LoadOptions.audioOnly` routes a so
 
 System Now-Playing for the audio path: the AVPlayer host owns a persistent per-player `MPNowPlayingSession` (exposed via `audioNowPlayingSession`) that stays the active Now-Playing app across a background pause, auto-publishes now-playing info from the player, and carries `externalMetadata`. The host survives across tracks (no per-track teardown) and does not pause when the app backgrounds, so audio keeps playing with the system overlay live. All of this is gated `#if os(tvOS) || os(iOS)`; the path builds clean on macOS (no system session there) and iOS as well as tvOS.
 
-New `aetherctl audio` subcommand for audio-path smoke testing: prints the active decoder and final duration, driven under `CFRunLoop` so end-of-track fires at playback end rather than demux EOF.
+New `daxctl audio` subcommand for audio-path smoke testing: prints the active decoder and final duration, driven under `CFRunLoop` so end-of-track fires at playback end rather than demux EOF.
 
 Minor bump: purely additive public API, no breaking changes. Existing 2.1.x callers compile and run unchanged.
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/2.2.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/2.2.0))
 
 ## [2.1.3] — 2026-06-01
 
@@ -13070,7 +13070,7 @@ Playback fix. Transport state sync. No public API change, existing 2.1.x callers
 
 - **Rapid play/pause presses no longer get swallowed.** On the native (AVPlayer) path the engine never derived its `state` from the player. When something other than `engine.play()` / `pause()` drove the AVPlayer (a host that keeps AVKit's transport bar active for Control Center skip routing, Control Center itself, or the hardware play/pause button AVKit handles internally), the engine's `state` went stale and the next `togglePlayPause()` resolved to the action already in effect, a visible no-op. `NativeAVPlayerHost` now publishes `timeControlStatus` and the engine reconciles `state` (playing / paused) from it, guarded to the steady transport states so loading, seeking, error and idle are never clobbered (`waitingToPlayAtSpecifiedRate` maps to playing so the icon does not flicker on a rebuffer). `togglePlayPause()` additionally decides from the live player rather than the published state, closing the async gap during fast presses.
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/2.1.3))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/2.1.3))
 
 ## [2.1.2] — 2026-06-01
 
@@ -13078,7 +13078,7 @@ Playback fix. Head-of-stream A/V sync. No public API change, existing 2.1.x call
 
 - **Audio no longer leads video at file start.** On a fresh play (`baseIndex 0`) the producer snapped the first audio packet onto the video's `tfdt` (desired 0), which subtracted the audio track's intrinsic start offset from every audio packet. On sources whose first full audio frame lands well past video frame 0 (Cars: EAC3 first frame at +256 ms) this pulled the whole audio track that far ahead of the picture for the entire session (reported as a 256 ms A/V offset in the stats overlay). Head-of-stream now derives the audio shift from the video's origin shift, so both streams undergo one shared transform and their true source-time relationship is preserved by construction. Resume and scrub sessions were unaffected and keep the existing gate-on-video snap.
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/2.1.2))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/2.1.2))
 
 ## [2.1.1] — 2026-05-31
 
@@ -13090,7 +13090,7 @@ Playback fix. Head-of-stream A/V sync. No public API change, existing 2.1.x call
 
 Known limitation: DV Profile 5 (IPT-PQ, no HDR10 base) thumbnails still have wrong colours on the software decode path, same class as the AV1 Profile 10.0 limitation. Full P5 playback is unaffected (native AVPlayer path).
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/2.1.1))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/2.1.1))
 
 ## [2.1.0] — 2026-05-31
 
@@ -13098,13 +13098,13 @@ New public API: `FrameExtractor`, off-playback still-image extraction. Produces 
 
 `FrameExtractor` is an `actor`: blocking FFmpeg work runs on a dedicated serial queue off the cooperative pool, the decode context opens lazily, a superseded request cancels the in-flight decode so the latest scrub position wins, results land in a bounded LRU cache (mode-isolated stores, second-bucketed thumbnails), and the context idle-closes after 10 s. `shutdown()` is the explicit permanent teardown that awaits release of the FFmpeg resources.
 
-`AetherEngine.makeFrameExtractor()` vends an extractor for the currently loaded URL (carrying its HTTP headers); arbitrary items construct `FrameExtractor(url:httpHeaders:)` directly. The engine does not retain the returned extractor; the caller owns its lifecycle.
+`DaxEngine.makeFrameExtractor()` vends an extractor for the currently loaded URL (carrying its HTTP headers); arbitrary items construct `FrameExtractor(url:httpHeaders:)` directly. The engine does not retain the returned extractor; the caller owns its lifecycle.
 
-New `aetherctl extract` subcommand for still extraction + leak testing (`--at`, `--snapshot`, `--width`, `--loops`), backed by the same public API.
+New `daxctl extract` subcommand for still extraction + leak testing (`--at`, `--snapshot`, `--width`, `--loops`), backed by the same public API.
 
 Minor bump: purely additive public API, no breaking changes. Existing 2.0.x callers compile and run unchanged.
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/2.1.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/2.1.0))
 
 ## [2.0.2] — 2026-05-28
 
@@ -13114,7 +13114,7 @@ The fix scans the first IRAP packet for VPS / SPS / PPS NAL units, builds a prop
 
 Verified locally against the issue #19 sample: loopback playback advances in QuickTime / AVPlayer, init.mp4 has all four boxes (`dvh1` + `hvcC` 125 B with parameter sets + `colr nclx 9/16/9` + `dvcC` P5 L6 compat=0), colors render correctly.
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/2.0.2))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/2.0.2))
 
 ## [2.0.1] — 2026-05-28
 
@@ -13124,7 +13124,7 @@ The fix forces the canonical P5 color tuple (BT.2020 / PQ / BT.2020-NCL / limite
 
 Reported by @strangeliu (issue #19), diagnosed with @DrHurt's broken-vs-Dolby-reference framing.
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/2.0.1))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/2.0.1))
 
 ## [2.0.0] — 2026-05-27
 
@@ -13139,31 +13139,31 @@ Key user-visible changes since 1.5.0:
 
 Adoption-readiness additions:
 
-- `Tests/AetherEngineTests/` with 12 unit tests covering pure-function surfaces.
+- `Tests/DaxEngineTests/` with 12 unit tests covering pure-function surfaces.
 - GitHub Actions CI runs `swift test` on macOS plus `xcodebuild` smoke builds for tvOS and iOS Simulators on every push and PR.
 - `CHANGELOG.md` (this file) as an in-repo release index.
 - README › Stability and versioning documents the SemVer contract for adopters.
 - README › Known limitations spells out the deferred / accepted-loss items so adopters can size them before integration.
-- `Examples/MinimalPlayer/MinimalPlayerApp.swift` — a 90-line SwiftUI drop-in app demonstrating the smallest viable AetherEngine integration.
+- `Examples/MinimalPlayer/MinimalPlayerApp.swift` — a 90-line SwiftUI drop-in app demonstrating the smallest viable DaxEngine integration.
 - `.spi.yml` for Swift Package Index multi-platform build matrix.
 
 Internal:
 
 - `resolveCodecRoute` extracted out of `HLSVideoEngine.start()`. The 300-line codec / DV dispatch switch is now a private function returning a `CodecRoute` struct. `start()` drops from ~830 to ~520 lines. Pure refactor, no behaviour change.
 
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/2.0.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/2.0.0))
 
 ## [1.5.0] — 2026-05-26
 
 DV detection rewritten to read side-data before `color_trc` so DV Profile
 8.4 (HLG base) and Profile 5 (often unspecified base-layer trc) enter the
 DV branch. VP8 routed through the SW pipeline alongside VP9. MLP decoder
-added to AudioBridge for BD-MV remuxes. New `aetherctl swdecode`
+added to AudioBridge for BD-MV remuxes. New `daxctl swdecode`
 subcommand for reproducing SW-path issues locally. HLS producer restarts
 cleanly on far-behind segment fetches. Display criteria preserved across
 audio-track switches. EAC3+JOC auto-routes through the FLAC bridge on
 Bluetooth A2DP / LE since Atmos passthrough is impossible over those
-routes. ([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/1.5.0))
+routes. ([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/1.5.0))
 
 ## [1.4.4] — 2026-05-26
 
@@ -13177,7 +13177,7 @@ Engine-driven sole-writer is the only working pattern; hosts should set
 `LoadOptions(suppressDisplayCriteria: false)`. DV 8.1 / 8.4 emission
 hardened: `hvc1` sample entry + `SUPPLEMENTAL-CODECS=dvh1.../db1p` on DV
 panels, strip DV side data on non-DV panels.
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/1.4.4))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/1.4.4))
 
 ## [1.4.2] — 2026-05-26
 
@@ -13188,7 +13188,7 @@ identifier on `SUPPLEMENTAL-CODECS` so AVPlayer's DV pipeline actually
 engages. `DisplayCriteriaController.reset()` no-ops when no `apply()`
 happened during the session, preventing nil-write races against AVKit's
 in-flight criteria management.
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/1.4.2))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/1.4.2))
 
 ## [1.4.1] — 2026-05-25
 
@@ -13196,7 +13196,7 @@ in-flight criteria management.
 async criteria write lands inside the gate. `play()` now waits for the
 panel handshake to settle (initial load + audio-track-reload paths) so
 DV / HDR cold-path first-frame stalls go away in AVKit-sole-writer hosts.
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/1.4.1))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/1.4.1))
 
 ## [1.4.0] — 2026-05-25
 
@@ -13205,7 +13205,7 @@ Added `LiveTelemetry` 1 Hz sampler for host stats overlays. Added
 `waitForSwitch` async-handshake race that surfaced as AVPlayer -11848
 "Cannot Open" on DV sources (the previous `isDisplayModeSwitchInProgress`
 guard misclassified the setter's async window as "no switch needed").
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/1.4.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/1.4.0))
 
 ## [1.3.2] — 2026-05-23
 
@@ -13215,7 +13215,7 @@ doesn't reject the sample entry with -12906. Resolved CDN URL cached
 across range fetches (debrid / signed-URL proxies were paying the
 redirect on every Range request, ~6 ops/sec at 4K HEVC). Engine logging
 unified through `EngineLog`.
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/1.3.2))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/1.3.2))
 
 ## [1.3.1] — 2026-05-23
 
@@ -13226,7 +13226,7 @@ through the master playlist on HDR-ready non-DV panels (DV→HDR10
 tonemap), and through the media playlist on SDR-locked panels (where
 tvOS 26 rejects bare `dvh1.05` master with -11868). A/V gap reported in
 the audio-gate-open log.
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/1.3.1))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/1.3.1))
 
 ## [1.3.0] — 2026-05-22
 
@@ -13238,7 +13238,7 @@ reconstruction). DV Profile 5 dispatch unified on `dvh1` sample entry +
 `dvcC` regardless of panel, routing decides master vs media. Memory leaks
 audited: URLSession task pool retention, subtitle cue accumulation,
 periodic muxer recycle all root-caused.
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/1.3.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/1.3.0))
 
 ## [1.2.0] — 2026-05-17
 
@@ -13248,7 +13248,7 @@ producing 44 s A/V drift on cold start). MP3 routed through FLAC bridge
 (AVPlayer reads any `mp4a` sample entry as AAC and rejects MP3 frames with
 -11829). Embedded subtitle PTS origin documentation + matroska NOPTS
 repair.
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/1.2.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/1.2.0))
 
 ## [1.1.0] — 2026-05-16
 
@@ -13260,7 +13260,7 @@ RASL B-frame drop. HDR / DV routing now respects the tvOS Match Content
 master toggle. SDR rate-only display criteria (Match Frame Rate works
 independently of Match Dynamic Range). HDR10+ runtime detection from T.35
 SEI. Effective `videoFormat` clamped to panel capability.
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/1.1.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/1.1.0))
 
 ## [1.0.0] — 2026-05-13
 
@@ -13271,4 +13271,4 @@ rejects). HDR10 / HDR10+ / HLG / Dolby Vision Profile 5 / 8.1 / 8.4
 support. Stream-copy passthrough for fMP4-legal audio codecs; AudioBridge
 fallback for the rest. Bitmap + text subtitle decoder. LGPL-3.0 with App
 Store exception.
-([release notes](https://github.com/superuser404notfound/AetherEngine/releases/tag/1.0.0))
+([release notes](https://github.com/daxplayer19-collab/DaxEngine/releases/tag/1.0.0))

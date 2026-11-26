@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# build-dmg.sh, build a notarized .dmg of AetherEngine Demo for
+# build-dmg.sh, build a notarized .dmg of DaxEngine Demo for
 # distribution as a GitHub Release asset.
 #
 # Pre-flight (one-time setup on the build machine):
@@ -32,8 +32,8 @@
 set -euo pipefail
 
 VERSION="${VERSION:-2.0.2}"
-APP_NAME="${APP_NAME:-AetherEngine Demo}"
-BUNDLE_ID="${BUNDLE_ID:-de.superuser404.AetherEngine.DemoPlayer}"
+APP_NAME="${APP_NAME:-DaxEngine Demo}"
+BUNDLE_ID="${BUNDLE_ID:-com.daxengine.DaxEngine.DemoPlayer}"
 DEVELOPER_ID="${DEVELOPER_ID:-}"
 NOTARY_PROFILE="${NOTARY_PROFILE:-}"
 
@@ -57,7 +57,7 @@ fi
 BUILD_DIR="build"
 APP_DIR="$BUILD_DIR/${APP_NAME}.app"
 ENTITLEMENTS="$BUILD_DIR/DemoPlayerMac.entitlements"
-DMG="$BUILD_DIR/AetherEngine-Demo-${VERSION}.dmg"
+DMG="$BUILD_DIR/DaxEngine-Demo-${VERSION}.dmg"
 
 rm -rf "$APP_DIR" "$DMG" "$BUILD_DIR/DemoPlayerMac.zip"
 mkdir -p "$BUILD_DIR"
@@ -88,7 +88,7 @@ chmod +x "$APP_DIR/Contents/MacOS/DemoPlayerMac"
 # libraries relinkable), and a comment cannot notice that. The shipped 6.5.6
 # demo died at launch on a reporter's machine with
 #   Library not loaded: @rpath/Libavcodec.framework/Versions/A/Libavcodec
-# (AetherPlayer#2). So the copy below is followed by a check that actually
+# (reference player issue #2). So the copy below is followed by a check that actually
 # fails the build, rather than a note describing what someone ought to do.
 echo "    embedding frameworks..."
 FW_SRC="$(dirname "$BINARY")"
@@ -179,7 +179,7 @@ cat > "$APP_DIR/Contents/Info.plist" <<PLIST
     <key>NSHighResolutionCapable</key>
     <true/>
     <key>NSHumanReadableCopyright</key>
-    <string>AetherEngine demonstrator. LGPL-3.0 with App Store Exception.</string>
+    <string>DaxEngine demonstrator. LGPL-3.0 with App Store Exception.</string>
 </dict>
 </plist>
 PLIST

@@ -12,7 +12,7 @@ abort 'usage: make-partial-ctts-fixture.rb synthetic.mp4 new-output.mp4' unless 
 abort 'output already exists' if File.exist?(output)
 abort 'fixture size exceeded' if File.size(input) > 2 * 1024 * 1024
 data = File.binread(input)
-abort 'not an explicitly generated test fixture' unless data.include?('Aether synthetic timestamp fixture')
+abort 'not an explicitly generated test fixture' unless data.include?('Dax synthetic timestamp fixture')
 changed = 0
 walk = lambda do |start, limit|
   pos = start

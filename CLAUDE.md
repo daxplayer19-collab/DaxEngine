@@ -4,10 +4,10 @@ Guidance for Claude Code (local sessions and the GitHub review/triage bot) worki
 
 ## What this is
 
-AetherEngine is a Swift package that plays video and audio on Apple platforms (iOS 18+, tvOS 18+,
+DaxEngine is a Swift package that plays video and audio on Apple platforms (iOS 18+, tvOS 18+,
 macOS 15+, visionOS 1+). FFmpeg demuxes and, where needed, decodes; Apple's native stack displays.
 Two first-party hosts consume it, [Sodalite](https://github.com/superuser404notfound/Sodalite)
-(Jellyfin client, tvOS + iOS) and [AetherPlayer](https://github.com/superuser404notfound/AetherPlayer)
+(Jellyfin client, tvOS + iOS) and the reference player app
 (macOS), plus third-party apps listed in the README. Hosts pin releases by commit SHA.
 
 Read before changing anything non-trivial:
@@ -19,7 +19,7 @@ Read before changing anything non-trivial:
 - `docs/measurements.md`: the dated measurements and history behind the rules in the other docs.
 - `docs/api.md`: the public surface and the host contracts.
 - `docs/formats.md`: per-format behaviour, Dolby Vision / HDR, audio routes.
-- `docs/cli.md`: `aetherctl`, the headless harness that runs the real engine on macOS.
+- `docs/cli.md`: `daxctl`, the headless harness that runs the real engine on macOS.
 - `CONTRIBUTING.md`: test conventions and the doc-coverage tests.
 
 ## Build and test
@@ -40,7 +40,7 @@ Five package traits (`TrueHDObjectAudio`, `DTSXObjectAudio`, `DualLayerDolbyVisi
 builds and tests the default and the all-traits configuration, and builds tvOS + visionOS
 simulators. The simulator has no hardware video decoders, so a `-12906` there is not a device finding.
 
-To verify a playback change against real media, use `aetherctl` (`swift run aetherctl`, commands in
+To verify a playback change against real media, use `daxctl` (`swift run daxctl`, commands in
 `docs/cli.md`), not only unit tests.
 
 ## Architecture in one paragraph
@@ -95,6 +95,6 @@ draws them. The engine draws no UI.
   the measurement when touching such code.
 - `internal` is not public contract and can change in any release.
 - Tests: file named after the BEHAVIOUR, not the issue (the issue number goes in the test name);
-  wait with `waitFor` from `Tests/AetherEngineTests/Support/TestWaiting.swift`, never with a sleep;
+  wait with `waitFor` from `Tests/DaxEngineTests/Support/TestWaiting.swift`, never with a sleep;
   blocking syscalls never on the test's own thread. Details in `CONTRIBUTING.md`.
 - Releases (tag + GitHub Release + host pin bumps) are cut by the maintainer only.

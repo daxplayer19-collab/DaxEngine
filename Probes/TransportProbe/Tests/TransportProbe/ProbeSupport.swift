@@ -8,7 +8,7 @@ import os
 
 // AE#377 / #310 / #220: the mechanics behind the four arms in TransportProbe.swift.
 //
-// Nothing here imports AetherEngine. The question is a property of the transport, so the probe
+// Nothing here imports DaxEngine. The question is a property of the transport, so the probe
 // talks to the origin the way a client would and never through the reader that is under suspicion.
 //
 // Device/ compiles this file into the host app as well, so that the television can show the resolved
@@ -230,7 +230,7 @@ func resolveTarget(_ config: ProbeConfig) async throws -> ResolvedTarget {
     )
 }
 
-let probeUserAgent = "AetherEngine-TransportProbe/1 (AE#377)"
+let probeUserAgent = "DaxEngine-TransportProbe/1 (AE#377)"
 
 enum ProbeError: Error, CustomStringConvertible {
     case message(String)

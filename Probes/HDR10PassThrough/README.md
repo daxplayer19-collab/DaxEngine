@@ -14,7 +14,7 @@ about 2 s. Read from a filmed pulse, see the results below.
 
 ## How it tells whose metadata arrived
 
-The pattern clips carry their own HDR10 metadata. The engine probe (`AETHER_HDR10_PROBE`, see
+The pattern clips carry their own HDR10 metadata. The engine probe (`DAX_HDR10_PROBE`, see
 [architecture-software.md, HDR10 pass-through probe](../../docs/architecture-software.md#hdr10-pass-through-probe))
 can attach different values. The two sets share no number:
 
@@ -160,7 +160,7 @@ Four sequences time the engine's own GPU stages (AE#957) and need no camera:
 
 | `SEQ=` | What it plays | What to read |
 |---|---|---|
-| `bench` | nothing: `AetherEngine.runPerFrameBenchmarks`, `ITER` runs per case (default 300) | the report, pulled to `runs/` as JSON |
+| `bench` | nothing: `DaxEngine.runPerFrameBenchmarks`, `ITER` runs per case (default 300) | the report, pulled to `runs/` as JSON |
 | `upscale` | `out/sdr_720p.mp4` with `upscalesLowResolutionVideo`, 20 s | `[Upscale] timing` per 48 frames, `droppedFrames` |
 | `upscaleseek` | the same, with a seek to 3 s while playing and to 12 s while paused | `seek#` landed lines, no `[FramePipeline] settle` timeout |
 | `tonemap` | `pattern_24.mp4` with `LoadOptions.videoProcessing` at 600 nit, 25 s | `[VideoProcessing] timing` per 48 frames |

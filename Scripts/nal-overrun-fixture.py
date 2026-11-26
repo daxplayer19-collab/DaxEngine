@@ -16,8 +16,8 @@ timestamps, so the healthy source is a true control arm rather than a second enc
            -x265-params "bframes=3:keyint=50:slices=4:aud=1:log-level=0" -pix_fmt yuv420p healthy.mkv
     python3 Scripts/nal-overrun-fixture.py healthy.mkv damaged.mkv
 
-    aetherctl play --seconds 14 file://$PWD/healthy.mkv    # control: VERDICT: OK
-    aetherctl play --seconds 14 file://$PWD/damaged.mkv    # before the fix: -19602 at once
+    daxctl play --seconds 14 file://$PWD/healthy.mkv    # control: VERDICT: OK
+    daxctl play --seconds 14 file://$PWD/damaged.mkv    # before the fix: -19602 at once
 
 Works on any mp4/mkv whose video track is length-prefixed (avcC / hvcC framing); Annex B sources
 carry no length fields to overrun and are rejected here.

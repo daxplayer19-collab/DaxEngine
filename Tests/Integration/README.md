@@ -5,7 +5,7 @@ Checks that need a running engine + a real media file, so they cannot run under 
 Related, and elsewhere because it needs to build for tvOS: `Probes/TransportProbe/` measures whether
 a held `URLSessionStreamTask` gives real backpressure and survives an origin that refuses new
 requests for minutes at a time (AE#377, #310, #220). It is its own package, since the engine's
-package scheme carries `aetherctl` and cannot build for a device.
+package scheme carries `daxctl` and cannot build for a device.
 
 ## `avplayer-open-check.swift` (#15, E8)
 
@@ -15,7 +15,7 @@ option. This is the open-time guard #55 lacked: muxing timed text into the A/V f
 failed the AVPlayer open, so the conformant separate-rendition shape needs an explicit
 "does it open and expose the option" check.
 
-The harness imports only Foundation + AVFoundation (never AetherEngine): it talks to the engine
+The harness imports only Foundation + AVFoundation (never DaxEngine): it talks to the engine
 over the loopback HTTP server exactly like a real client, so it validates the served bytes.
 
 ### What you need
@@ -44,7 +44,7 @@ swift build
 # 2. Serve the file with the native subtitle rendition requested (parks; note the printed URL).
 #    --native-subs takes an index for CLI compatibility but ignores it: any value attaches one cue
 #    store per embedded text track, so the master advertises a SUBTITLES rendition for each.
-.build/debug/aetherctl serve --native-subs 0 /tmp/embedded-subs.mkv
+.build/debug/daxctl serve --native-subs 0 /tmp/embedded-subs.mkv
 #    -> "=== PLAYBACK URL ===" prints e.g. http://127.0.0.1:58494/<token>/media.m3u8
 #       <token> is a per-session 32-character hex path segment; a request without it gets a 404.
 
@@ -52,7 +52,7 @@ swift build
 #    lives only in the master): the printed URL with its file name set to master.m3u8, token kept.
 swift Tests/Integration/avplayer-open-check.swift http://127.0.0.1:<port>/<token>/master.m3u8 30
 
-# 4. Ctrl-C the aetherctl process when done.
+# 4. Ctrl-C the daxctl process when done.
 ```
 
 ### Expected output (captured 2026-06-29, macOS 26.5, Xcode 26)
@@ -78,7 +78,7 @@ comment, URI) so an open failure names itself.
 ### Notes for on-device verification
 
 - The served `.vtt` segments are header-only in the CLI path because the lazy embedded-subtitle
-  readers that fill the cue stores are wired by the host (Sodalite), not by `aetherctl serve`.
+  readers that fill the cue stores are wired by the host (Sodalite), not by `daxctl serve`.
   Exposure of the legible option does not need cues present (AVPlayer lists options from the
   master's `EXT-X-MEDIA` tags), so this harness validates open + exposure, not cue rendering.
   Cue rendering in the PiP window is verified by selecting the track in the host app.

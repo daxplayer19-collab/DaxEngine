@@ -3,7 +3,7 @@
 # engine validation runs. Each clip is short (5 s) and deterministic
 # (FFmpeg's testsrc2 source filter), so the output is reproducible
 # across machines and copyright-clean. The clips exercise the four
-# codec paths AetherEngine cares about:
+# codec paths DaxEngine cares about:
 #
 #   sdr-h264.mp4    - H.264 BT.709, native AVPlayer path
 #   hdr10-hevc.mp4  - HEVC Main10 BT.2020 / PQ, native AVPlayer path with HDR
@@ -26,7 +26,7 @@
 #
 # Real-world DV / Atmos / multichannel sources have to come from your
 # own library. Drop those into ./Fixtures/user/ (also gitignored)
-# and reference them from aetherctl runs.
+# and reference them from daxctl runs.
 #
 # Usage:
 #   ./Scripts/fetch-fixtures.sh
@@ -50,7 +50,7 @@ if [[ ! -f "$USER_README" ]]; then
 
 This directory is gitignored. Drop real-world test sources here
 (Dolby Vision MKVs, Atmos EAC3+JOC streams, multichannel sources,
-etc.) and reference them from `aetherctl probe / serve / validate`
+etc.) and reference them from `daxctl probe / serve / validate`
 runs without worrying about accidentally pushing them.
 EOF
 fi
@@ -255,7 +255,7 @@ rm -f "$A53_RAW" "$A53_CC"
 # HEVC whose parameter sets live IN-BAND only: hev1 sample entry, hvcC header with
 # numOfArrays = 0. That is what `MP4Box ...:xps_inband` and the common Dolby-Vision MP4
 # authoring recipes write, and what the init.mp4 normalizer has to rebuild from packets
-# (AetherPlayer#2, engine #19). ffmpeg always writes the parameter-set arrays, so the
+# (reference player issue #2, engine #19). ffmpeg always writes the parameter-set arrays, so the
 # shape is synthesized: x265 repeats the headers in-band, then the hvcC payload is
 # truncated to its 22-byte header + numOfArrays = 0 and the freed bytes are absorbed by a
 # sibling `free` box, which keeps every parent box size and chunk offset valid.
@@ -345,14 +345,14 @@ ffmpeg -hide_banner -loglevel error -y \
     -af "pan=5.1|c0=c0|c1=c0|c2=c0|c3=c0|c4=c0|c5=c0" \
     -c:a pcm_s24le "$FIXTURES_DIR/bridge-eac3-51.mkv"
 
-# AetherEngine#268: finite HEVC-in-MPEG-TS HLS VOD, the carriage AVFoundation refuses to build a
+# DaxEngine#268: finite HEVC-in-MPEG-TS HLS VOD, the carriage AVFoundation refuses to build a
 # video track for. Three shapes, because each one only shows its own defect:
 #   hls-hevc-vod/        PTS origin at ffmpeg's default 1.4 s, 6 s segments, 2 s GOP
 #   hls-hevc-vod-offset/ PTS origin at ~1001 s, what broadcast-derived VOD carries (seek axis)
 #   hls-hevc-vod-longgop/ 20 min, 10 s segments, ONE I-frame per segment (segment plan)
 # plus an H.264 control that has to STAY on the native AVPlayer route. Serve the parent directory
 # over HTTP (any static, range-capable origin) and drive it with
-# `aetherctl play --seek-every 6 --seek-pattern 500,120 http://127.0.0.1:PORT/hls-hevc-vod/media.m3u8`.
+# `daxctl play --seek-every 6 --seek-pattern 500,120 http://127.0.0.1:PORT/hls-hevc-vod/media.m3u8`.
 echo "→ user/hls-hevc-vod* (HEVC-in-MPEG-TS HLS VOD, #268 route)"
 hls_vod_fixture() {  # <dir> <encoder> <extra-out-args...>
     local dir="$FIXTURES_DIR/user/$1"; shift
@@ -372,7 +372,7 @@ hls_vod_fixture hls-h264-vod libx264 -g 50 -keyint_min 50 -sc_threshold 0
 # the #268 round 2 defect entirely, because every plan boundary then still catches a keyframe. It
 # also has to be long enough that a seek lands outside what the ingest has already produced, so
 # 20 min rather than 120 s. Drive it with a target that is NOT a multiple of 20 s, e.g.
-# `aetherctl play --seek-every 14 --seek-pattern 1055.79,333.3,777.7 http://127.0.0.1:PORT/hls-hevc-vod-longgop/media.m3u8`
+# `daxctl play --seek-every 14 --seek-pattern 1055.79,333.3,777.7 http://127.0.0.1:PORT/hls-hevc-vod-longgop/media.m3u8`
 # and watch `video gate open`: `anchorPts - target` must stay at the plan's boundary backoff.
 LONGGOP_TS="$FIXTURES_DIR/user/hevc-longgop.ts"
 LONGGOP_DIR="$FIXTURES_DIR/user/hls-hevc-vod-longgop"
@@ -433,8 +433,8 @@ rm -f "$FIXTURES_DIR/audio-tail-raw.mkv"
 
 echo ""
 echo "Done. Try:"
-echo "  swift run aetherctl probe $FIXTURES_DIR/sdr-h264.mp4"
-echo "  swift run aetherctl probe $FIXTURES_DIR/hdr10-hevc.mp4"
-echo "  swift run aetherctl validate $FIXTURES_DIR/av1.mp4"
+echo "  swift run daxctl probe $FIXTURES_DIR/sdr-h264.mp4"
+echo "  swift run daxctl probe $FIXTURES_DIR/hdr10-hevc.mp4"
+echo "  swift run daxctl validate $FIXTURES_DIR/av1.mp4"
 echo ""
 echo "Real-world DV / Atmos sources go in $FIXTURES_DIR/user/ (gitignored)."

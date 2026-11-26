@@ -2,7 +2,7 @@
 // From SpatialAudioBridge (Apache-2.0, https://github.com/kristofferR/SpatialAudioBridge).
 //
 //   swift Scripts/make-silent-atmos.swift silent-atmos.ec3
-//   ffmpeg -i silent-atmos.ec3 -c copy -fflags +bitexact -map_metadata -1 Sources/AetherEngine/Resources/silent-atmos.mp4
+//   ffmpeg -i silent-atmos.ec3 -c copy -fflags +bitexact -map_metadata -1 Sources/DaxEngine/Resources/silent-atmos.mp4
 //
 // Every bit is written here from ETSI TS 102 366 (E-AC-3) and TS 103 420 (object audio); no encoder
 // output or programme audio is involved. The 5.1 core codes no mantissas and turns dither off, so it

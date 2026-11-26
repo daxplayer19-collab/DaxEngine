@@ -1,6 +1,6 @@
 # Installation
 
-How to add AetherEngine to an app, what it needs, and how to turn on the optional components.
+How to add DaxEngine to an app, what it needs, and how to turn on the optional components.
 
 - [Add the package](#add-the-package)
 - [Requirements](#requirements)
@@ -14,10 +14,10 @@ How to add AetherEngine to an app, what it needs, and how to turn on the optiona
 Swift Package Manager:
 
 ```swift
-.package(url: "https://github.com/superuser404notfound/AetherEngine", from: "7.75.0")
+.package(url: "https://github.com/daxplayer19-collab/DaxEngine", from: "7.75.0")
 ```
 
-Then link the `AetherEngine` product. Add `AetherEngineSMB` too if you want to play from SMB shares ([guide.md › SMB shares](guide.md#smb-shares)).
+Then link the `DaxEngine` product. Add `DaxEngineSMB` too if you want to play from SMB shares ([guide.md › SMB shares](guide.md#smb-shares)).
 
 Next step: [guide.md › First player](guide.md#first-player).
 
@@ -59,7 +59,7 @@ Five components are only compiled when a host asks for them. Each sits behind a 
 
 | Trait | Compiles and links | Without it |
 | --- | --- | --- |
-| `TrueHDObjectAudio` | [LibTrueHD](https://github.com/superuser404notfound/LibTrueHD) and the bed regression | TrueHD Atmos keeps the channel bridge whatever `objectAudioRendering` asks |
+| `TrueHDObjectAudio` | [LibTrueHD](https://github.com/daxplayer19-collab/LibTrueHD) and the bed regression | TrueHD Atmos keeps the channel bridge whatever `objectAudioRendering` asks |
 | `DTSXObjectAudio` | the DTS:X decoder (FFmpeg's `dca` with FFmpegBuild's height patch, no extra library) and the bed regression that builds the layout from its 7.1 bed | DTS:X keeps the channel bridge whatever `objectAudioRendering` asks |
 | `DualLayerDolbyVision` | the Profile 7 FEL dual-layer composer (`DualLayerVideoDecoder`, its Metal composer and the per-frame display metadata); not recommended for distributed apps, see below | a Profile 7 source keeps the native route whatever `preferDualLayerDolbyVision` asks |
 | `DolbyVisionStillReshaping` | the reshaping that turns a Dolby Vision Profile 5 / AV1 Profile 10.0 frame into a still | such a source has no scrub stills or I-frame stills (`supportsCacheBackedStills` is false), and a held picture comes through the compositor instead of a reshaped still; playback is unaffected |
@@ -72,9 +72,9 @@ In the table, the channel bridge is the default audio handling (decode, then re-
 - `TrueHD Atmos rendering requested but not built in (TrueHDObjectAudio trait off)`
 - `DV P7 dual-layer route: not taken (built without the DualLayerDolbyVision trait)`
 
-One part of `DTSXObjectAudio` does not depend on the trait. The height decoder is FFmpegBuild's patch to libavcodec, which every build links. With the trait off the engine never turns it on, but the code still ships. To leave it out of the binary too, build FFmpegBuild with `--without-dtsx-heights` and point SwiftPM at that build ([FFmpegBuild README](https://github.com/superuser404notfound/FFmpegBuild#building-without-the-dtsx-height-patch)). With the trait on against such a build, the session log says `no x_heights option` and DTS:X keeps the channel bridge.
+One part of `DTSXObjectAudio` does not depend on the trait. The height decoder is FFmpegBuild's patch to libavcodec, which every build links. With the trait off the engine never turns it on, but the code still ships. To leave it out of the binary too, build FFmpegBuild with `--without-dtsx-heights` and point SwiftPM at that build ([FFmpegBuild README](https://github.com/daxplayer19-collab/FFmpegBuild#building-without-the-dtsx-height-patch)). With the trait on against such a build, the session log says `no x_heights option` and DTS:X keeps the channel bridge.
 
-To hide a setting your build cannot honour, ask `AetherEngine.OptionalComponent`, for example `AetherEngine.OptionalComponent.dualLayerDolbyVision.isBuiltIn`.
+To hide a setting your build cannot honour, ask `DaxEngine.OptionalComponent`, for example `DaxEngine.OptionalComponent.dualLayerDolbyVision.isBuiltIn`.
 
 **Patents.** These components may be subject to third-party patent licensing. Integrators who enable them are responsible for their own licensing.
 
@@ -97,7 +97,7 @@ How each works and how close the fold gets to the composed picture: [Dolby Visio
 List the traits on the package dependency:
 
 ```swift
-.package(url: "https://github.com/superuser404notfound/AetherEngine", from: "7.75.0",
+.package(url: "https://github.com/daxplayer19-collab/DaxEngine", from: "7.75.0",
          traits: ["TrueHDObjectAudio", "DTSXObjectAudio", "DolbyVisionFelCurves", "DolbyVisionStillReshaping"])
 ```
 
@@ -106,7 +106,7 @@ List the traits on the package dependency:
 **XcodeGen** cannot express traits yet (2.45.4 silently drops a `traits:` key on a package). Two workarounds:
 
 1. Patch the generated `.pbxproj` after each generate: a `traits = ( TrueHDObjectAudio, DTSXObjectAudio, );` list in the package's `XCRemoteSwiftPackageReference`, which Xcode 27 builds with.
-2. Depend on a small local package that depends on AetherEngine with the traits set and re-exports it (`@_exported import AetherEngine`). [Probes/AllTraits](../Probes/AllTraits/Package.swift) is such a package with every trait on, and `Probes/DolbyVisionPulse/Device/PulseEngine` one with `DualLayerDolbyVision` alone.
+2. Depend on a small local package that depends on DaxEngine with the traits set and re-exports it (`@_exported import DaxEngine`). [Probes/AllTraits](../Probes/AllTraits/Package.swift) is such a package with every trait on, and `Probes/DolbyVisionPulse/Device/PulseEngine` one with `DualLayerDolbyVision` alone.
 
 **Building the engine itself** with traits: `swift build --traits TrueHDObjectAudio,DTSXObjectAudio,DualLayerDolbyVision,DolbyVisionFelCurves,DolbyVisionStillReshaping` (or `--enable-all-traits`). CI builds and tests both the default and the all-traits configuration on every change, and nightly builds the all-traits engine for tvOS and iOS through `Probes/AllTraits`.
 
@@ -118,16 +118,16 @@ Read this if your app links any other FFmpeg, directly or through another player
 
 **What the host must do:** make sure no second FFmpeg in the app serves the engine's FFmpeg calls. Check the `[FFmpeg]` line the first `init` logs.
 
-AetherEngine calls `avcodec_*`, `avformat_*`, `avutil_*` and `swr_*` as ordinary external symbols. The host executable's link decides which binary serves them, so a second FFmpeg anywhere in the app can take the calls. Two setups do it, and neither announces itself:
+DaxEngine calls `avcodec_*`, `avformat_*`, `avutil_*` and `swr_*` as ordinary external symbols. The host executable's link decides which binary serves them, so a second FFmpeg anywhere in the app can take the calls. Two setups do it, and neither announces itself:
 
 - **A static FFmpeg pulled in with `-force_load`.** Its symbols become ordinary definitions inside the executable, and a definition in a `.o` beats a dylib for every other object in the same link.
-- **A dependency that exports the same symbols.** libVLC is the common one. Keeping it beside AetherEngine is reasonable: the API is built around a fallback ladder (try one player, fall back to another), which invites exactly that pairing. CocoaPods sorts a pod ahead of a vendored framework, so libVLC's libavcodec wins by default.
+- **A dependency that exports the same symbols.** libVLC is the common one. Keeping it beside DaxEngine is reasonable: the API is built around a fallback ladder (try one player, fall back to another), which invites exactly that pairing. CocoaPods sorts a pod ahead of a vendored framework, so libVLC's libavcodec wins by default.
 
 The engine then runs against headers it was never compiled against: struct layouts, codec ids and the encoder set are whatever the other build decided.
 
 The symptoms do not look like a linking problem. They look like an engine defect, in whatever the other build happens to be missing. Example (AE#396): a report of an audio-bridge defect on five fixtures and two devices was a second FFmpeg one major version behind. The engine's only trace was `flac bridge encoder absent from this FFmpeg build`, true about a build that was not the engine's. That line names the libavcodec that answered.
 
-The first `AetherEngine()` in the process logs which FFmpeg answered, once. Install `EngineLog.handler` before creating the first engine to get the line in your own log:
+The first `DaxEngine()` in the process logs which FFmpeg answered, once. Install `EngineLog.handler` before creating the first engine to get the line in your own log:
 
 ```
 [FFmpeg] libavcodec 62.28.102, libavformat 62.6.100, libavutil 60.13.100, libswresample 6.0.100
@@ -143,7 +143,7 @@ $ nm -m <executable> | grep _avcodec_find_encoder     # which binary wins
 $ otool -L <executable>                               # and in what order
 ```
 
-The fix is the host's, because nothing inside a library can reach it: link AetherEngine's frameworks ahead of the other FFmpeg, or drop the second copy. The majors the engine expects are the ones FFmpegBuild's headers declare for the pinned version. The line above prints both sides, so there is nothing to look up.
+The fix is the host's, because nothing inside a library can reach it: link DaxEngine's frameworks ahead of the other FFmpeg, or drop the second copy. The majors the engine expects are the ones FFmpegBuild's headers declare for the pinned version. The line above prints both sides, so there is nothing to look up.
 
 ### Holding a second player beside the engine
 
@@ -151,8 +151,8 @@ The fix is the host's, because nothing inside a library can reach it: link Aethe
 
 A ladder that keeps KSPlayer, mpv or MobileVLCKit for the formats it already covers is a normal shape. Since FFmpegBuild 3.0.0 the engine's FFmpeg is named so it can live beside another:
 
-- The frameworks ship as `AetherLibavcodec`, `AetherLibavformat`, `AetherLibavutil`, `AetherLibswresample`, `AetherLibswscale`, `AetherLibavfilter`, `AetherLibdav1d`, `AetherLibzimg` and `AetherLibzvbi`.
-- The install names follow (`@rpath/AetherLibavcodec.framework/AetherLibavcodec`).
+- The frameworks ship as `DaxLibavcodec`, `DaxLibavformat`, `DaxLibavutil`, `DaxLibswresample`, `DaxLibswscale`, `DaxLibavfilter`, `DaxLibdav1d`, `DaxLibzimg` and `DaxLibzvbi`.
+- The install names follow (`@rpath/DaxLibavcodec.framework/DaxLibavcodec`).
 
 The prefix is what lets one package graph hold both. SwiftPM target names are unique across the whole dependency graph, and two framework bundles cannot share one path in `App.app/Frameworks/`.
 
@@ -160,20 +160,20 @@ The prefix is what lets one package graph hold both. SwiftPM target names are un
 
 **If the other FFmpeg is static**, no rename helps: `_avcodec_open2` is `_avcodec_open2` in every FFmpeg. Its symbols become definitions inside the executable, and the engine, statically linked beside them, binds to those. The fix is to stop linking the engine into the executable:
 
-1. Add a dynamic framework target to your project, say `PlayerEngineKit`, and link the `AetherEngine` product into that target instead of into the app.
-2. Embed the `AetherLib*` frameworks in the app as usual (Xcode does this for you when the package is linked).
+1. Add a dynamic framework target to your project, say `PlayerEngineKit`, and link the `DaxEngine` product into that target instead of into the app.
+2. Embed the `DaxLib*` frameworks in the app as usual (Xcode does this for you when the package is linked).
 3. Have the app talk only to `PlayerEngineKit`.
 
-The engine's `_av*` references are then resolved when that framework links, against `AetherLibavcodec.framework`, and recorded as coming from it. Whatever the executable defines for its own player no longer takes part. The same construction lets MobileVLCKit's FFmpeg and FFmpegKit coexist.
+The engine's `_av*` references are then resolved when that framework links, against `DaxLibavcodec.framework`, and recorded as coming from it. Whatever the executable defines for its own player no longer takes part. The same construction lets MobileVLCKit's FFmpeg and FFmpegKit coexist.
 
 Run these two commands once to confirm it, rather than trusting the arrangement:
 
 ```
 $ nm -m PlayerEngineKit.framework/PlayerEngineKit | grep _avcodec_open2
-(undefined) external _avcodec_open2 (from AetherLibavcodec)   # right: it comes from ours
+(undefined) external _avcodec_open2 (from DaxLibavcodec)   # right: it comes from ours
 
 $ otool -L PlayerEngineKit.framework/PlayerEngineKit | grep -i libavcodec
-@rpath/AetherLibavcodec.framework/AetherLibavcodec
+@rpath/DaxLibavcodec.framework/DaxLibavcodec
 ```
 
 The engine also reports it: the `[FFmpeg] libavcodec …` line at `init` shows the versions that actually answered, not the ones it was built against, so a wrong binding shows up in the log before it shows up as a defect.
@@ -192,7 +192,7 @@ The FFmpeg frameworks carry their own manifest from FFmpegBuild 3.10.2 on. Neith
 
 ## Stability and versioning
 
-AetherEngine uses [Semantic Versioning](https://semver.org). The public API (every `public` declaration in `Sources/AetherEngine/`) is the stability contract. `internal` types are not part of it.
+DaxEngine uses [Semantic Versioning](https://semver.org). The public API (every `public` declaration in `Sources/DaxEngine/`) is the stability contract. `internal` types are not part of it.
 
 | Bump | Means |
 | --- | --- |

@@ -10,7 +10,7 @@ Packages/
 xcuserdata/
 
 # ... with one exception: the SHARED scheme for the test target. Without it a fresh checkout has
-# no `AetherEngineTests` scheme at all, so CI cannot build test code for a simulator and the only
+# no `DaxEngineTests` scheme at all, so CI cannot build test code for a simulator and the only
 # machine that can is the one where Xcode happened to create it. Re-including needs the whole
 # chain: git does not descend into an excluded directory, so each level is opened in turn.
 !/.swiftpm/
@@ -23,7 +23,7 @@ DerivedData/
 build/
 
 # DemoPlayerMac is a demo that should always build against FFmpegBuild's
-# current main HEAD (the same thing AetherEngine itself floats to). A
+# current main HEAD (the same thing DaxEngine itself floats to). A
 # committed lock here goes stale and silently breaks the release-dmg build
 # when the engine starts importing a newly-added FFmpeg module (it pinned
 # a pre-avfilter FFmpegBuild for the 2.1.1 dmg). Let swift build resolve it

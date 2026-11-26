@@ -84,7 +84,7 @@ struct SoftwarePacketReadAheadTests {
 
     static func main() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(
-            "aether-packet-read-ahead-tests-\(UUID().uuidString)", isDirectory: true)
+            "daxengine-packet-read-ahead-tests-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
         defer { try? FileManager.default.removeItem(at: root) }
         try roundTripAndEOF(root)

@@ -26,14 +26,14 @@
 // per session is what the reference host settles on; your channel budget is
 // yours.
 
-import AetherEngine
+import DaxEngine
 import Combine
 import Foundation
 
 @MainActor
 final class LiveChannelHost {
 
-    private let engine: AetherEngine
+    private let engine: DaxEngine
     private var cancellables: Set<AnyCancellable> = []
 
     /// The URL the current channel was tuned with. An IPTV channel has a fixed
@@ -64,7 +64,7 @@ final class LiveChannelHost {
 
     // MARK: - Wiring
 
-    init(engine: AetherEngine) {
+    init(engine: DaxEngine) {
         self.engine = engine
 
         // Contract 1. Subscribe once per engine, and note that this is a subject

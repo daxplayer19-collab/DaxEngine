@@ -1,40 +1,40 @@
-// DemoPlayerMac, standalone macOS demonstrator app for AetherEngine.
+// DemoPlayerMac, standalone macOS demonstrator app for DaxEngine.
 //
 // Single window, drop a video file onto it, video plays. No menus,
 // no transport bar, no settings, the entire UI surface is one
-// AetherPlayerSurface plus a placeholder for the empty state.
+// DaxPlayerSurface plus a placeholder for the empty state.
 // Click or press space to toggle play/pause; press escape to stop.
 //
 // Intended audience: testers who want to exercise the engine against
 // their own media without writing a host app, and developers who want
-// to see the smallest viable AetherEngine integration on macOS.
+// to see the smallest viable DaxEngine integration on macOS.
 //
 // Universal binary: arm64 + x86_64 via the FFmpegBuild xcframeworks.
 
 import SwiftUI
 import AppKit
 import UniformTypeIdentifiers
-import AetherEngine
+import DaxEngine
 
 @main
 struct DemoPlayerApp: App {
 
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
-    /// Engine is created once for the app lifetime. AetherEngine is
+    /// Engine is created once for the app lifetime. DaxEngine is
     /// designed to be a long-lived instance: every dropped file calls
     /// `load(url:)` against this same engine instead of building a
     /// fresh audio session + display-criteria controller each time.
-    let engine: AetherEngine = {
+    let engine: DaxEngine = {
         do {
-            return try AetherEngine()
+            return try DaxEngine()
         } catch {
-            fatalError("AetherEngine init failed: \(error)")
+            fatalError("DaxEngine init failed: \(error)")
         }
     }()
 
     var body: some Scene {
-        Window("AetherEngine Demo", id: "main") {
+        Window("DaxEngine Demo", id: "main") {
             ContentView(engine: engine)
                 .frame(minWidth: 640, minHeight: 360)
         }
@@ -60,7 +60,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 }
 
 struct ContentView: View {
-    let engine: AetherEngine
+    let engine: DaxEngine
 
     @State private var loadedURL: URL?
     @State private var loadError: String?
@@ -73,7 +73,7 @@ struct ContentView: View {
             Color.black.ignoresSafeArea()
 
             if loadedURL != nil {
-                AetherPlayerSurface(engine: engine)
+                DaxPlayerSurface(engine: engine)
                     .ignoresSafeArea()
                     .onTapGesture { togglePlayPause() }
             } else {
@@ -141,7 +141,7 @@ struct ContentView: View {
         switch engine.playbackBackend {
         case .native: return "native"
         case .software: return "sw"
-        case .aether: return "aether"
+        case .dax: return "dax"
         case .audio: return "audio"
         case .none: return ""
         }

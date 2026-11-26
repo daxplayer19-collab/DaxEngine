@@ -5,18 +5,18 @@ On Apple platforms the choice is usually between two kinds of player:
 - **AVPlayer:** deep OS integration, but only the formats Apple ships.
 - **A VLC- or mpv-based engine:** plays almost anything, but renders its own frames and bypasses the system's Dolby Vision, Atmos and HDR handling.
 
-AetherEngine aims for both. It puts FFmpeg's format coverage on top of VideoToolbox and AVPlayer, so Dolby Vision, Atmos and Match Content (the TV's automatic HDR and frame-rate switch) keep working.
+DaxEngine aims for both. It puts FFmpeg's format coverage on top of VideoToolbox and AVPlayer, so Dolby Vision, Atmos and Match Content (the TV's automatic HDR and frame-rate switch) keep working.
 
 - Whatever AVPlayer can carry plays natively: hardware decode, Dolby Vision display, Atmos passthrough.
 - Everything else plays on the engine's own software path (dav1d, libavcodec).
 
 **KSPlayer** is the closest alternative. It reaches the same result through the same AVPlayer route, but it ships as a full player with its own UI. Its free build is GPL. A paid LGPL tier unlocks AV1 hardware decoding, the full demuxer and decoder set, and a list of playback features its own feature matrix names.
 
-AetherEngine is an engine you embed and drive from your own SwiftUI, with that codec and HDR coverage in the open-source core.
+DaxEngine is an engine you embed and drive from your own SwiftUI, with that codec and HDR coverage in the open-source core.
 
 ## Feature comparison
 
-| | AetherEngine | KSPlayer | AVPlayer | VLCKit | libmpv |
+| | DaxEngine | KSPlayer | AVPlayer | VLCKit | libmpv |
 | --- | --- | --- | --- | --- | --- |
 | **Approach** | Embeddable engine, Apple-only | Full player with bundled UI, FFmpeg + AVPlayer, Apple-only | Apple's built-in player | libVLC wrapped for Apple | libmpv, cross-platform |
 | **Container & codec breadth** | Wide, FFmpeg demux | Wide, FFmpeg demux | Narrow, Apple's set | Wide | Wide |
@@ -30,24 +30,24 @@ AetherEngine is an engine you embed and drive from your own SwiftUI, with that c
 
 ## Measured
 
-**Short version:** all four engines that open Matroska delivered every frame. AetherEngine and KSPlayer drew about 40 mW of GPU power; VLCKit about 6 times that, libmpv more than 20 times. AVPlayer does not open Matroska.
+**Short version:** all four engines that open Matroska delivered every frame. DaxEngine and KSPlayer drew about 40 mW of GPU power; VLCKit about 6 times that, libmpv more than 20 times. AVPlayer does not open Matroska.
 
-These numbers are a snapshot taken on 2026-09-24 with AetherEngine 7.15.2. Later releases are not re-measured here. The test files are 4K HDR HEVC in Matroska, the container media servers actually serve, at 38 Mbit/s and at 90 Mbit/s (the rate of a UHD remux).
+These numbers are a snapshot taken on 2026-09-24 with DaxEngine 7.15.2. Later releases are not re-measured here. The test files are 4K HDR HEVC in Matroska, the container media servers actually serve, at 38 Mbit/s and at 90 Mbit/s (the rate of a UHD remux).
 
 How it was measured:
 
 - Every engine plays each file twice: from local disk, and over HTTP from a local range origin with a fixed latency and a shared link rate. Media servers deliver over HTTP, and an engine's network reader is not its file reader.
-- The numbers come from [aetherengine-bench](https://github.com/superuser404notfound/aetherengine-bench). This project's author runs it, so its method, its raw data and the cases where AetherEngine does not win are all in that repository.
+- The numbers come from the upstream benchmark suite. This project's author runs it, so its method, its raw data and the cases where DaxEngine does not win are all in that repository.
 - AVPlayer does not open Matroska at all. On MP4, the one container it plays, it uses less than every engine here; see that repository's README.
 - Machine: Apple M1 (MacBookAir10,1), macOS 27.0. HTTP from a local range origin at 1000 Mbit/s shared, 20 ms latency per request. Windowed, 3840x2160 px rendered, 60 s, median of 2.
 - The MacBook Air is fanless, so sustained decode can make it throttle. The protocol has cooldowns between runs and discards throttled windows.
-- Versions: AetherEngine 7.15.2, KSPlayer 2.3.4, AVPlayer macOS 27.0, VLCKit 4.0.0-alpha.21, libmpv mpv v0.41.0.
+- Versions: DaxEngine 7.15.2, KSPlayer 2.3.4, AVPlayer macOS 27.0, VLCKit 4.0.0-alpha.21, libmpv mpv v0.41.0.
 
 **hevc-4k-hdr10.mkv (38 Mbit/s)**
 
 | | Source | GPU power | CPU load | RSS | Peak footprint | Plays |
 | --- | --- | --- | --- | --- | --- | --- |
-| **AetherEngine** | disk | 41 mW | 4.4% of a core | 342 MB | 323 MB | Yes |
+| **DaxEngine** | disk | 41 mW | 4.4% of a core | 342 MB | 323 MB | Yes |
 | | HTTP | 40 mW | 5.4% of a core | 336 MB | 350 MB | Yes |
 | **KSPlayer** | disk | 43 mW | 5.8% of a core | 333 MB | 772 MB | Yes |
 | | HTTP | 41 mW | 6.4% of a core | 357 MB | 496 MB | Yes |
@@ -57,13 +57,13 @@ How it was measured:
 | **libmpv** | disk | 887 mW | 20.7% of a core | 475 MB | 933 MB | Yes |
 | | HTTP | 892 mW | 21.5% of a core | 629 MB | 1191 MB | Yes |
 
-Launch failures (crashes that were retried, not refusals, see the aetherengine-bench README): KSPlayer 1 (HTTP).
+Launch failures (crashes that were retried, not refusals, see the upstream benchmark suite README): KSPlayer 1 (HTTP).
 
 **hevc-4k-hdr10-90m.mkv (90 Mbit/s)**
 
 | | Source | GPU power | CPU load | RSS | Peak footprint | Plays |
 | --- | --- | --- | --- | --- | --- | --- |
-| **AetherEngine** | disk | 40 mW | 6.6% of a core | 577 MB | 681 MB | Yes |
+| **DaxEngine** | disk | 40 mW | 6.6% of a core | 577 MB | 681 MB | Yes |
 | | HTTP | 40 mW | 9.3% of a core | 557 MB | 700 MB | Yes |
 | **KSPlayer** | disk | 41 mW | 6.7% of a core | 589 MB | 1040 MB | Yes |
 | | HTTP | 41 mW | 7.6% of a core | 578 MB | 703 MB | Yes |
@@ -73,7 +73,7 @@ Launch failures (crashes that were retried, not refusals, see the aetherengine-b
 | **libmpv** | disk | 953 mW | 21.5% of a core | 501 MB | 980 MB | Yes |
 | | HTTP | 962 mW | 22.3% of a core | 684 MB | 1188 MB | Yes |
 
-Launch failures (crashes that were retried, not refusals, see the aetherengine-bench README): KSPlayer 4 (disk).
+Launch failures (crashes that were retried, not refusals, see the upstream benchmark suite README): KSPlayer 4 (disk).
 
 **What the columns mean.**
 
@@ -81,25 +81,25 @@ Launch failures (crashes that were retried, not refusals, see the aetherengine-b
 - Peak footprint is the highest physical footprint the kernel saw for the player process over its lifetime, load phase included. That footprint is what the system's memory limit acts on.
 - RSS (resident memory) is the mean over the measured window.
 - Decoding that happens in a system service (VideoToolbox) is in neither.
-- libmpv is measured with `--hwdec=auto-safe` (hardware decode), not mpv's own software-decode default; see "Fairness decisions" in the aetherengine-bench README.
+- libmpv is measured with `--hwdec=auto-safe` (hardware decode), not mpv's own software-decode default; see "Fairness decisions" in the upstream benchmark suite README.
 
 <details>
 <summary>Frame delivery per run, and measurement notes</summary>
 
-No engine dropped a frame. The table shows frame delivery and output as medians. Resolution, bit depth and HDR transfer are informational per engine only, and show as 'varies across repeats' when they disagree (see the aetherengine-bench README).
+No engine dropped a frame. The table shows frame delivery and output as medians. Resolution, bit depth and HDR transfer are informational per engine only, and show as 'varies across repeats' when they disagree (see the upstream benchmark suite README).
 
 | Fixture | Engine, source | Delivered / expected | Output |
 | --- | --- | --- | --- |
-| hevc-4k-hdr10.mkv | AetherEngine, disk | 1438 / 1438 | 3840x1714, 10-bit, hdr10 |
-| | AetherEngine, HTTP | 1441 / 1438 | 3840x1714, 10-bit, hdr10 |
+| hevc-4k-hdr10.mkv | DaxEngine, disk | 1438 / 1438 | 3840x1714, 10-bit, hdr10 |
+| | DaxEngine, HTTP | 1441 / 1438 | 3840x1714, 10-bit, hdr10 |
 | | KSPlayer, disk | 1440 / 1440 | 3840x1714, 10-bit, SMPTE_ST_2084_PQ, served via KSMEPlayer |
 | | KSPlayer, HTTP | 1440 / 1440 | 3840x1714, 10-bit, SMPTE_ST_2084_PQ, served via KSMEPlayer |
 | | VLCKit, disk | 1451 / 1440 | 3840x1714, bit depth and colour transfer not reported |
 | | VLCKit, HTTP | 1454 / 1440 | 3840x1714, bit depth and colour transfer not reported |
 | | libmpv, disk | 1443 / 1440 | 3840x1714, 10-bit, pq |
 | | libmpv, HTTP | 1443 / 1440 | 3840x1714, 10-bit, pq |
-| hevc-4k-hdr10-90m.mkv | AetherEngine, disk | 1436 / 1438 | 3840x1714, 10-bit, hdr10 |
-| | AetherEngine, HTTP | 1439 / 1438 | 3840x1714, 10-bit, hdr10 |
+| hevc-4k-hdr10-90m.mkv | DaxEngine, disk | 1436 / 1438 | 3840x1714, 10-bit, hdr10 |
+| | DaxEngine, HTTP | 1439 / 1438 | 3840x1714, 10-bit, hdr10 |
 | | KSPlayer, disk | 1440 / 1440 | 3840x1714, 10-bit, SMPTE_ST_2084_PQ, served via KSMEPlayer |
 | | KSPlayer, HTTP | 1440 / 1440 | 3840x1714, 10-bit, SMPTE_ST_2084_PQ, served via KSMEPlayer |
 | | VLCKit, disk | 1454 / 1440 | 3840x1714, bit depth and colour transfer not reported |
@@ -109,7 +109,7 @@ No engine dropped a frame. The table shows frame delivery and output as medians.
 
 Every run rendered into 3840x2160.
 
-**CPU package power** was measured for every run but is not published above. The idle baseline drifts with load so much that one engine's own repeats can disagree more than the column would show between engines. For example, on hevc-4k-hdr10.mkv KSPlayer measured 76 to 267 mW of CPU package power across its own repeats, a 3.5x range. The values are recorded for every run in Results/; see "Known gaps" in the aetherengine-bench README for the full reasoning.
+**CPU package power** was measured for every run but is not published above. The idle baseline drifts with load so much that one engine's own repeats can disagree more than the column would show between engines. For example, on hevc-4k-hdr10.mkv KSPlayer measured 76 to 267 mW of CPU package power across its own repeats, a 3.5x range. The values are recorded for every run in Results/; see "Known gaps" in the upstream benchmark suite README for the full reasoning.
 
 **The 90 Mbit/s rows** come from a second run of the same protocol, build and origin, on the same day and machine.
 
@@ -119,4 +119,4 @@ Every run rendered into 3840x2160.
 
 </details>
 
-Method and raw results: [aetherengine-bench](https://github.com/superuser404notfound/aetherengine-bench).
+Method and raw results: the upstream benchmark suite.

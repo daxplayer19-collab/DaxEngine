@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# A picture that states its own source frame number, for `aetherctl play --picture-probe` (AE#418).
+# A picture that states its own source frame number, for `daxctl play --picture-probe` (AE#418).
 #
 # Every axis observable the engine has describes what it WROTE. None of them says where AVPlayer then
 # PUT that segment, and AE#408 shipped an early-opening gate on an assumption about exactly that. With
@@ -11,7 +11,7 @@
 #   Scripts/timecode-fixture.sh /tmp
 #   python3 Scripts/mkv-cue-fixture.py /tmp/tc-drought.mkv /tmp/tc-cues-lie.mkv \
 #       "$(python3 -c 'print(",".join(str(i) for i in range(1,120)))')"
-#   swift run aetherctl play --seconds 12 --start-position 53 --picture-probe file:///tmp/tc-cues-lie.mkv
+#   swift run daxctl play --seconds 12 --start-position 53 --picture-probe file:///tmp/tc-cues-lie.mkv
 #
 # `tc-drought.mkv` is the control arm (its Cues ARE its sync samples, `axisErr` stays 0 on every
 # tick); `tc-cues-lie.mkv` is the case. A resume at 53 s re-aims the gate, opens at 43.000 against a
@@ -52,7 +52,7 @@
 #   Scripts/timecode-fixture.sh /tmp
 #   python3 Scripts/mkv-cue-fixture.py /tmp/tc-bframes.mkv /tmp/tc-bf-cues-lie.mkv \
 #       "$(python3 -c 'print(",".join(str(i) for i in range(1,120)))')"
-#   swift run aetherctl play --seconds 40 --start-position 53 --picture-probe \
+#   swift run daxctl play --seconds 40 --start-position 53 --picture-probe \
 #       --seek-every 14 --seek-count 2 --seek-pattern 65,60 file:///tmp/tc-bf-cues-lie.mkv
 #
 # The verdict is the mean of `capErr` per axis over the run (a single tick carries up to two frames
@@ -86,7 +86,7 @@
 # kept -23.042, one lead over the picture. The case that pays for all of it is the placement that
 # cannot be measured at all, a seek burst that reopens backwards inside the buffer:
 #
-#   swift run aetherctl play --seconds 30 --start-position 53 --picture-probe \
+#   swift run daxctl play --seconds 30 --start-position 53 --picture-probe \
 #       --seek-every 2 --seek-count 4 --seek-pattern 65,60,70,58 file:///tmp/tc-bf-cues-lie.mkv
 #
 # It ends on `#418 segN opened no run of its own to measure`, so whatever the composition said is
@@ -101,7 +101,7 @@
 # over a throttled origin (Scripts/slowrange.py is that origin: a delay on every response and a
 # rate shared across them) and drive twenty-four seeks through the drought:
 #
-#   aetherctl play --seconds 62 --start-position 53 --picture-probe --seek-every 2 --seek-count 24 \
+#   daxctl play --seconds 62 --start-position 53 --picture-probe --seek-every 2 --seek-count 24 \
 #     --seek-pattern 65,60,70,58,75,50,85,45,90,40,95,35,100,30,105,25,110,22,64,59,69,57,74,49 \
 #     http://127.0.0.1:8871/tc-cues-lie.mkv
 #
@@ -180,7 +180,7 @@ echo "wrote $OUT_DIR/tc-bf1.mkv (same, has_b_frames=1)"
 #   Scripts/timecode-fixture.sh /tmp/fx 600
 #   python3 Scripts/mkv-cue-fixture.py /tmp/fx/tc-drought-600.mkv /tmp/fx/tc-cues-lie-600.mkv \
 #       "$(python3 -c 'print(",".join(str(i) for i in range(601,720)))')"
-#   swift run aetherctl play --seconds 60 --start-position 673 --picture-probe --picture-origin 600 \
+#   swift run daxctl play --seconds 60 --start-position 673 --picture-probe --picture-origin 600 \
 #       --seek-every 12 --seek-count 1 --seek-pattern 680 file:///tmp/fx/tc-cues-lie-600.mkv
 #
 # `--picture-origin` is what keeps the verdict readable: the picture states a frame index, which the

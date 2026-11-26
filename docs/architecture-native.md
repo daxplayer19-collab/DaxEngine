@@ -472,7 +472,7 @@ So a continued sequence also leans toward the earliest origin the pictures befor
 
 **Segment boundaries.** A keyframe moved back like this sits before its index entry, by at most the reorder delay plus two and a half pictures. The HLS segment plan, though, is built from the index. So the VOD cutter and the restart gate reach that far back for the keyframe each boundary names, never as far as the keyframe before it.
 
-Without the reach, the keyframe would stay in the previous segment and the next one would open on audio, mid-GOP. With it, every segment is independent, including segments a restart produced (`aetherctl segverify` checks this).
+Without the reach, the keyframe would stay in the previous segment and the next one would open on audio, mid-GOP. With it, every segment is independent, including segments a restart produced (`daxctl segverify` checks this).
 
 **Long P runs.** Some of these files open every GOP on twelve P pictures before the first B. So a head that has not reordered after twelve pictures, with `PTS == DTS` throughout, is sampled on to its first regression plus a mini-GOP, up to
 **48 pictures**. The sampled span is checked against the rounded step with a tick per picture to spare.
@@ -596,7 +596,7 @@ Some HLS sources AVPlayer cannot play directly, so the engine reads them itself 
 
 Scrub images (the thumbnails shown while the viewer drags the timeline) come from bytes the session already holds wherever it can, so they cost no second connection. Host API: [api.md, Stills and thumbnails](api.md#stills-and-thumbnails).
 
-- **Cache-backed stills.** `scrubThumbnail` decodes what the session holds: the loopback segment cache on the native route (`AetherEngine+ScrubThumbnail.swift`), and the DVR packet ring (the buffer of recent live packets) or the packet cache on the software host (`SoftwareStillExtractor`). The software extractor drives a real `SoftwareVideoDecoder`, so deinterlacing and pixel aspect match the picture on screen.
+- **Cache-backed stills.** `scrubThumbnail` decodes what the session holds: the loopback segment cache on the native route (`DaxEngine+ScrubThumbnail.swift`), and the DVR packet ring (the buffer of recent live packets) or the packet cache on the software host (`SoftwareStillExtractor`). The software extractor drives a real `SoftwareVideoDecoder`, so deinterlacing and pixel aspect match the picture on screen.
 - **Sparse still ladder.** For VOD stretches nothing resident covers, `KeyframeStillLadder` reads one keyframe per rung (one evenly spaced position) off the source while the link is idle. It uses a slot of the pump's per-origin request budget (`generatesBackgroundScrubPreviews`). A one-request origin gets no ladder (AE#937).
 - **I-frame rendition.** With `serveIFramePlaylist` (AE#682), the master lists an I-frame playlist (a playlist of keyframes only), so a stock `AVPlayerViewController` shows scrub thumbnails with no host code. The local server answers `iframe_init.mp4` and `iframe{N}.mp4` through `IFrameRendition`:
   - `IFrameSideReader` reads the keyframe that opens plan segment N on a demuxer of its own, one request at a time, and `IFramePayloadCache` keeps it on disk. Its Range follows the largest keyframe it has read so far (`IFrameSideReader.rangeCap`, at least the 256 KB AVIO buffer), instead of the 1 MB chunk a 30 KB keyframe used to cost.
@@ -792,7 +792,7 @@ See [TrueHD Atmos with heights](formats.md#truehd-atmos-with-heights) and [DTS:X
 
 When the app goes to the background while playing, the engine keeps audio going instead of tearing the pipeline down.
 
-**The decision.** Every entry point asks one pure, unit-tested function, `backgroundDecision(_:trigger:)` in `AetherEngine+Background.swift` (audit LIF-R201). The entry points are `didEnterBackground`, a pause (from `pause()` or from the player itself), a load or seek that settles, a PiP window closing, and the grace window's expiry.
+**The decision.** Every entry point asks one pure, unit-tested function, `backgroundDecision(_:trigger:)` in `DaxEngine+Background.swift` (audit LIF-R201). The entry points are `didEnterBackground`, a pause (from `pause()` or from the player itself), a load or seek that settles, a PiP window closing, and the grace window's expiry.
 
 - It first owes the decision while a load or seek is in flight. The load's own exit settles it.
 - An interruption gets no hold of its own (review R-P5-1). A session a call paused gets the grace window like any other paused one. Only that window's background-task assertion keeps the app running, so a hold past it would let the app suspend with the whole pipeline, which is the `mediaserverd` wedge the teardown exists for. iOS does not promise an interruption ENDED at all.
@@ -817,7 +817,7 @@ The host contract for all of this is in that api.md section; this page covers th
 
 A loss seen while video is wanted (`kVTInvalidSessionErr` from a decode) is reported by `HardwareVideoDecoder.onSessionLost`. The host rebuilds the session and repositions to the playhead, so the picture comes back on the frame the audio is at. If that happens in the background, or VT refuses the rebuild, the recovery waits for the next foreground return.
 
-**Scope.** The combined VOD loop, and live-without-DVR, which shares it. The DVR feeder loop is unchanged. Test it headless with `aetherctl bgaudio` (see [cli.md](cli.md)).
+**Scope.** The combined VOD loop, and live-without-DVR, which shares it. The DVR feeder loop is unchanged. Test it headless with `daxctl bgaudio` (see [cli.md](cli.md)).
 
 ### Paused-background grace window (iOS)
 
@@ -860,7 +860,7 @@ A load that then routes to software or audio-only releases the kept host in its 
 
 The engine publishes the system Now-Playing card and answers the remote commands only where the host opted in: `ownsAudioNowPlaying`, `ownsVideoNowPlayingSession` (plus `ownsVideoNowPlayingCommands`) and `ownsSoftwareNowPlaying`. Host contract: [api.md, Now Playing and the audio session](api.md#now-playing-and-the-audio-session).
 
-`AetherEngine+NowPlaying.swift` decides per route, in one pure function (`nowPlayingPlan`), which of two ways it publishes. A secondary `sharedOutputRole` never publishes.
+`DaxEngine+NowPlaying.swift` decides per route, in one pure function (`nowPlayingPlan`), which of two ways it publishes. A secondary `sharedOutputRole` never publishes.
 
 | Plan | Hosts | What the engine does |
 | --- | --- | --- |
@@ -894,7 +894,7 @@ The engine publishes the system Now-Playing card and answers the remote commands
 - **Sequential origins** ([`sequentialOrigin`](api.md#sequentialorigin), AE#693, AE#958). An origin that ignores `Range`, or answers ranges it does not honour, is read as one long unranged GET. The session plays front to back, and seeks land only inside the resident span that reaches the producer's frontier.
 
   An undeclared origin that fabricates ranges is caught at the first ranged reconnect and fails as `.sourceFabricatesRanges`. `$isSequentialOrigin` reports it ([Sequential origins](api.md#sequentialorigin)).
-- **Prewarm** ([Warming a source](api.md#warming-a-source-before-it-is-loaded), #551). Prewarm fetches a source's first bytes before the host loads it, so the start is faster. `AetherEngine.prewarm(url:httpHeaders:byteBudget:)` is static and needs no engine.
+- **Prewarm** ([Warming a source](api.md#warming-a-source-before-it-is-loaded), #551). Prewarm fetches a source's first bytes before the host loads it, so the start is faster. `DaxEngine.prewarm(url:httpHeaders:byteBudget:)` is static and needs no engine.
 
   `SourcePrewarmFetcher` issues one ranged GET from byte zero, plus a tail request only where `SourcePrewarmPlan` says the open will look there. `SourcePrewarmStore` keeps the bytes in memory, keyed by URL and headers, and the next `load()` of that URL takes them.
 
@@ -902,7 +902,7 @@ These apply to the software host too: it reads through the same `AVIOReader`.
 
 ## Shared outputs and the display switch
 
-**Several engines in one process.** Each `AetherEngine` has its own loopback server, caches and hosts. The audio session, its preferred channel count and the panel's display criteria (the TV's video mode) exist once per process. `SharedOutputCoordinator` keeps track of which engines still use them: an engine joins when a load starts and leaves on a final teardown.
+**Several engines in one process.** Each `DaxEngine` has its own loopback server, caches and hosts. The audio session, its preferred channel count and the panel's display criteria (the TV's video mode) exist once per process. `SharedOutputCoordinator` keeps track of which engines still use them: an engine joins when a load starts and leaves on a final teardown.
 
 - The audio session is released only by the last engine out.
 - The preferred output channel count is the widest playing source.

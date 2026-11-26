@@ -25,7 +25,7 @@ struct TransportProbeHostApp: App {
 private struct HostView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 32) {
-            Text("AetherEngine transport probe")
+            Text("DaxEngine transport probe")
                 .font(.title2)
 
             if let config = ProbeConfig.resolve() {

@@ -9,7 +9,7 @@
 # is committed so that running the probe needs Xcode and nothing else.
 name: DolbyVisionPulse
 options:
-  bundleIdPrefix: de.superuser404.dolbyvisionpulse
+  bundleIdPrefix: com.daxengine.dolbyvisionpulse
   createIntermediateGroups: true
   deploymentTarget:
     tvOS: "18.0"
@@ -21,7 +21,7 @@ settings:
     CODE_SIGN_STYLE: Automatic
     # If a team cannot register this id, override it on the command line
     # (PULSE_BUNDLE_PREFIX=com.example.pulse); the app's id is $(PULSE_BUNDLE_PREFIX).host.
-    PULSE_BUNDLE_PREFIX: de.superuser404.dolbyvisionpulse
+    PULSE_BUNDLE_PREFIX: com.daxengine.dolbyvisionpulse
     ENABLE_USER_SCRIPT_SANDBOXING: YES
 
 packages:

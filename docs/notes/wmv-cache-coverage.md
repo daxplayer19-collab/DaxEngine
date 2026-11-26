@@ -33,7 +33,7 @@ ffmpeg -fflags +bitexact -f lavfi -i testsrc2=size=64x48:rate=30000/1001 \
   -fflags +bitexact CODEC.mkv
 ```
 
-The embedded base64 lives in `Tests/AetherEngineTests/Support/WMVCoverageFixtures.swift`, contributed under the repository license together with the tests. Each decode verifies the SHA-256 of the exact embedded bytes:
+The embedded base64 lives in `Tests/DaxEngineTests/Support/WMVCoverageFixtures.swift`, contributed under the repository license together with the tests. Each decode verifies the SHA-256 of the exact embedded bytes:
 
 | Codec | Bytes | SHA-256 |
 | --- | ---: | --- |

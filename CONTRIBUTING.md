@@ -1,6 +1,6 @@
-# Contributing to AetherEngine
+# Contributing to DaxEngine
 
-Thanks for your interest. AetherEngine is the video playback engine behind [Sodalite](https://github.com/superuser404notfound/Sodalite) (tvOS, iOS), [AetherPlayer](https://github.com/superuser404notfound/AetherPlayer) (macOS) and the apps in the README's [Used by](README.md#used-by) list. Most of the interesting work here is format- and platform-specific, so a good bug report or a focused PR with a clear test plan is worth a lot.
+Thanks for your interest. DaxEngine is the video playback engine behind [Sodalite](https://github.com/superuser404notfound/Sodalite) (tvOS, iOS), the reference player app (macOS) and the apps in the README's [Used by](README.md#used-by) list. Most of the interesting work here is format- and platform-specific, so a good bug report or a focused PR with a clear test plan is worth a lot.
 
 ## Reporting bugs and requesting capabilities
 
@@ -15,7 +15,7 @@ If the problem is in a host app's UI rather than the engine, report it on that a
 
 ## Building and testing
 
-AetherEngine is a Swift package. It builds for iOS 18+, tvOS 18+, macOS 15+, and visionOS 1+.
+DaxEngine is a Swift package. It builds for iOS 18+, tvOS 18+, macOS 15+, and visionOS 1+.
 
 ```bash
 swift build
@@ -25,11 +25,11 @@ swift test --enable-all-traits --scratch-path .build-alltraits
 
 `swift test` runs two test runners, XCTest and swift-testing. The green swift-testing summary says nothing about the XCTest half, so judge a run by its exit code, never through a pipe (`| tail` returns tail's exit code). The second command builds and tests the five optional components (package traits), as CI does.
 
-To check a playback change against real media, not only unit tests, run `swift run aetherctl` ([docs/cli.md](docs/cli.md)). `Scripts/fetch-fixtures.sh` generates a small set of synthetic test clips for it.
+To check a playback change against real media, not only unit tests, run `swift run daxctl` ([docs/cli.md](docs/cli.md)). `Scripts/fetch-fixtures.sh` generates a small set of synthetic test clips for it.
 
-For iterative work, open `Package.swift` in Xcode 27+ and pick the `AetherEngine` scheme. `FFmpegBuild` is a transitive dependency that supplies the bundled FFmpeg / dav1d binaries; you do not build it yourself.
+For iterative work, open `Package.swift` in Xcode 27+ and pick the `DaxEngine` scheme. `FFmpegBuild` is a transitive dependency that supplies the bundled FFmpeg / dav1d binaries; you do not build it yourself.
 
-The `aetherctl` command-line target is macOS-only (it uses `Foundation.Process`) and is excluded from the iOS / tvOS library build.
+The `daxctl` command-line target is macOS-only (it uses `Foundation.Process`) and is excluded from the iOS / tvOS library build.
 
 ## Writing tests
 
@@ -101,4 +101,4 @@ Required on a device before tagging a release. What it covers is in [formats.md 
 
 ## License
 
-AetherEngine is [LGPL-3.0 with an Apple Store / DRM exception](LICENSE). By contributing you agree your contributions are licensed under the same terms. Modifications to the engine itself remain under LGPL; the exception covers store distribution of the engine and of modified versions.
+DaxEngine is [LGPL-3.0 with an Apple Store / DRM exception](LICENSE). By contributing you agree your contributions are licensed under the same terms. Modifications to the engine itself remain under LGPL; the exception covers store distribution of the engine and of modified versions.

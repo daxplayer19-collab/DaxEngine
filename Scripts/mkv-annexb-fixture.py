@@ -18,7 +18,7 @@ Two independent knobs, both byte-count preserving so no parent element size need
                           prefixes to 4-byte start codes (same length, in place).
 
 The three fixtures together are the control set: after the fix all three must produce a
-byte-identical init.mp4 and a byte-identical seg0 through `aetherctl serve`.
+byte-identical init.mp4 and a byte-identical seg0 through `daxctl serve`.
 """
 import sys, struct
 

@@ -12,9 +12,9 @@ let package = Package(
         .library(name: "PulseEngine", targets: ["PulseEngine"]),
     ],
     dependencies: [
-        .package(name: "AetherEngine", path: "../../../..", traits: ["DualLayerDolbyVision"]),
+        .package(name: "DaxEngine", path: "../../../..", traits: ["DualLayerDolbyVision"]),
     ],
     targets: [
-        .target(name: "PulseEngine", dependencies: [.product(name: "AetherEngine", package: "AetherEngine")]),
+        .target(name: "PulseEngine", dependencies: [.product(name: "DaxEngine", package: "DaxEngine")]),
     ]
 )

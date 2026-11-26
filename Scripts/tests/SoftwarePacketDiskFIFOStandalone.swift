@@ -5,7 +5,7 @@ import Foundation
 struct SoftwarePacketDiskFIFOTests {
     static func main() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(
-            "aether-disk-fifo-tests-\(UUID().uuidString)", isDirectory: true)
+            "daxengine-disk-fifo-tests-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
         defer { try? FileManager.default.removeItem(at: root) }
         let sentinel = root.appendingPathComponent("unrelated")

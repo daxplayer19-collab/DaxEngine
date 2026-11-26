@@ -1,4 +1,4 @@
-import AetherEngine
+import DaxEngine
 import AVFoundation
 import AVKit
 import CoreMedia
@@ -23,7 +23,7 @@ import UIKit
 // - `vtcopy`: as `vt`, but every frame copied into a buffer from our own IOSurface pool, with all of
 //   VideoToolbox's propagated attachments (Dolby Vision RPU included) copied across byte for byte.
 // - `vtstrip`: as `vtcopy`, without `DolbyVisionRPUData` / `DolbyCompatibilityID`.
-// - `engine`: AetherEngine with `preferDualLayerDolbyVision: true` (a Profile 7 FEL clip takes the
+// - `engine`: DaxEngine with `preferDualLayerDolbyVision: true` (a Profile 7 FEL clip takes the
 //   dual-layer route).
 // - `enginenofel`: as `engine` with `preferDualLayerDolbyVision: false` (native 8.1 route, EL dropped).
 // - `soak`: `engine` for `minutes=` with a `seeks=at@to,...` schedule, sampled once a second, ending in
@@ -41,7 +41,7 @@ struct DolbyVisionPulseHostApp: App {
                     // About eleven minutes of playback, partly not AVPlayer: keep the screensaver away.
                     UIApplication.shared.isIdleTimerDisabled = true
                     // Compile the FEL composer's shaders while the first slate is up, not on the first frame.
-                    Task.detached { _ = await AetherEngine.prewarmDualLayerDolbyVision() }
+                    Task.detached { _ = await DaxEngine.prewarmDualLayerDolbyVision() }
                 }
         }
     }
@@ -104,7 +104,7 @@ struct PulseArm {
 
 struct PulseHarnessView: View {
     let arms: [PulseArm]
-    @State private var engine: AetherEngine?
+    @State private var engine: DaxEngine?
     @State private var slate: String = ""
     @State private var host = PulseHostView()
 
@@ -113,7 +113,7 @@ struct PulseHarnessView: View {
             Color.black.ignoresSafeArea()
             PulseHostRepresentable(host: host).ignoresSafeArea()
             if let engine {
-                AetherPlayerSurface(engine: engine).ignoresSafeArea()
+                DaxPlayerSurface(engine: engine).ignoresSafeArea()
             }
             if !slate.isEmpty {
                 VStack(spacing: 30) {
@@ -162,9 +162,9 @@ struct PulseHarnessView: View {
         // Without the trait the engine accepts preferDualLayerDolbyVision and plays the native route, so
         // every `engine` and `soak` arm would film the wrong thing. Refuse the whole sequence instead.
         if arms.contains(where: { $0.mode == "engine" || $0.mode == "soak" }),
-           !AetherEngine.OptionalComponent.dualLayerDolbyVision.isBuiltIn {
-            slate = "AetherEngine was built without the DualLayerDolbyVision trait"
-            say("ERROR: the engine and soak arms need AetherEngine's DualLayerDolbyVision trait, which this "
+           !DaxEngine.OptionalComponent.dualLayerDolbyVision.isBuiltIn {
+            slate = "DaxEngine was built without the DualLayerDolbyVision trait"
+            say("ERROR: the engine and soak arms need DaxEngine's DualLayerDolbyVision trait, which this "
                 + "build lacks (PulseEngine/Package.swift sets it); refusing the sequence")
             try? await Task.sleep(nanoseconds: 10_000_000_000)
             exit(70)
@@ -201,7 +201,7 @@ struct PulseHarnessView: View {
 
     @MainActor
     private func playEngine(_ url: URL, fel: Bool, log: @Sendable (String) -> Void) async {
-        guard let e = try? AetherEngine() else { log("engine init failed"); return }
+        guard let e = try? DaxEngine() else { log("engine init failed"); return }
         engine = e
         do {
             try await e.load(url: url, startPosition: nil,
@@ -248,7 +248,7 @@ struct PulseHarnessView: View {
             tally.ingest(line)
         }
         defer { EngineLog.handler = previous }
-        guard let e = try? AetherEngine() else { log("engine init failed"); return }
+        guard let e = try? DaxEngine() else { log("engine init failed"); return }
         engine = e
         do {
             try await e.load(url: arm.url, startPosition: nil,

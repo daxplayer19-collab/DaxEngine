@@ -1,4 +1,4 @@
-import AetherEngine
+import DaxEngine
 import AVFoundation
 import AVKit
 import SwiftUI
@@ -20,13 +20,13 @@ import UIKit
 // - `avpulse`: the control for the pulse arms. AVPlayer alternates the arm's clip and its `_m4000` twin
 //   (the same pixels, 4000 nit metadata) every 6 s, so it shows whether the television visibly follows a
 //   metadata change that Apple's own player makes.
-// - `bench`: `AetherEngine.runPerFrameBenchmarks` with `secs` as the iterations; plays nothing, the url is
+// - `bench`: `DaxEngine.runPerFrameBenchmarks` with `secs` as the iterations; plays nothing, the url is
 //   ignored. The report lands in `Library/Caches/bench.json`.
-// - `native`: AetherEngine as a host uses it, default routing (the native AVPlayer route for this clip).
-// - `software`, `meta`, `chain`, `chainmeta`, `pulse`, `chainpulse`, `chaintonemap`: AetherEngine on the
-//   software path (`preferredDecodePath: .software`) with `AETHER_HDR10_PROBE` set to `log`, `meta`, `chain`,
+// - `native`: DaxEngine as a host uses it, default routing (the native AVPlayer route for this clip).
+// - `software`, `meta`, `chain`, `chainmeta`, `pulse`, `chainpulse`, `chaintonemap`: DaxEngine on the
+//   software path (`preferredDecodePath: .software`) with `DAX_HDR10_PROBE` set to `log`, `meta`, `chain`,
 //   `chain+meta`, `pulse`, `chain+pulse` and `chain+tonemap`. The engine reads the variable at each load, so
-//   the harness sets it before each arm. `chain+tonemap`'s target comes from `AETHER_HDR10_PROBE_TARGET` in
+//   the harness sets it before each arm. `chain+tonemap`'s target comes from `DAX_HDR10_PROBE_TARGET` in
 //   the launch environment (600 nit by default).
 //
 // The pulse arms need no camera: the picture stays the same and only the metadata switches every 3 s,
@@ -120,7 +120,7 @@ struct ProbeArm {
 
 struct ProbeHarnessView: View {
     let arms: [ProbeArm]
-    @State private var engine: AetherEngine?
+    @State private var engine: DaxEngine?
     @State private var slate: [String] = []
     @State private var corner = ""
     @State private var host = ProbeHostView()
@@ -130,7 +130,7 @@ struct ProbeHarnessView: View {
             Color.black.ignoresSafeArea()
             ProbeHostRepresentable(host: host).ignoresSafeArea()
             if let engine {
-                AetherPlayerSurface(engine: engine).ignoresSafeArea()
+                DaxPlayerSurface(engine: engine).ignoresSafeArea()
             }
             if !corner.isEmpty {
                 Text(corner).font(.system(size: 28, weight: .semibold)).foregroundColor(.gray).padding(40)
@@ -190,7 +190,7 @@ struct ProbeHarnessView: View {
             corner = ""
             say("arm \(arm.label) end")
         }
-        unsetenv("AETHER_HDR10_PROBE")
+        unsetenv("DAX_HDR10_PROBE")
         slate = ["done"]
         host.window?.avDisplayManager.preferredDisplayCriteria = nil
         try? await Task.sleep(nanoseconds: 3_000_000_000)
@@ -198,11 +198,11 @@ struct ProbeHarnessView: View {
         exit(0)
     }
 
-    /// `aetherctl bench` on the device: `AetherEngine.runPerFrameBenchmarks`, the arm's `secs` as the
-    /// iteration count. The report goes to `Library/Caches/bench.json` for `aetherctl bench --compare`.
+    /// `daxctl bench` on the device: `DaxEngine.runPerFrameBenchmarks`, the arm's `secs` as the
+    /// iteration count. The report goes to `Library/Caches/bench.json` for `daxctl bench --compare`.
     @MainActor
     private func runBench(iterations: Int, log: @Sendable (String) -> Void) {
-        let report = AetherEngine.runPerFrameBenchmarks(iterations: max(iterations, 10))
+        let report = DaxEngine.runPerFrameBenchmarks(iterations: max(iterations, 10))
         log("bench: \(report.device), \(report.os), \(report.width)x\(report.height)")
         for r in report.results {
             if r.iterations == 0 {
@@ -225,11 +225,11 @@ struct ProbeHarnessView: View {
     @MainActor
     private func playEngine(_ arm: ProbeArm, log: @Sendable (String) -> Void) async {
         if let probe = arm.probeMode {
-            setenv("AETHER_HDR10_PROBE", probe, 1)
+            setenv("DAX_HDR10_PROBE", probe, 1)
         } else {
-            unsetenv("AETHER_HDR10_PROBE")
+            unsetenv("DAX_HDR10_PROBE")
         }
-        guard let e = try? AetherEngine() else { log("engine init failed"); return }
+        guard let e = try? DaxEngine() else { log("engine init failed"); return }
         engine = e
         var options = LoadOptions()
         if arm.mode == "upscale" || arm.mode == "upscaleseek" {
@@ -271,7 +271,7 @@ struct ProbeHarnessView: View {
                    arm.label, e.videoRoute.rawValue, "\(e.state)", e.currentTime, dropped))
         e.stop()
         engine = nil
-        unsetenv("AETHER_HDR10_PROBE")
+        unsetenv("DAX_HDR10_PROBE")
     }
 }
 

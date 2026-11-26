@@ -7,7 +7,7 @@
 # project is committed so that running the probe needs Xcode and nothing else.
 name: TransportProbe
 options:
-  bundleIdPrefix: de.superuser404.transportprobe
+  bundleIdPrefix: com.daxengine.transportprobe
   createIntermediateGroups: true
   deploymentTarget:
     tvOS: "17.0"
@@ -21,7 +21,7 @@ settings:
     # (PROBE_BUNDLE_PREFIX=com.example.probe) rather than editing two targets, and note that
     # overriding PRODUCT_BUNDLE_IDENTIFIER directly would hand the app and the test bundle the
     # same identifier.
-    PROBE_BUNDLE_PREFIX: de.superuser404.transportprobe
+    PROBE_BUNDLE_PREFIX: com.daxengine.transportprobe
     ENABLE_USER_SCRIPT_SANDBOXING: YES
     SWIFT_UPCOMING_FEATURE_CONCISE_MAGIC_FILE: YES
 

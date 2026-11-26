@@ -1,6 +1,6 @@
 import Foundation
-import AetherLibavcodec
-import AetherLibavutil
+import DaxLibavcodec
+import DaxLibavutil
 
 /// Same tracked double-pointer adapter used by SoftwarePlaybackHost, without its UI/runtime graph.
 func av_packet_free_safe(_ packet: UnsafeMutablePointer<AVPacket>) {

@@ -1,4 +1,4 @@
-// avplayer-open-check.swift  (AetherEngine #15, E8)
+// avplayer-open-check.swift  (DaxEngine #15, E8)
 //
 // Standalone AVFoundation harness that proves AVPlayer can OPEN the loopback HLS master that carries the
 // native WebVTT SUBTITLES rendition, reaches `.readyToPlay`, and EXPOSES at least one legible
@@ -6,10 +6,10 @@
 // timed text into the A/V fMP4 silently failed the AVPlayer open, so we need an explicit "does it open and
 // expose the option" check against the conformant separate-rendition shape.
 //
-// It deliberately imports ONLY Foundation + AVFoundation (never AetherEngine): it talks to the engine the
+// It deliberately imports ONLY Foundation + AVFoundation (never DaxEngine): it talks to the engine the
 // same way a real client does, over the loopback HTTP server, so it validates the served bytes end to end.
 //
-// It cannot run as a normal `swift test`: it needs `aetherctl serve` already serving a media file with at
+// It cannot run as a normal `swift test`: it needs `daxctl serve` already serving a media file with at
 // least one embedded TEXT subtitle track. See Tests/Integration/README.md for the exact commands.
 //
 // Run:

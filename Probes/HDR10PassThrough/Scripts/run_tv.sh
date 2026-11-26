@@ -17,7 +17,7 @@
 # Required: DEVICE, the Apple TV's name or identifier as `xcrun devicectl list devices` shows it. Use
 #           the identifier when another device on the network has the same name.
 # Optional: TEAM (development team id, for signing; a free personal team works), HDR10_BUNDLE_PREFIX (default
-#           de.superuser404.hdr10passthrough), HDR10_OUT (clip directory, default ../out),
+#           com.daxengine.hdr10passthrough), HDR10_OUT (clip directory, default ../out),
 #           PORT (default 8766), DD (derived data path, default ../.dd, gitignored),
 #           IFACE (network interface whose address the Apple TV fetches the clips from; default: the
 #           first of en0, en1 that has an address), SECS (seconds per arm, default 25: enough to
@@ -28,7 +28,7 @@ HERE=${0:A:h}
 ROOT=${HERE:h}
 : "${DEVICE:?set DEVICE to a devicectl name or id (xcrun devicectl list devices)}"
 xcrun --find xcodebuild >/dev/null 2>&1 || { echo "no Xcode found: install it or run xcode-select -s <Xcode.app>/Contents/Developer"; exit 1; }
-PREFIX=${HDR10_BUNDLE_PREFIX:-de.superuser404.hdr10passthrough}
+PREFIX=${HDR10_BUNDLE_PREFIX:-com.daxengine.hdr10passthrough}
 BUNDLE=$PREFIX.host
 OUT=${HDR10_OUT:-$ROOT/out}
 PORT=${PORT:-8766}
@@ -66,7 +66,7 @@ case "$SEQ" in
   pace)
     ARMS="S24|software|$B/pattern_24.mp4|secs=25,C24|chain|$B/pattern_24.mp4|secs=25,S60|software|$B/pattern_60.mp4|secs=25,C60|chain|$B/pattern_60.mp4|secs=25" ;;
   bench)
-    # The per-frame benchmark (aetherctl bench) on the device; secs is the iteration count. Plays nothing.
+    # The per-frame benchmark (daxctl bench) on the device; secs is the iteration count. Plays nothing.
     ARMS="B|bench|$B/pattern_24.mp4|secs=${ITER:-300}" ;;
   upscale)
     # Playback with upscalesLowResolutionVideo on an SDR 720p clip (out/sdr_720p.mp4).

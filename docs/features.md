@@ -1,6 +1,6 @@
 # Features
 
-What AetherEngine plays and what it does for your app (the host), one section per area. Each section gives the short answer first and the detail after it. The full depth per format is in [formats.md](formats.md), the API for each feature in [api.md](api.md).
+What DaxEngine plays and what it does for your app (the host), one section per area. Each section gives the short answer first and the detail after it. The full depth per format is in [formats.md](formats.md), the API for each feature in [api.md](api.md).
 
 - [Containers and streaming formats](#containers-and-streaming-formats)
 - [Video](#video)
@@ -95,7 +95,7 @@ Setting `LoadOptions.objectAudioRendering` keeps the objects on that route: comp
 
 **Detecting Atmos honestly.** No container reliably says whether a track carries JOC before it is decoded. So an honest `TrackInfo.isAtmos` needs a short, bounded decode. There are two opt-in ways, and neither delays playback start:
 
-- `AetherEngine.probeDetectingAtmos(url:/source:)` answers for a details screen without starting playback.
+- `DaxEngine.probeDetectingAtmos(url:/source:)` answers for a details screen without starting playback.
 - `LoadOptions.confirmAtmos` lets the running session confirm its own tracks in the background and republish `audioTracks`.
 
 ## Height channels from TrueHD and DTS\:X
@@ -143,7 +143,7 @@ How to use all of this: [guide.md › Live TV and DVR](guide.md#live-tv-and-dvr)
 ## Inputs: custom readers, SMB, certificates
 
 - **Custom input:** play any byte source through the `IOReader` protocol (`load(source:)`). See [guide.md › Custom input](guide.md#custom-input).
-- **SMB:** SMB shares (SMB 2.0.2 and 2.1) through the optional `AetherEngineSMB` product (NTLMv2, guest or anonymous, read-only). See [guide.md › SMB shares](guide.md#smb-shares).
+- **SMB:** SMB shares (SMB 2.0.2 and 2.1) through the optional `DaxEngineSMB` product (NTLMv2, guest or anonymous, read-only). See [guide.md › SMB shares](guide.md#smb-shares).
 - **Certificate trust:** a media server behind a self-signed or private-CA certificate plays once the host vouches for it.
   - `EngineTLS.serverTrustEvaluator` is asked per challenge, about the origin that challenge came from. A LAN address with a private certificate and a WAN address with a real one are decided separately.
   - It covers every session the engine owns, and the native remote-HLS route too. AVPlayer asks no delegate of its own there, so the engine puts a loopback relay in front of the origin, where the handshake can be checked.
@@ -160,7 +160,7 @@ How to use all of this: [guide.md › Live TV and DVR](guide.md#live-tv-and-dvr)
 - Optional open-time probe budget (`LoadOptions.probesize` / `maxAnalyzeDuration`): how much the engine reads to analyse a file before playing. A smaller budget cuts first-frame latency on sparse remote remuxes.
 - Configurable forward buffer (`LoadOptions.forwardBufferSegments`): from the 40 s default up to an opt-in whole-source pre-buffer. That pre-buffer is bounded in bytes by the session's disk budget, not in segments.
 
-**Prewarm.** `AetherEngine.prewarm(url:httpHeaders:byteBudget:)` fetches a source's opening bytes before anything asks to play it, for a host whose UI knows what comes next.
+**Prewarm.** `DaxEngine.prewarm(url:httpHeaders:byteBudget:)` fetches a source's opening bytes before anything asks to play it, for a host whose UI knows what comes next.
 
 - The next `load()` of that URL reads its parse bytes from RAM, gets the size with the bytes instead of probing for it, and opens its data connection where the warm bytes end instead of at byte zero. Nothing waits on a first byte.
 - Static and off the main actor: no engine instance, no audio session, no layer.
@@ -190,7 +190,7 @@ How to wire it: [guide.md › Picture in Picture](guide.md#picture-in-picture). 
 ## Frames, metadata and the audio tap
 
 - **Frames:** the off-playback `FrameExtractor` has `thumbnail` (scrub preview) and `snapshot` (frame-accurate).
-- **Probing without playing:** `AetherEngine.probe(url:)` / `probe(source:)` read tracks, HDR and Dolby Vision format, container and disc titles without starting a session, with optional byte and time limits and cancellation. Opt-in passes settle Atmos, HDR10+ and the Dolby Vision enhancement layer. See [api.md › Probing without playing](api.md#probing-without-playing).
+- **Probing without playing:** `DaxEngine.probe(url:)` / `probe(source:)` read tracks, HDR and Dolby Vision format, container and disc titles without starting a session, with optional byte and time limits and cancellation. Opt-in passes settle Atmos, HDR10+ and the Dolby Vision enhancement layer. See [api.md › Probing without playing](api.md#probing-without-playing).
 - **Scan type:** `sourceVideoScan` tells a host 1080i from 1080p. See [api.md › Scan type](api.md#scan-type).
 - **Metadata:** `MediaMetadata` (title, artist, album, cover) is parsed on load. A container's album artist fills `artist` when there is no artist.
 - **Audio tap:** opt-in `installAudioTap()` delivers decoded playback audio as mono Float32 48 kHz PCM, off the render path. Each buffer carries its source-PTS timestamp (its position in the media). Use it for live transcription or ShazamKit.

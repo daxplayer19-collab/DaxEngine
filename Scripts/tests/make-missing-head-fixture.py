@@ -25,7 +25,7 @@ if args.partial_hierarchical:
         '-f', 'lavfi', '-i', 'sine=frequency=440:sample_rate=48000:duration=24',
         '-c:v', 'libx264', '-preset', 'fast', '-pix_fmt', 'yuv420p', '-g', '49', '-bf', '3',
         '-x264-params', 'scenecut=0:b-adapt=0', '-c:a', 'aac', '-video_track_timescale', '90000',
-        '-metadata', 'comment=Aether synthetic timestamp fixture', '-movflags', '+faststart', str(healthy),
+        '-metadata', 'comment=Dax synthetic timestamp fixture', '-movflags', '+faststart', str(healthy),
     ], check=True)
     # 49-picture GOPs align the IDR boundaries with ctts runs; mutate offsets only.
     for mode in ('tail', 'middle'):
@@ -46,7 +46,7 @@ subprocess.run([
     '-c:v', 'libx264', '-preset', 'fast', '-pix_fmt', 'yuv420p',
     '-g', '60', '-bf', '2', '-x264-params', 'scenecut=0:b-adapt=0:b-pyramid=none',
     '-c:a', 'aac', '-video_track_timescale', '1200000',
-    '-metadata', 'comment=Aether synthetic timestamp fixture',
+    '-metadata', 'comment=Dax synthetic timestamp fixture',
     '-movflags', '+faststart', str(healthy),
 ], check=True)
 data = bytearray(healthy.read_bytes())

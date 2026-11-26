@@ -2,7 +2,7 @@
 
 Three samples covering different audiences:
 
-- **MinimalPlayer**: source-only SwiftUI drop-in for **developers** integrating AetherEngine into their own apps. Read the file, paste it into your Xcode project, change the URL.
+- **MinimalPlayer**: source-only SwiftUI drop-in for **developers** integrating DaxEngine into their own apps. Read the file, paste it into your Xcode project, change the URL.
 - **LiveHost**: the live-TV half that MinimalPlayer leaves out, the four contracts a channel needs and none of which is a compile error when it is missing.
 - **DemoPlayerMac**: standalone macOS SwiftPM app for **testers** wanting to exercise the engine against their own media without writing host code. `swift run` opens a window; drop a file on it to play.
 
@@ -14,11 +14,11 @@ Three samples covering different audiences:
 
 1. **Create an Xcode project.** File › New › Project. Pick the SwiftUI template for the platform you want (tvOS / iOS / macOS App). Any product name; no tests target needed.
 
-2. **Add AetherEngine as a Swift Package dependency.** File › Add Package Dependencies, paste:
+2. **Add DaxEngine as a Swift Package dependency.** File › Add Package Dependencies, paste:
    ```
-   https://github.com/superuser404notfound/AetherEngine
+   https://github.com/daxplayer19-collab/DaxEngine
    ```
-   Dependency Rule: Up to Next Major Version, starting from `7.75.0`. Add the `AetherEngine` library product to your app target.
+   Dependency Rule: Up to Next Major Version, starting from `7.75.0`. Add the `DaxEngine` library product to your app target.
 
 3. **Drop the file in.** Replace the Xcode template's default `App.swift` (or whatever the generated `@main` file is called) with the contents of [`MinimalPlayerApp.swift`](MinimalPlayer/MinimalPlayerApp.swift). The file is self-contained: it defines both the `@main App` struct and the `ContentView`.
 
@@ -41,7 +41,7 @@ To stay readable the sample omits things real apps care about:
 - **HDR / Dolby Vision routing on tvOS.** Requires the engine-driven sole-writer pattern (see [docs/guide.md › tvOS host setup](../docs/guide.md#tvos-host-setup)). The minimal sample relies on default routing; for production tvOS hosts on HDR content, set `appliesPreferredDisplayCriteriaAutomatically = false` on your `AVPlayerViewController` and pass `LoadOptions(matchContentEnabled:, panelIsInHDRMode:)` populated from the runtime EDR state.
 - **Now Playing / lock-screen integration.** Subscribe to `engine.$currentAVPlayer` and feed it to `MPNowPlayingSession`. See `Sodalite` for a reference implementation.
 
-For all of these, read [docs/api.md](../docs/api.md), the full public surface with the contracts spelled out, or the inline docstrings on `AetherEngine`, `LoadOptions`, and `TrackInfo` in `Sources/AetherEngine/`.
+For all of these, read [docs/api.md](../docs/api.md), the full public surface with the contracts spelled out, or the inline docstrings on `DaxEngine`, `LoadOptions`, and `TrackInfo` in `Sources/DaxEngine/`.
 
 ## LiveHost
 
@@ -58,15 +58,15 @@ Both loose samples are compiled by the package's `ExampleSources` target, so `sw
 
 ## DemoPlayerMac
 
-[`DemoPlayerMac/`](DemoPlayerMac/README.md) is a runnable macOS SwiftPM app. Built against AetherEngine via a local path so it stays in lock-step with the engine source it ships alongside. The point is to play any media file end-to-end in under a minute:
+[`DemoPlayerMac/`](DemoPlayerMac/README.md) is a runnable macOS SwiftPM app. Built against DaxEngine via a local path so it stays in lock-step with the engine source it ships alongside. The point is to play any media file end-to-end in under a minute:
 
 ```bash
 cd Examples/DemoPlayerMac
 swift run
 ```
 
-A *AetherEngine Demo* window opens. Drag a video file onto it; playback starts. Click or press space to toggle play / pause; escape to stop. A corner badge shows `native` or `sw` so bug reporters can attribute the source to the right backend in repro posts.
+A *DaxEngine Demo* window opens. Drag a video file onto it; playback starts. Click or press space to toggle play / pause; escape to stop. A corner badge shows `native` or `sw` so bug reporters can attribute the source to the right backend in repro posts.
 
 No transport bar, no subtitle picker, no settings, by design. The demonstrator's job is to prove playback; anything past that belongs in a real host app like [Sodalite](https://github.com/superuser404notfound/Sodalite).
 
-For shipping a notarized `.dmg` end users can download (the long-form goal of [issue #18](https://github.com/superuser404notfound/AetherEngine/issues/18)), see [`DemoPlayerMac/Scripts/build-dmg.sh`](DemoPlayerMac/Scripts/build-dmg.sh): universal binary, Hardened Runtime, Gatekeeper-accepted. Requires a Developer ID Application certificate; setup steps are in the script's docstring.
+For shipping a notarized `.dmg` end users can download (the long-form goal of issue #18 (upstream issue #18)), see [`DemoPlayerMac/Scripts/build-dmg.sh`](DemoPlayerMac/Scripts/build-dmg.sh): universal binary, Hardened Runtime, Gatekeeper-accepted. Requires a Developer ID Application certificate; setup steps are in the script's docstring.
