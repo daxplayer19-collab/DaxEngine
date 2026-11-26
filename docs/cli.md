@@ -693,7 +693,7 @@ A misspelt call is not an error: it prints `HOSTCALL unknown '<call>'` and the r
 | `setrate` | Calls `setRate(1.0)`. |
 | `pausestart` | `pause()` the instant load returns, before any frame exists, then `play()` at t=8 (Sodalite#104 round 4). See below. |
 | `ratehold` | Sets rate 1.5, pauses at tick 3, resumes at tick 5, then reads the rate back off the transport. Fails the run if the resume came back at 1.0 (#436). |
-| `reloadlive` | Reloads the URL on the live path when the probe flags it live (the the reference player Open URL flow). |
+| `reloadlive` | Reloads the URL on the live path when the probe flags it live (the reference player Open URL flow). |
 | `reloadnext` | A host's episode seam. See below. |
 | `seekback` | Rewinds 20 s into the DVR window at t=15, returns to the live edge at t=30. |
 | `seekfar` / `seekfar@N` | Seeks past the produced window at t=15 (or t=N), so the landing needs a producer restart (#433). |

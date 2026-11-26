@@ -20,6 +20,15 @@
       }
     },
     {
+      "identity" : "libtruehd",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/daxplayer19-collab/LibTrueHD",
+      "state" : {
+        "revision" : "62f1ccc0a755a996d0ccd38398628aff038f01fd",
+        "version" : "3.2.0-dax.1"
+      }
+    },
+    {
       "identity" : "smbclient",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/daxplayer19-collab/SMBClient",
