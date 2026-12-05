@@ -22,8 +22,8 @@ final class HLSSegmentDecryptorTests: XCTestCase {
         let key = hex("000102030405060708090a0b0c0d0e0f")
         let iv = hex("101112131415161718191a1b1c1d1e1f")
         let ciphertext = hex(
-            "2d67f5a1b5071958406336239ff8cafee6eabc39b3893207e2ed969b8815406"
-            + "0727be7f16ffc1af7de5388810514872e0f2ffb31cef63a4c4abab5ffb52a087c"
+            "fca85af478389104b4090a776de476ff63f5f0d5f5f3b17b691e3227a418a048"
+            + "4a45011e77b0168d20a8d256192939385109de306df54551f0e2c13f0945aae3"
         )
         let expected = "DaxEngine HLS AES-128 clear-key decrypt test vector!!"
 

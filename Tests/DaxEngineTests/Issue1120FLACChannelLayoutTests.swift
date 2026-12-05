@@ -93,7 +93,7 @@ struct Issue1120FLACChannelLayoutTests {
 
     /// A 16-bit WAVE_FORMAT_EXTENSIBLE file in 7.1(wide), which the demuxer opens as `pcm_s16le` with
     /// that layout: the bridged case (DTS-HD MA, PCM) in its simplest form.
-    static func wideWAV() -> Data {
+    static func wideWAV(channels: Int = channels, mask: UInt32 = wideMask) -> Data {
         var d = Data()
         func u16(_ v: UInt16) { withUnsafeBytes(of: v.littleEndian) { d.append(contentsOf: $0) } }
         func u32(_ v: UInt32) { withUnsafeBytes(of: v.littleEndian) { d.append(contentsOf: $0) } }
@@ -103,7 +103,7 @@ struct Issue1120FLACChannelLayoutTests {
         let dataBytes = UInt32(frames * channels * 2)
         str("RIFF"); u32(4 + 8 + 40 + 8 + dataBytes); str("WAVE")
         str("fmt "); u32(40); u16(0xFFFE); u16(UInt16(channels)); u32(rate)
-        u32(rate * UInt32(block)); u16(block); u16(16); u16(22); u16(16); u32(wideMask)
+        u32(rate * UInt32(block)); u16(block); u16(16); u16(22); u16(16); u32(mask)
         // KSDATAFORMAT_SUBTYPE_PCM
         d.append(contentsOf: [0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x10, 0x00,
                               0x80, 0x00, 0x00, 0xAA, 0x00, 0x38, 0x9B, 0x71])
@@ -115,15 +115,15 @@ struct Issue1120FLACChannelLayoutTests {
     }
 
     /// The bridged packets of the fixture under `mode`, with the bridge's output parameters copied out.
-    private func bridgeWide(mode: AudioBridgeMode,
+    private func bridgeWide(mode: AudioBridgeMode, wav: Data = wideWAV(), layout: String = "7.1(wide)",
                             _ body: (AudioBridge, [UnsafeMutablePointer<AVPacket>]) throws -> Void) throws {
         let demuxer = Demuxer()
         defer { demuxer.close() }
-        try demuxer.open(reader: DataIOReader(data: Self.wideWAV()))
+        try demuxer.open(reader: DataIOReader(data: wav))
         let index = demuxer.audioStreamIndex
         let stream = try #require(index >= 0 ? demuxer.stream(at: index) : nil)
         let described = Demuxer.channelLayoutDescription(&stream.pointee.codecpar.pointee.ch_layout)
-        try #require(described == "7.1(wide)", "fixture opens as \(described ?? "nil")")
+        try #require(described == layout, "fixture opens as \(described ?? "nil")")
         var source: [UnsafeMutablePointer<AVPacket>] = []
         defer { for p in source { var pp: UnsafeMutablePointer<AVPacket>? = p; trackedPacketFree(&pp) } }
         while let packet = try demuxer.readPacket() {
@@ -169,6 +169,23 @@ struct Issue1120FLACChannelLayoutTests {
             }
             #expect(frame == Self.frames)
             #expect(mismatches == 0)
+        }
+    }
+
+    @Test("height channels stay in either mode, all of them bit-exact",
+          arguments: [AudioBridgeMode.surroundCompat, .lossless], [(8, UInt32(0x560F), "5.1.2"), (12, UInt32(0x2D63F), "7.1.4")])
+    func heightsStay(mode: AudioBridgeMode, source: (Int, UInt32, String)) throws {
+        let (channels, mask, layout) = source
+        try bridgeWide(mode: mode, wav: Self.wideWAV(channels: channels, mask: mask), layout: layout) { bridge, packets in
+            #expect(bridge.outputCodecID == AudioBridge.pcmOutputCodecID)
+            let cp = try #require(bridge.encoderCodecpar)
+            #expect(Demuxer.channelLayoutDescription(&cp.pointee.ch_layout) == layout)
+            let data = try #require(packets.first?.pointee.data)
+            for c in 0..<channels {
+                let o = c * 3
+                let v24 = Int32(data[o]) | Int32(data[o + 1]) << 8 | Int32(Int8(bitPattern: data[o + 2])) << 16
+                #expect(v24 >> 8 == Int32(Self.sample(channel: c, frame: 0)))
+            }
         }
     }
 

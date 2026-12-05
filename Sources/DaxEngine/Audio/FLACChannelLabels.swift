@@ -81,6 +81,25 @@ enum FLACChannelLabels {
         AV_CHAN_BOTTOM_FRONT_LEFT, AV_CHAN_BOTTOM_FRONT_RIGHT, AV_CHAN_BOTTOM_FRONT_CENTER,
     ]
 
+    /// The most channels a PCM track with heights may have (9.1.6).
+    static let maxHeightLayoutChannels: Int32 = 16
+
+    private static let heightChannels: Set<AVChannel> = [
+        AV_CHAN_TOP_FRONT_LEFT, AV_CHAN_TOP_FRONT_RIGHT, AV_CHAN_TOP_FRONT_CENTER,
+        AV_CHAN_TOP_BACK_LEFT, AV_CHAN_TOP_BACK_RIGHT, AV_CHAN_TOP_BACK_CENTER,
+        AV_CHAN_TOP_SIDE_LEFT, AV_CHAN_TOP_SIDE_RIGHT, AV_CHAN_TOP_CENTER,
+    ]
+
+    /// Whether the layout names speakers above the listener, and a `chnl` box can name all of it.
+    static func hasHeights(_ layout: UnsafePointer<AVChannelLayout>) -> Bool {
+        let count = layout.pointee.nb_channels
+        guard count > 2, count <= maxHeightLayoutChannels,
+              layout.pointee.order == AV_CHANNEL_ORDER_NATIVE || layout.pointee.order == AV_CHANNEL_ORDER_CUSTOM
+        else { return false }
+        let source = (0..<count).map { av_channel_layout_channel_from_index(layout, UInt32($0)) }
+        return source.contains(where: heightChannels.contains) && source.allSatisfy(chnlPositions.contains)
+    }
+
     /// The back pair renamed to the side pair when the layout has no side pair of its own.
     static func foldingLoneBackPair(_ channels: [AVChannel]) -> [AVChannel] {
         guard channels.contains(AV_CHAN_BACK_LEFT), channels.contains(AV_CHAN_BACK_RIGHT),

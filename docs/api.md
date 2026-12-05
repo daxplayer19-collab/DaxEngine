@@ -2653,6 +2653,7 @@ Neither live startup option (`liveStartupGraceSeconds`, `liveStartupSingleSegmen
 | Option | Default | What it does |
 | --- | --- | --- |
 | `displayCriteriaOwner` | `.engine` | A `DisplayCriteriaOwner`: who writes `preferredDisplayCriteria` (AE#842). See [Display criteria](#display-criteria). |
+| `matchesFrameRate`, `matchesDynamicRange` | true | Whether the engine's display criteria ask for the content's frame rate and dynamic range. With both false it writes none. |
 | `suppressDisplayCriteria` | false | The engine writes no display criteria because AVKit does. The older spelling of `displayCriteriaOwner = .avKit`. See [Display criteria](#display-criteria). |
 | `matchContentEnabled` | true | Mirror of `AVDisplayManager.isDisplayCriteriaMatchingEnabled`. False routes HDR through the auto-tonemap path. |
 | `panelIsInHDRMode` | false | **Host assertion** that the panel is presenting HDR right now. See [`panelIsInHDRMode`](#panelisinhdrmode). |

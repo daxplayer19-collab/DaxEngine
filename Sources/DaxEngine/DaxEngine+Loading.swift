@@ -835,7 +835,9 @@ extension DaxEngine {
             format: format,
             frameRate: nativeHost?.detectedVideoFrameRate,
             codecTag: nil,
-            omitColorExtensions: options.omitCriteriaColorExtensions
+            omitColorExtensions: options.omitCriteriaColorExtensions,
+            matchesFrameRate: options.matchesFrameRate,
+            matchesDynamicRange: options.matchesDynamicRange
         )
     }
 

@@ -5827,7 +5827,9 @@ public final class DaxEngine: ObservableObject {
                 format: effectiveFormat,
                 frameRate: snappedRate,
                 codecTag: codecTag,
-                omitColorExtensions: options.omitCriteriaColorExtensions
+                omitColorExtensions: options.omitCriteriaColorExtensions,
+                matchesFrameRate: options.matchesFrameRate,
+                matchesDynamicRange: options.matchesDynamicRange
             ) {
             case .willSwitch:
                 didSwitchPanel = true

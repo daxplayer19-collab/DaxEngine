@@ -60,8 +60,11 @@ final class AudioBridge: @unchecked Sendable {
     /// A FLAC source is only here for that layout, so it is PCM in either mode: its stream copy already
     /// needed a sink that takes multichannel PCM, and E-AC-3 would trade lossless for a sink this track
     /// never asked for.
+    ///
+    /// A source with height channels is PCM in either mode too: E-AC-3 would fold them into 5.1.
     static func bridgeEncoder(for mode: Mode, sourceChannels: Int32, flacCarriesLayout: Bool = true,
-                              sourceIsFLAC: Bool = false) -> AVCodecID {
+                              sourceIsFLAC: Bool = false, hasHeights: Bool = false) -> AVCodecID {
+        if hasHeights { return pcmOutputCodecID }
         let lossless = flacCarriesLayout ? AV_CODEC_ID_FLAC : pcmOutputCodecID
         if sourceIsFLAC && !flacCarriesLayout { return pcmOutputCodecID }
         switch mode {
@@ -94,7 +97,12 @@ final class AudioBridge: @unchecked Sendable {
     /// `DocumentedConstantsTests` pins them: a cap that moves without the sentence moving with it
     /// is a doc that lies in a paragraph that still reads perfectly.
     static func maxEncodedChannels(for encoder: AVCodecID) -> Int32 {
-        encoder == AV_CODEC_ID_EAC3 ? 6 : 8
+        switch encoder {
+        case AV_CODEC_ID_EAC3: return 6
+        // Heights only: tvOS takes up to 16 channels of them (see `ObjectAudioRendering`).
+        case pcmOutputCodecID: return FLACChannelLabels.maxHeightLayoutChannels
+        default:               return 8
+        }
     }
 
     /// EAC3 scales at 128 kbps per resolved channel (Dolby's transparent reference profile): 256
@@ -355,10 +363,13 @@ final class AudioBridge: @unchecked Sendable {
         let decoderChannels = dec.pointee.ch_layout.nb_channels
         let resolvedChannels: Int32
         let resolvedSource: String
-        if containerChannels > 0 && containerChannels <= 8 {
+        // Channel counts above 8 are only believed with a layout that names height speakers.
+        let containerHasHeights = FLACChannelLabels.hasHeights(&srcCodecpar.pointee.ch_layout)
+        let decoderHasHeights = FLACChannelLabels.hasHeights(&dec.pointee.ch_layout)
+        if containerChannels > 0 && (containerChannels <= 8 || containerHasHeights) {
             resolvedChannels = containerChannels
             resolvedSource = "container"
-        } else if decoderChannels > 0 && decoderChannels <= 8 {
+        } else if decoderChannels > 0 && (decoderChannels <= 8 || decoderHasHeights) {
             resolvedChannels = decoderChannels
             resolvedSource = "decoder"
         } else {
@@ -392,7 +403,8 @@ final class AudioBridge: @unchecked Sendable {
         let flacCarriesLayout = self.shaping.isActive || FLACChannelLabels.carries(&sourceLayout)
         let encoderCodecID = forcedEncoder
             ?? Self.bridgeEncoder(for: mode, sourceChannels: shapedChannels, flacCarriesLayout: flacCarriesLayout,
-                                  sourceIsFLAC: srcCodecID == AV_CODEC_ID_FLAC)
+                                  sourceIsFLAC: srcCodecID == AV_CODEC_ID_FLAC,
+                                  hasHeights: !self.shaping.isActive && FLACChannelLabels.hasHeights(&sourceLayout))
         outputCodecID = encoderCodecID
         let packsPCM = encoderCodecID == Self.pcmOutputCodecID
         if encoderCodecID == AV_CODEC_ID_EAC3 {
@@ -440,7 +452,7 @@ final class AudioBridge: @unchecked Sendable {
         let encoderName = avcodec_get_name(encoderCodecID).map { String(cString: $0) } ?? "?"
         let logBitRate: String = encoderCodecID == AV_CODEC_ID_EAC3
             ? "\(Int64(nChannels) * 128) kbps"
-            : packsPCM ? "\(Int64(nChannels) * 24 * Int64(sampleRate) / 1000) kbps (PCM, the layout FLAC cannot label)" : "VBR"
+            : packsPCM ? "\(Int64(nChannels) * 24 * Int64(sampleRate) / 1000) kbps (PCM)" : "VBR"
         EngineLog.emit(
             "[AudioBridge] init: mode=\(mode.rawValue) encoder=\(encoderName)"
             + (forcedEncoder != nil ? " (forced)" : "")

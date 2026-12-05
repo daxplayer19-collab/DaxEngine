@@ -22,7 +22,10 @@ extension LoadOptions {
         return suppressDisplayCriteria ? .avKit : .engine
     }
 
-    var engineWritesDisplayCriteria: Bool { effectiveDisplayCriteriaOwner == .engine }
+    /// Nothing to match is nothing to write: the display stays in its own format, as under `.host`.
+    var engineWritesDisplayCriteria: Bool {
+        effectiveDisplayCriteriaOwner == .engine && (matchesFrameRate || matchesDynamicRange)
+    }
 
     /// Whether a criteria write may still land inside the load, from a writer whose timing the engine does
     /// not control. Only AVKit's does; the engine's and the host's happened before the item was built.

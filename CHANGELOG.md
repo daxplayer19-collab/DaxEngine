@@ -10,7 +10,16 @@ the public-API contract.
 
 ## [Unreleased]
 
-_Nothing yet._
+### Added
+
+- **`LoadOptions.matchesFrameRate` and `matchesDynamicRange`: match only one of the two on tvOS.** Both
+  default to true, the behavior before. With both off the engine writes no display criteria.
+
+### Fixed
+
+- **Height channels of PCM and other bridged tracks stay.** A layout with speakers above the listener (5.1.2
+  to 9.1.6) goes out as PCM in its own layout, as TrueHD and DTS:X heights do. It was folded into 5.1, and
+  above eight channels into stereo.
 
 ## [7.75.0] - 2026-11-24
 

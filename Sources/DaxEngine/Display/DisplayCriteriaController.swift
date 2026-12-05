@@ -122,6 +122,20 @@ final class DisplayCriteriaController {
         return target.isHDR ? .willSwitch : .applied
     }
 
+    /// What to ask the display for when the host matches only one of the two dimensions, nil for no write.
+    /// tvOS has no rate-only or range-only criteria, so the other dimension is asked for as it already is.
+    nonisolated static func matchedRequest(
+        format: VideoFormat, frameRate: Double?, matchesFrameRate: Bool, matchesDynamicRange: Bool,
+        panelIsHDR: Bool, panelRate: Double
+    ) -> (format: VideoFormat, frameRate: Double?)? {
+        guard matchesFrameRate || matchesDynamicRange else { return nil }
+        let rate = matchesFrameRate ? frameRate : panelRate
+        if matchesDynamicRange { return (format, rate) }
+        // SDR criteria would take a display that is in HDR out of it, so SDR content leaves it alone.
+        if panelIsHDR { return format == .sdr ? nil : (format, rate) }
+        return (.sdr, rate)
+    }
+
     /// How long `waitForSwitch` blind-polls for a switch to *start* before giving up (Stage 1). The wait is
     /// blind by construction: nothing reports "a criteria write is inbound", so the budget is a bet on the
     /// writer's latency and every millisecond of it is startup time when the bet is wrong (#274).
@@ -847,7 +861,8 @@ final class DisplayCriteriaController {
 
     /// Program AVDisplayCriteria before the session starts. `.sdr` programs a rate-only criteria so Match Frame Rate still engages. `codecTag` nil derives from format (`'dvh1'` for DV, `'hvc1'` otherwise). `omitColorExtensions` skips BT.2020 extensions for diagnostic builds. Returns `.willSwitch` when a dynamic-range switch is expected (caller should call waitForSwitch), `.applied` for an SDR rate-only write, or `.unchanged` when the criteria are already active and nothing was written (#133).
     @discardableResult
-    func apply(format: VideoFormat, frameRate: Double?, codecTag: FourCharCode?, omitColorExtensions: Bool) -> ApplyResult {
+    func apply(format contentFormat: VideoFormat, frameRate contentRate: Double?, codecTag contentCodecTag: FourCharCode?,
+               omitColorExtensions: Bool, matchesFrameRate: Bool = true, matchesDynamicRange: Bool = true) -> ApplyResult {
         #if os(tvOS)
         // Reset up front so a skipped apply (Match Content off, no window)
         // can't leave a prior HDR session's flag for waitForSwitch to read.
@@ -869,6 +884,21 @@ final class DisplayCriteriaController {
             EngineLog.emit("[DisplayCriteria] skipped: Match Content disabled (both Dynamic Range AND Frame Rate off)", category: .engine)
             return .applied
         }
+
+        // The headroom collapses while HDR video is on screen, so HDR criteria still in force count too.
+        let panelIsHDR = window.screen.currentEDRHeadroom > 1 || (didApply && lastApplied?.isHDR == true)
+        let panelRate = (didApply ? lastApplied.map { Double($0.effectiveRate) } : nil)
+            ?? preWriteCadence?.nominalRateNow(freshWithinMs: Self.panelCadenceFreshnessMs)
+            ?? Double(window.screen.maximumFramesPerSecond)
+        guard let request = Self.matchedRequest(
+            format: contentFormat, frameRate: contentRate, matchesFrameRate: matchesFrameRate,
+            matchesDynamicRange: matchesDynamicRange, panelIsHDR: panelIsHDR, panelRate: panelRate)
+        else {
+            EngineLog.emit("[DisplayCriteria] skipped: the host keeps the display's own dynamic range", category: .engine)
+            return .applied
+        }
+        let format = request.format, frameRate = request.frameRate
+        let codecTag = format == .sdr ? nil : contentCodecTag
 
         // HDR sources attach BT.2020 + transfer + matrix extensions; SDR carries only codec + rate so Match Frame Rate can engage without Match Dynamic Range (DrHurt #4: previously early-returned for SDR and Match Frame Rate never fired).
         let isHDR = (format != .sdr)

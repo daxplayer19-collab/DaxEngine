@@ -470,6 +470,12 @@ public struct LoadOptions: Sendable, Equatable {
     /// Who writes `preferredDisplayCriteria` for this load (AE#842). `.engine` (default) defers to
     /// `suppressDisplayCriteria`; `.avKit` and `.host` win over it. See `DisplayCriteriaOwner`.
     public var displayCriteriaOwner: DisplayCriteriaOwner = .engine
+    /// Whether the criteria the engine writes ask the display for the content's frame rate. `false` keeps
+    /// the rate the display runs at. With `matchesDynamicRange` also `false` the engine writes none.
+    public var matchesFrameRate = true
+    /// Whether the criteria the engine writes ask the display for the content's dynamic range. `false`
+    /// keeps the display's own: HDR content is tone-mapped on a display in SDR.
+    public var matchesDynamicRange = true
     /// Extra HTTP headers for HEAD probe, Range chunks, side-demuxer fetches. On the loopback paths they are NOT forwarded to AVPlayer (it hits the local server); on `nativeRemoteHLS` they ride into the AVURLAsset so header-enforcing origins (IPTV Referer / User-Agent / Authorization) work (#119). Forwarded to `selectSidecarSubtitle` by default; pass explicit headers to override (#32). Default empty.
     public var httpHeaders: [String: String]
 
