@@ -935,7 +935,7 @@ final class DisplayCriteriaController {
                 + "(display in HDR: \(panelIsHDR ? "yes" : "no"), "
                 + "headroom \(String(format: "%.2f", window.screen.currentEDRHeadroom)), "
                 + "own HDR criteria in force: \(ownHDRFormat.map { "\($0)" } ?? "none"), "
-                + "offers Dolby Vision: \(offersDolbyVision ? "yes" : "no"))",
+                + "offers dynamic HDR: \(offersDolbyVision ? "yes" : "no"))",
                 category: .engine)
         }
         let codecTag = Self.criteriaCodecTag(requested: format, content: contentFormat, contentTag: contentCodecTag)
