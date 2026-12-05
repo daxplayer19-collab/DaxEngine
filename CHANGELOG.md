@@ -17,6 +17,10 @@ the public-API contract.
 
 ### Fixed
 
+- **Matching only the frame rate works for SDR content on a display in HDR (tvOS).** With
+  `matchesDynamicRange` off, SDR content on a display whose own format is HDR wrote no criteria, so its
+  frame rate went unmatched. It now asks for the display's HDR mode at the content's rate: the display
+  stays in HDR and the rate is matched.
 - **Height channels of PCM and other bridged tracks stay.** A layout with speakers above the listener (5.1.2
   to 9.1.6) goes out as PCM in its own layout, as TrueHD and DTS:X heights do. It was folded into 5.1, and
   above eight channels into stereo.

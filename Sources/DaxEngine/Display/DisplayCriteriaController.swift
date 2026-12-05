@@ -30,6 +30,10 @@ final class DisplayCriteriaController {
     /// which on unobservable-DV panels otherwise burns the full ~3s waitForSwitch cap on every channel change.
     private var lastApplied: AppliedCriteria?
 
+    /// The format of the HDR criteria last written (nil for SDR ones, cleared by reset()). With only the
+    /// frame rate matched, SDR content asks for this mode again instead of guessing the display's HDR mode.
+    private var lastAppliedHDRFormat: VideoFormat?
+
     /// Has this display demonstrably engaged HDR (headroom observed above 1.0, or an HDR master accepted)?
     ///
     /// Never cleared by `reset()` or by a switch that ends at headroom 1.0. The headroom collapses while
@@ -123,17 +127,40 @@ final class DisplayCriteriaController {
     }
 
     /// What to ask the display for when the host matches only one of the two dimensions, nil for no write.
-    /// tvOS has no rate-only or range-only criteria, so the other dimension is asked for as it already is.
+    /// tvOS has no rate-only or range-only criteria, so the other dimension is asked for as it already is:
+    /// `panelFormat` is the display's own format (`.sdr`, or its HDR mode as `panelFormat(isHDR:...)` has it).
     nonisolated static func matchedRequest(
         format: VideoFormat, frameRate: Double?, matchesFrameRate: Bool, matchesDynamicRange: Bool,
-        panelIsHDR: Bool, panelRate: Double
+        panelFormat: VideoFormat, panelRate: Double
     ) -> (format: VideoFormat, frameRate: Double?)? {
         guard matchesFrameRate || matchesDynamicRange else { return nil }
         let rate = matchesFrameRate ? frameRate : panelRate
         if matchesDynamicRange { return (format, rate) }
-        // SDR criteria would take a display that is in HDR out of it, so SDR content leaves it alone.
-        if panelIsHDR { return format == .sdr ? nil : (format, rate) }
-        return (.sdr, rate)
+        if panelFormat == .sdr { return (.sdr, rate) }
+        // The display is in HDR and stays there. HDR content goes out in its own HDR format. SDR criteria
+        // would take the display out of HDR, so SDR content asks for the display's HDR mode at its own
+        // rate; with no rate to match there is nothing to ask for.
+        if format != .sdr { return (format, rate) }
+        return frameRate == nil ? nil : (panelFormat, rate)
+    }
+
+    /// The display's own format, for criteria that must leave its dynamic range alone. tvOS says that a
+    /// display is in HDR but not in which HDR mode, so: the engine's own HDR criteria while they are still
+    /// in force, otherwise Dolby Vision when the display offers it (the output tvOS sets up on such a
+    /// display) and HDR10 when it does not. A wrong guess moves the display between two HDR modes, inside
+    /// the mode switch the new frame rate needs anyway; it never takes the display out of HDR.
+    nonisolated static func panelFormat(isHDR: Bool, ownHDRFormat: VideoFormat?, offersDolbyVision: Bool) -> VideoFormat {
+        guard isHDR else { return .sdr }
+        if let ownHDRFormat, ownHDRFormat != .sdr { return ownHDRFormat }
+        return offersDolbyVision ? .dolbyVision : .hdr10
+    }
+
+    /// The codec tag for criteria: the content's own only while the criteria describe the content. Criteria
+    /// for another format (SDR, or the display's HDR mode for SDR content) derive it from that format, so a
+    /// tag that belongs to the content never rides with color extensions that do not.
+    nonisolated static func criteriaCodecTag(requested: VideoFormat, content: VideoFormat,
+                                             contentTag: FourCharCode?) -> FourCharCode? {
+        requested == content && requested != .sdr ? contentTag : nil
     }
 
     /// How long `waitForSwitch` blind-polls for a switch to *start* before giving up (Stage 1). The wait is
@@ -859,7 +886,7 @@ final class DisplayCriteriaController {
 
     init() {}
 
-    /// Program AVDisplayCriteria before the session starts. `.sdr` programs a rate-only criteria so Match Frame Rate still engages. `codecTag` nil derives from format (`'dvh1'` for DV, `'hvc1'` otherwise). `omitColorExtensions` skips BT.2020 extensions for diagnostic builds. Returns `.willSwitch` when a dynamic-range switch is expected (caller should call waitForSwitch), `.applied` for an SDR rate-only write, or `.unchanged` when the criteria are already active and nothing was written (#133).
+    /// Program AVDisplayCriteria before the session starts. `.sdr` programs a rate-only criteria so Match Frame Rate still engages. With `matchesFrameRate` or `matchesDynamicRange` false the other dimension is asked for as the display already has it (`matchedRequest`). `codecTag` nil derives from format (`'dvh1'` for DV, `'hvc1'` otherwise). `omitColorExtensions` skips BT.2020 extensions for diagnostic builds. Returns `.willSwitch` when a dynamic-range switch is expected (caller should call waitForSwitch), `.applied` for an SDR rate-only write, or `.unchanged` when the criteria are already active and nothing was written (#133).
     @discardableResult
     func apply(format contentFormat: VideoFormat, frameRate contentRate: Double?, codecTag contentCodecTag: FourCharCode?,
                omitColorExtensions: Bool, matchesFrameRate: Bool = true, matchesDynamicRange: Bool = true) -> ApplyResult {
@@ -890,15 +917,28 @@ final class DisplayCriteriaController {
         let panelRate = (didApply ? lastApplied.map { Double($0.effectiveRate) } : nil)
             ?? preWriteCadence?.nominalRateNow(freshWithinMs: Self.panelCadenceFreshnessMs)
             ?? Double(window.screen.maximumFramesPerSecond)
+        let ownHDRFormat = didApply && displayManager.preferredDisplayCriteria != nil ? lastAppliedHDRFormat : nil
+        let offersDolbyVision = DaxEngine.displayCapabilities.supportsDolbyVision
+        let panelFormat = Self.panelFormat(isHDR: panelIsHDR, ownHDRFormat: ownHDRFormat,
+                                           offersDolbyVision: offersDolbyVision)
         guard let request = Self.matchedRequest(
             format: contentFormat, frameRate: contentRate, matchesFrameRate: matchesFrameRate,
-            matchesDynamicRange: matchesDynamicRange, panelIsHDR: panelIsHDR, panelRate: panelRate)
+            matchesDynamicRange: matchesDynamicRange, panelFormat: panelFormat, panelRate: panelRate)
         else {
-            EngineLog.emit("[DisplayCriteria] skipped: the host keeps the display's own dynamic range", category: .engine)
+            EngineLog.emit("[DisplayCriteria] skipped: nothing to ask the display for (no frame rate to match, and the host keeps the display's own dynamic range)", category: .engine)
             return .applied
         }
         let format = request.format, frameRate = request.frameRate
-        let codecTag = format == .sdr ? nil : contentCodecTag
+        if format != contentFormat {
+            EngineLog.emit(
+                "[DisplayCriteria] the host keeps the display's own dynamic range: asking for \(format) for \(contentFormat) content "
+                + "(display in HDR: \(panelIsHDR ? "yes" : "no"), "
+                + "headroom \(String(format: "%.2f", window.screen.currentEDRHeadroom)), "
+                + "own HDR criteria in force: \(ownHDRFormat.map { "\($0)" } ?? "none"), "
+                + "offers Dolby Vision: \(offersDolbyVision ? "yes" : "no"))",
+                category: .engine)
+        }
+        let codecTag = Self.criteriaCodecTag(requested: format, content: contentFormat, contentTag: contentCodecTag)
 
         // HDR sources attach BT.2020 + transfer + matrix extensions; SDR carries only codec + rate so Match Frame Rate can engage without Match Dynamic Range (DrHurt #4: previously early-returned for SDR and Match Frame Rate never fired).
         let isHDR = (format != .sdr)
@@ -987,6 +1027,7 @@ final class DisplayCriteriaController {
         didApply = true
         lastCriteriaWasHDR = isHDR
         lastApplied = target
+        lastAppliedHDRFormat = isHDR ? format : nil
         writtenWindow = ObjectIdentifier(window)
 
         EngineLog.emit(
@@ -1608,12 +1649,14 @@ final class DisplayCriteriaController {
         guard let window = resolveWindow() else {
             didApply = false
             lastApplied = nil
+            lastAppliedHDRFormat = nil
             return
         }
         logPanelReadout("before reset", window: window)
         window.avDisplayManager.preferredDisplayCriteria = nil
         didApply = false
         lastApplied = nil   // #133: a RESET returns the panel to default; the next apply must re-establish it.
+        lastAppliedHDRFormat = nil
         preWriteRelation = nil
         EngineLog.emit("[DisplayCriteria] RESET", category: .engine)
         #endif
