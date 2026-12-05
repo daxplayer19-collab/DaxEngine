@@ -108,4 +108,15 @@ struct StreamFormatReportTests {
         av_channel_layout_uninit(&layout)
         #expect(Demuxer.channelLayoutDescription(&layout) == nil)
     }
+
+    @Test("a layout written out speaker by speaker comes back whole")
+    func longLayout() throws {
+        var layout = AVChannelLayout()
+        try #require(av_channel_layout_from_string(&layout, "FL+FR+FC+LFE+BL+BR+FLC+FRC+BC+SL+SR+TC+TFL+TFR+TBL+TBR") >= 0)
+        defer { av_channel_layout_uninit(&layout) }
+        let described = try #require(Demuxer.channelLayoutDescription(&layout))
+        #expect(described.hasPrefix("16 channels ("))
+        #expect(described.hasSuffix(")"))
+        #expect(described.split(separator: "+").count == 16)
+    }
 }

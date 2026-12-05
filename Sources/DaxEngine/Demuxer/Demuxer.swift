@@ -2619,7 +2619,8 @@ public final class Demuxer: @unchecked Sendable {
 
     static func channelLayoutDescription(_ layout: UnsafePointer<AVChannelLayout>) -> String? {
         guard layout.pointee.nb_channels > 0 else { return nil }
-        var buffer = [CChar](repeating: 0, count: 64)
+        // Room for a layout written out speaker by speaker: sixteen of them ran past 64 and came back cut.
+        var buffer = [CChar](repeating: 0, count: 256)
         guard av_channel_layout_describe(layout, &buffer, buffer.count) > 0 else { return nil }
         return String(decoding: buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
     }
