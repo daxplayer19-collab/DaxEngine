@@ -1031,7 +1031,7 @@ extension DaxEngine {
         case .pcmBed(let layout):
             return isDTS ? "DTS:X → PCM \(layout.rawValue)" : "\(codec) Atmos → PCM \(layout.rawValue)"
         case .binauralBed(let layout):
-            return isDTS ? "DTS:X → binaural (\(layout.rawValue))" : "\(codec) Atmos → binaural (\(layout.rawValue))"
+            return isDTS ? "DTS:X → binaural (\(layout.rawValue))" : "\(codec) spatial → binaural (\(layout.rawValue))"
         }
     }
 

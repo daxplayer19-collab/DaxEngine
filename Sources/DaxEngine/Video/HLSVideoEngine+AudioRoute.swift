@@ -235,7 +235,7 @@ extension HLSVideoEngine {
         audioShapingApplied = false
         if shapes, sourceAudioStream != nil, audioShaping.isBinauralOnly {
             EngineLog.emit(
-                "[HLSVideoEngine] AE#923 audio shaping (binaural): TrueHD Atmos and DTS:X try the object render first, "
+                "[HLSVideoEngine] AE#923 audio shaping (binaural): TrueHD height-object and DTS:X tracks try the object render first, "
                 + "everything else, and a failed object render, decodes through the PCM bridge",
                 category: .session
             )
