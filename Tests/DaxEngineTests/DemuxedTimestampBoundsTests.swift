@@ -50,8 +50,8 @@ enum HostileTimestampMatroska {
                              element([0x42, 0x85], uint(2)))
         let info = element([0x15, 0x49, 0xA9, 0x66],
                            element([0x2A, 0xD7, 0xB1], uint(timestampScale)) +
-                           element([0x4D, 0x80], Array("daxengine-audit".utf8)) +
-                           element([0x57, 0x41], Array("daxengine-audit".utf8)))
+                           element([0x4D, 0x80], Array("dax-audit".utf8)) +
+                           element([0x57, 0x41], Array("dax-audit".utf8)))
         let track = element([0xD7], uint(1)) +
             element([0x73, 0xC5], uint(1)) +
             element([0x83], uint(0x11)) +

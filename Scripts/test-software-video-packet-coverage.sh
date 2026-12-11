@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 TASK_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-TASK_TMP=$(mktemp -d "${TMPDIR:-/tmp}/daxengine-video-packet-coverage.XXXXXX")
+TASK_TMP=$(mktemp -d "${TMPDIR:-/tmp}/dax-video-packet-coverage.XXXXXX")
 trap 'rm -f "$TASK_TMP/check"; rmdir "$TASK_TMP"' EXIT
 # Pure Foundation timestamp-model check; no macOS/iOS application or package build.
 xcrun swiftc -swift-version 6 \

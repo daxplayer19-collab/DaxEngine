@@ -43,7 +43,7 @@ final class VideoPacketHistory: @unchecked Sendable {
 
     /// Creates the ring in the temporary directory and unlinks it at once, so nothing outlives the process.
     init?(capacityBytes: Int = VideoPacketHistory.defaultCapacityBytes) {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("daxengine-fel-history", isDirectory: true)
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("dax-fel-history", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let path = dir.appendingPathComponent(UUID().uuidString).path
         let descriptor = open(path, O_RDWR | O_CREAT | O_EXCL, 0o600)

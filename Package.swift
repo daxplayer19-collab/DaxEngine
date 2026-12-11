@@ -5,9 +5,9 @@ import PackageDescription
 let package = Package(
     name: "DaxEngine",
     platforms: [
-        .iOS(.v18),
-        .tvOS(.v18),
-        .macOS(.v15),
+        .iOS("17.4"),
+        .tvOS("17.4"),
+        .macOS("14.4"),
         .visionOS(.v1),
     ],
     products: [
@@ -68,12 +68,12 @@ let package = Package(
         // rebuilds still reach existing tags, which is where a pure rebuild
         // belongs; anything that adds slices or enables a component is a minor
         // and reaches consumers through an engine release.
-        .package(url: "https://github.com/daxplayer19-collab/FFmpegBuild", exact: "3.19.2-dax.1"),  // frozen for Dax Player (2026-11-26)
+        .package(url: "https://github.com/daxplayer19-collab/FFmpegBuild", exact: "4.1.1-dax.1"),  // frozen for Cobalt (2026-12-11)
         // Pure-Swift SMB2 client (MIT) that speaks the protocol over
         // NWConnection. Replaces AMSMB2/libsmb2, which EPERMs on tvOS/iOS.
         // Pinned to the 0.3.x minor: SMBClient is pre-1.0 with an actively
         // moving API, so allow patch updates but not a minor bump.
-        .package(url: "https://github.com/daxplayer19-collab/SMBClient", exact: "0.3.1"),  // frozen for Dax Player (2026-11-26)
+        .package(url: "https://github.com/daxplayer19-collab/SMBClient", exact: "0.3.1"),  // frozen for Cobalt (2026-11-26)
         // libdovi (Dolby Vision RPU parser/converter). Resolved over Git like
         // FFmpegBuild so consumers (and Xcode Cloud) build without a sibling
         // LibDovi checkout; the prebuilt xcframework needs no Rust at build time.
@@ -81,11 +81,11 @@ let package = Package(
         // worked example: 1.1.0 shipped a tvOS floor raise as a minor, SwiftPM
         // floated every `from: "1.0.x"` consumer onto it and then failed on the
         // floor instead of backing off, so all of 5.x stopped resolving.
-        .package(url: "https://github.com/daxplayer19-collab/LibDovi", exact: "2.2.0-dax.1"),  // frozen for Dax Player (2026-11-26)
+        .package(url: "https://github.com/daxplayer19-collab/LibDovi", exact: "2.2.0-dax.1"),  // frozen for Cobalt (2026-11-26)
         // TrueHD decoder that also decodes the Atmos object presentation (beds, objects, OAMD) for
         // `objectAudioRendering` (#731). The Rust `truehd` crate (Apache-2.0) behind a C API, prebuilt
         // as an xcframework like LibDovi so consumers need no Rust. Pinned to the minor for the same reason.
-        .package(url: "https://github.com/daxplayer19-collab/LibTrueHD", exact: "3.2.0-dax.1"),  // frozen for Dax Player (2026-11-26)
+        .package(url: "https://github.com/daxplayer19-collab/LibTrueHD", exact: "3.2.1-dax.1"),  // frozen for Cobalt (2026-12-11)
     ],
     targets: [
         .target(

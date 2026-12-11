@@ -131,7 +131,7 @@ struct AlternativeTransferSEIDemuxerTests {
         let cleaned = base64.replacingOccurrences(of: "\n", with: "").replacingOccurrences(of: " ", with: "")
         guard let data = Data(base64Encoded: cleaned) else { throw CocoaError(.fileReadCorruptFile) }
         let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("daxengine-ae839-\(name)-\(UUID().uuidString).mp4")
+            .appendingPathComponent("dax-ae839-\(name)-\(UUID().uuidString).mp4")
         try data.write(to: url)
         return url
     }

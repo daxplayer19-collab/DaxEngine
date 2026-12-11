@@ -18,7 +18,7 @@ Three samples covering different audiences:
    ```
    https://github.com/daxplayer19-collab/DaxEngine
    ```
-   Dependency Rule: Up to Next Major Version, starting from `7.75.0`. Add the `DaxEngine` library product to your app target.
+   Dependency Rule: Up to Next Major Version, starting from `7.82.0`. Add the `DaxEngine` library product to your app target.
 
 3. **Drop the file in.** Replace the Xcode template's default `App.swift` (or whatever the generated `@main` file is called) with the contents of [`MinimalPlayerApp.swift`](MinimalPlayer/MinimalPlayerApp.swift). The file is self-contained: it defines both the `@main App` struct and the `ContentView`.
 
@@ -69,4 +69,4 @@ A *DaxEngine Demo* window opens. Drag a video file onto it; playback starts. Cli
 
 No transport bar, no subtitle picker, no settings, by design. The demonstrator's job is to prove playback; anything past that belongs in a real host app like [Sodalite](https://github.com/superuser404notfound/Sodalite).
 
-For shipping a notarized `.dmg` end users can download (the long-form goal of issue #18 (upstream issue #18)), see [`DemoPlayerMac/Scripts/build-dmg.sh`](DemoPlayerMac/Scripts/build-dmg.sh): universal binary, Hardened Runtime, Gatekeeper-accepted. Requires a Developer ID Application certificate; setup steps are in the script's docstring.
+For shipping a notarized `.dmg` end users can download (the long-form goal of [issue #18](https://github.com/daxplayer19-collab/DaxEngine/issues/18)), see [`DemoPlayerMac/Scripts/build-dmg.sh`](DemoPlayerMac/Scripts/build-dmg.sh): universal binary, Hardened Runtime, Gatekeeper-accepted. Requires a Developer ID Application certificate; setup steps are in the script's docstring.

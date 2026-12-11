@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 DAX_FFMPEG="${FFMPEG_BIN:-ffmpeg}"
-DAX_FIXTURES=$(mktemp -d "${TMPDIR:-/tmp}/daxengine-long-gop.XXXXXX")
+DAX_FIXTURES=$(mktemp -d "${TMPDIR:-/tmp}/dax-long-gop.XXXXXX")
 trap 'rm -rf "$DAX_FIXTURES"' EXIT
 for gop in 5 10; do
     "$DAX_FFMPEG" -hide_banner -loglevel error \

@@ -1,7 +1,7 @@
 import XCTest
 @testable import DaxEngine
 
-// #3 (the reference player stats): the declared video bitrate must survive Matroska, where mkvmerge leaves
+// #3 (DaxPlayer stats): the declared video bitrate must survive Matroska, where mkvmerge leaves
 // codecpar.bit_rate at 0 and writes the per-track rate as a `BPS`/`BPS-eng` statistics tag instead.
 // resolveBitrate encodes the codecpar-wins-then-BPS-tag precedence; these cover it without a media fixture.
 final class DemuxerBitrateTests: XCTestCase {

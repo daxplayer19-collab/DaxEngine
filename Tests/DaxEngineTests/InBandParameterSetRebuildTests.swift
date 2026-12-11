@@ -18,7 +18,7 @@ private func fixtureExists(_ name: String) -> Bool {
     FileManager.default.fileExists(atPath: fixtureURL(name).path)
 }
 
-/// reference player issue #2: sources whose HEVC parameter sets live in-band ship an hvcC with
+/// DaxPlayer#2: sources whose HEVC parameter sets live in-band ship an hvcC with
 /// `numOfArrays = 0`, and the init.mp4 normalizer rebuilds the record by scanning packets for the
 /// VPS/SPS/PPS. That scan ran on whatever cursor the preceding cue prewarm and segment-plan pass
 /// had left behind, so on a real film it read 16 mid-GOP packets, found nothing, and let the muxer

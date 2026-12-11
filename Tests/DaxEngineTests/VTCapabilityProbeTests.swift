@@ -2,7 +2,7 @@ import Testing
 import DaxLibavcodec
 @testable import DaxEngine
 
-/// reference player issue #2 finding 2: `canHardwareDecode` builds a format description from the avcC / hvcC and
+/// DaxPlayer#2 finding 2: `canHardwareDecode` builds a format description from the avcC / hvcC and
 /// asks VideoToolbox for a hardware session. A record whose parameter sets live IN-BAND (`hev1`, what
 /// `MP4Box ...:xps_inband` and the common Dolby-Vision MP4 authoring recipes produce) still parses as a
 /// valid config record, so `CMVideoFormatDescriptionCreate` succeeds and only the session create fails,

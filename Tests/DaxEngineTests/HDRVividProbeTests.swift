@@ -67,7 +67,7 @@ struct HDRVividProbeTests {
     private static func writeFixture(_ base64: String, name: String) throws -> URL {
         let data = try #require(Data(base64Encoded: base64, options: .ignoreUnknownCharacters))
         let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("daxengine-hdr-vivid-\(name)-\(UUID().uuidString).mp4")
+            .appendingPathComponent("dax-hdr-vivid-\(name)-\(UUID().uuidString).mp4")
         try data.write(to: url)
         return url
     }

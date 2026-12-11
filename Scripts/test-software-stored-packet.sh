@@ -10,7 +10,7 @@ if [[ "$TASK_ACTUAL_REVISION" != "$TASK_EXPECTED_REVISION" ]]; then
   echo "FAIL: existing FFmpegBuild checkout does not match the frozen package revision" >&2
   exit 1
 fi
-TASK_TMP=$(mktemp -d "${TMPDIR:-/tmp}/daxengine-stored-packet.XXXXXX")
+TASK_TMP=$(mktemp -d "${TMPDIR:-/tmp}/dax-stored-packet.XXXXXX")
 trap 'rm -f "$TASK_TMP/check"; rmdir "$TASK_TMP"' EXIT
 TASK_FRAMEWORK_ARGS=()
 for TASK_LIBRARY in DaxLibavcodec DaxLibavutil DaxLibswresample DaxLibdav1d DaxLibzvbi; do

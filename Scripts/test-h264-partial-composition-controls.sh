@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 TASK_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-TASK_TMP=$(mktemp -d "${TMPDIR:-/tmp}/daxengine-partial-controls.XXXXXX")
+TASK_TMP=$(mktemp -d "${TMPDIR:-/tmp}/dax-partial-controls.XXXXXX")
 trap 'rm -f "$TASK_TMP"/*.mp4; rmdir "$TASK_TMP"' EXIT
 bash "$TASK_ROOT/Scripts/test-h264-partial-composition.sh"
 # Reproducible public solid-colour/tone fixture. Keep an 8-second valid head, then remove

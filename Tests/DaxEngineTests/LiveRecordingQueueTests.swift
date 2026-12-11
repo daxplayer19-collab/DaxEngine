@@ -109,7 +109,7 @@ struct LiveRecordingQueueTests {
         let q = LiveRecordingQueue(ceilingBytes: 1 << 24) { item in
             gate.wait()
             let label = String(cString: __dispatch_queue_get_label(nil))
-            if label != "com.daxengine.recording.write" { offQueue.withLock { $0 += 1 } }
+            if label != "com.daxengine.dax.recording.write" { offQueue.withLock { $0 += 1 } }
             seen.withLock { $0.append(item.pts) }
         }
         let count = 100_000

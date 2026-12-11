@@ -1,19 +1,19 @@
 {
-  "originHash" : "196dd4edd8baa018801e6229a0a3ea49a326727f46e8f1f28251094422871b3b",
+  "originHash" : "968452e0cae45b49d95d9da8b146f1605300c2c7506672d5caefd4f9c11b9617",
   "pins" : [
     {
       "identity" : "ffmpegbuild",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/daxplayer19-collab/FFmpegBuild",
+      "kind" : "localSourceControl",
+      "location" : "/Volumes/P7/DaxEngineForks/FFmpegBuild",
       "state" : {
-        "revision" : "7bebdeac60140d49f89b66f664f01cb126b1b9ed",
-        "version" : "3.19.2-dax.1"
+        "revision" : "e339b2720ff46b4d1ae8d20bde68d532612fbff2",
+        "version" : "4.1.1-dax.1"
       }
     },
     {
       "identity" : "libdovi",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/daxplayer19-collab/LibDovi",
+      "kind" : "localSourceControl",
+      "location" : "/Volumes/P7/DaxEngineForks/LibDovi",
       "state" : {
         "revision" : "61a67e6b8dce9b2bd2dda53423a1ae5137d57b0e",
         "version" : "2.2.0-dax.1"
@@ -21,17 +21,17 @@
     },
     {
       "identity" : "libtruehd",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/daxplayer19-collab/LibTrueHD",
+      "kind" : "localSourceControl",
+      "location" : "/Volumes/P7/DaxEngineForks/LibTrueHD",
       "state" : {
-        "revision" : "62f1ccc0a755a996d0ccd38398628aff038f01fd",
-        "version" : "3.2.0-dax.1"
+        "revision" : "c5661340ada0898f6535261fa5e849d6f33582e6",
+        "version" : "3.2.1-dax.1"
       }
     },
     {
       "identity" : "smbclient",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/daxplayer19-collab/SMBClient",
+      "kind" : "localSourceControl",
+      "location" : "/Volumes/P7/DaxEngineForks/SMBClient",
       "state" : {
         "revision" : "e636c2b2458930770932a36d311ec9d478575b90",
         "version" : "0.3.1"

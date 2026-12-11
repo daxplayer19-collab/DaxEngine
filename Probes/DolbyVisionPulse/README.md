@@ -6,7 +6,7 @@ The badge cannot tell those apart. A pulse can.
 
 **Verdict so far: the FEL route is real Dolby Vision.** Measured on an Apple TV 4K (2nd generation,
 tvOS 27) into an LG C1, with the arms of the `main` sequence, reported in
-AE#702 (upstream issue #702):
+[AE#702](https://github.com/daxplayer19-collab/DaxEngine/issues/702#issuecomment-6017430221):
 T pulsed like P on every patch (for example -55% against -55% at 10 nit, -45% against -42% at
 10,000 nit), T1 reproduced P1's different L1 shape, and N and S stayed flat. V1 and V2 matched, so the
 display layer does not care where the buffer came from, and S shows the pulse comes from the attached
@@ -166,7 +166,7 @@ DEVICE="<devicectl name or id>" TEAM=<team id> Scripts/run_tv.sh
 | --- | --- | --- |
 | `DEVICE` | required | the Apple TV |
 | `TEAM` | none | development team id for signing |
-| `PULSE_BUNDLE_PREFIX` | `com.daxengine.dolbyvisionpulse` | the app's id is `<prefix>.host`; set it when a team cannot register the default |
+| `PULSE_BUNDLE_PREFIX` | `de.superuser404.dolbyvisionpulse` | the app's id is `<prefix>.host`; set it when a team cannot register the default |
 | `SEQ` | `main` | `main`, `el`, `vt`, `count` or `soak` |
 | `SOAK_URL`, `SOAK_MIN`, `SOAK_SEEKS` | none, 5, `60@1800,150@600,240@3000` | the soak arm: a URL or a file under `out/`, minutes, `at@to` seek schedule in seconds |
 | `PULSE_OUT` | `out/` | where the clips are |

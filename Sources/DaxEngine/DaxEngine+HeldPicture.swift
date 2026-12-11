@@ -144,7 +144,7 @@ extension DaxEngine {
             EngineLog.emit("[DaxEngine] \(logLabel): superseded while the frame was read", category: .engine)
             return nil
         }
-        guard view.showStill(held.frame, gravity: videoGravity, isHDR: held.isHDR) else {
+        guard view.showStill(held.frame, gravity: effectiveVideoGravity, isHDR: held.isHDR) else {
             heldPictureLastSkip = "frame could not be wrapped for display"
             EngineLog.emit("[DaxEngine] \(logLabel): frame could not be wrapped for display", category: .engine)
             return nil
@@ -181,7 +181,7 @@ extension DaxEngine {
         var ownedFile: URL?
         if outlivesSession {
             let moved = FileManager.default.temporaryDirectory
-                .appendingPathComponent("daxengine-outgoing-hold-\(UUID().uuidString).mp4")
+                .appendingPathComponent("dax-outgoing-hold-\(UUID().uuidString).mp4")
             guard (try? FileManager.default.moveItem(at: built.url, to: moved)) != nil else {
                 heldPictureLastSkip = "no frame from the outgoing picture"
                 EngineLog.emit("[DaxEngine] \(logLabel): the compositor hold file could not be kept", category: .engine)
@@ -194,7 +194,7 @@ extension DaxEngine {
             + Double((ContinuousClock.now - started).components.attoseconds) / 1e18
         let budget = max(0.2, Self.heldPictureDolbyVisionBudgetSeconds - spent)
         let shown = await view.showCompositorStill(file: hold.url, pastFirstFrameBy: hold.offsetSeconds,
-                                                   gravity: videoGravity, budgetSeconds: budget,
+                                                   gravity: effectiveVideoGravity, budgetSeconds: budget,
                                                    deletesFileOnClear: ownedFile != nil)
         guard shown else {
             heldPictureLastSkip = "no frame from the outgoing picture"

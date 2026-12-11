@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 TASK_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-TASK_TMP=$(mktemp -d "${TMPDIR:-/tmp}/daxengine-packet-read-ahead.XXXXXX")
+TASK_TMP=$(mktemp -d "${TMPDIR:-/tmp}/dax-packet-read-ahead.XXXXXX")
 trap 'rm -f "$TASK_TMP/check"; rmdir "$TASK_TMP"' EXIT
 # Pure Foundation concurrency/data test; no macOS/iOS application target is built. The three
 # Diagnostics files are the real ones, not stubs: the read-ahead logs its QoS transitions (AE#519),

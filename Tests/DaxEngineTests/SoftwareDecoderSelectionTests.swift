@@ -2,7 +2,6 @@ import Testing
 import Foundation
 import CoreMedia
 import VideoToolbox
-import Synchronization
 import DaxLibavformat
 import DaxLibavutil
 import DaxLibavcodec

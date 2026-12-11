@@ -37,7 +37,7 @@ These numbers are a snapshot taken on 2026-09-24 with DaxEngine 7.15.2. Later re
 How it was measured:
 
 - Every engine plays each file twice: from local disk, and over HTTP from a local range origin with a fixed latency and a shared link rate. Media servers deliver over HTTP, and an engine's network reader is not its file reader.
-- The numbers come from the upstream benchmark suite. This project's author runs it, so its method, its raw data and the cases where DaxEngine does not win are all in that repository.
+- The numbers come from [daxengine-bench](https://github.com/superuser404notfound/daxengine-bench). This project's author runs it, so its method, its raw data and the cases where DaxEngine does not win are all in that repository.
 - AVPlayer does not open Matroska at all. On MP4, the one container it plays, it uses less than every engine here; see that repository's README.
 - Machine: Apple M1 (MacBookAir10,1), macOS 27.0. HTTP from a local range origin at 1000 Mbit/s shared, 20 ms latency per request. Windowed, 3840x2160 px rendered, 60 s, median of 2.
 - The MacBook Air is fanless, so sustained decode can make it throttle. The protocol has cooldowns between runs and discards throttled windows.
@@ -57,7 +57,7 @@ How it was measured:
 | **libmpv** | disk | 887 mW | 20.7% of a core | 475 MB | 933 MB | Yes |
 | | HTTP | 892 mW | 21.5% of a core | 629 MB | 1191 MB | Yes |
 
-Launch failures (crashes that were retried, not refusals, see the upstream benchmark suite README): KSPlayer 1 (HTTP).
+Launch failures (crashes that were retried, not refusals, see the daxengine-bench README): KSPlayer 1 (HTTP).
 
 **hevc-4k-hdr10-90m.mkv (90 Mbit/s)**
 
@@ -73,7 +73,7 @@ Launch failures (crashes that were retried, not refusals, see the upstream bench
 | **libmpv** | disk | 953 mW | 21.5% of a core | 501 MB | 980 MB | Yes |
 | | HTTP | 962 mW | 22.3% of a core | 684 MB | 1188 MB | Yes |
 
-Launch failures (crashes that were retried, not refusals, see the upstream benchmark suite README): KSPlayer 4 (disk).
+Launch failures (crashes that were retried, not refusals, see the daxengine-bench README): KSPlayer 4 (disk).
 
 **What the columns mean.**
 
@@ -81,12 +81,12 @@ Launch failures (crashes that were retried, not refusals, see the upstream bench
 - Peak footprint is the highest physical footprint the kernel saw for the player process over its lifetime, load phase included. That footprint is what the system's memory limit acts on.
 - RSS (resident memory) is the mean over the measured window.
 - Decoding that happens in a system service (VideoToolbox) is in neither.
-- libmpv is measured with `--hwdec=auto-safe` (hardware decode), not mpv's own software-decode default; see "Fairness decisions" in the upstream benchmark suite README.
+- libmpv is measured with `--hwdec=auto-safe` (hardware decode), not mpv's own software-decode default; see "Fairness decisions" in the daxengine-bench README.
 
 <details>
 <summary>Frame delivery per run, and measurement notes</summary>
 
-No engine dropped a frame. The table shows frame delivery and output as medians. Resolution, bit depth and HDR transfer are informational per engine only, and show as 'varies across repeats' when they disagree (see the upstream benchmark suite README).
+No engine dropped a frame. The table shows frame delivery and output as medians. Resolution, bit depth and HDR transfer are informational per engine only, and show as 'varies across repeats' when they disagree (see the daxengine-bench README).
 
 | Fixture | Engine, source | Delivered / expected | Output |
 | --- | --- | --- | --- |
@@ -109,7 +109,7 @@ No engine dropped a frame. The table shows frame delivery and output as medians.
 
 Every run rendered into 3840x2160.
 
-**CPU package power** was measured for every run but is not published above. The idle baseline drifts with load so much that one engine's own repeats can disagree more than the column would show between engines. For example, on hevc-4k-hdr10.mkv KSPlayer measured 76 to 267 mW of CPU package power across its own repeats, a 3.5x range. The values are recorded for every run in Results/; see "Known gaps" in the upstream benchmark suite README for the full reasoning.
+**CPU package power** was measured for every run but is not published above. The idle baseline drifts with load so much that one engine's own repeats can disagree more than the column would show between engines. For example, on hevc-4k-hdr10.mkv KSPlayer measured 76 to 267 mW of CPU package power across its own repeats, a 3.5x range. The values are recorded for every run in Results/; see "Known gaps" in the daxengine-bench README for the full reasoning.
 
 **The 90 Mbit/s rows** come from a second run of the same protocol, build and origin, on the same day and machine.
 
@@ -119,4 +119,4 @@ Every run rendered into 3840x2160.
 
 </details>
 
-Method and raw results: the upstream benchmark suite.
+Method and raw results: [daxengine-bench](https://github.com/superuser404notfound/daxengine-bench).

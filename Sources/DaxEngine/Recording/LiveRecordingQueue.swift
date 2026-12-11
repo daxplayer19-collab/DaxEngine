@@ -29,7 +29,7 @@ final class LiveRecordingQueue: @unchecked Sendable {
 
     private let ceilingBytes: Int
     private let drain: (QueuedPacket) -> Void
-    private let queue = DispatchQueue(label: "com.daxengine.recording.write", qos: .utility)
+    private let queue = DispatchQueue(label: "com.daxengine.dax.recording.write", qos: .utility)
 
     var droppedBytes: Int64 { lock.lock(); defer { lock.unlock() }; return _droppedBytes }
 

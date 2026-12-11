@@ -111,9 +111,9 @@ struct IFramePlaylistTextTests {
     func absoluteBase() {
         let p = IFrameMockProvider(served: true, durations: [4.0])
         let text = HLSLocalServer.buildIFramePlaylistText(
-            provider: p, subResourceBaseURL: URL(string: "daxengine-hls://session/")!)
-        #expect(text.contains("#EXT-X-MAP:URI=\"daxengine-hls://session/iframe_init.mp4\""))
-        #expect(text.contains("\ndaxengine-hls://session/iframe0.mp4\n"))
+            provider: p, subResourceBaseURL: URL(string: "dax-hls://session/")!)
+        #expect(text.contains("#EXT-X-MAP:URI=\"dax-hls://session/iframe_init.mp4\""))
+        #expect(text.contains("\ndax-hls://session/iframe0.mp4\n"))
     }
 
     @Test("I-frame segment paths parse to their index, and nothing else does",

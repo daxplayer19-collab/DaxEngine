@@ -87,7 +87,21 @@ final class DisplayCriteriaController {
     /// AE#950: how the panel's cadence just before a write related to the rate that write asked for, keyed
     /// by the arm generation of that write so a later gate without a write of its own cannot read it.
     /// `switchInFlight` is the system's in-progress flag read just before that write (AE#950 round 2).
-    private var preWriteRelation: (armGeneration: Int, relation: PanelRateRelation, switchInFlight: Bool)?
+    /// `writtenAtNanos` is the uptime timestamp of the write, used to credit elapsed load time against
+    /// `.brief` Stage 1 grace.
+    struct PreWriteRecord: Equatable {
+        let armGeneration: Int
+        let relation: PanelRateRelation
+        let switchInFlight: Bool
+        let writtenAtNanos: UInt64
+    }
+
+    private var preWriteRelation: PreWriteRecord?
+
+    var preWriteRecordForTesting: PreWriteRecord? {
+        get { preWriteRelation }
+        set { preWriteRelation = newValue }
+    }
     /// AE#950: which load the running pre-write reading belongs to (`beginPreWriteCadence`).
     private var preWriteCadenceToken = 0
 
@@ -126,43 +140,6 @@ final class DisplayCriteriaController {
         return target.isHDR ? .willSwitch : .applied
     }
 
-    /// What to ask the display for when the host matches only one of the two dimensions, nil for no write.
-    /// tvOS has no rate-only or range-only criteria, so the other dimension is asked for as it already is:
-    /// `panelFormat` is the display's own format (`.sdr`, or its HDR mode as `panelFormat(isHDR:...)` has it).
-    nonisolated static func matchedRequest(
-        format: VideoFormat, frameRate: Double?, matchesFrameRate: Bool, matchesDynamicRange: Bool,
-        panelFormat: VideoFormat, panelRate: Double
-    ) -> (format: VideoFormat, frameRate: Double?)? {
-        guard matchesFrameRate || matchesDynamicRange else { return nil }
-        let rate = matchesFrameRate ? frameRate : panelRate
-        if matchesDynamicRange { return (format, rate) }
-        if panelFormat == .sdr { return (.sdr, rate) }
-        // The display is in HDR and stays there. HDR content goes out in its own HDR format. SDR criteria
-        // would take the display out of HDR, so SDR content asks for the display's HDR mode at its own
-        // rate; with no rate to match there is nothing to ask for.
-        if format != .sdr { return (format, rate) }
-        return frameRate == nil ? nil : (panelFormat, rate)
-    }
-
-    /// The display's own format, for criteria that must leave its dynamic range alone. tvOS says that a
-    /// display is in HDR but not in which HDR mode, so: the engine's own HDR criteria while they are still
-    /// in force, otherwise Dolby Vision when the display offers it (the output tvOS sets up on such a
-    /// display) and HDR10 when it does not. A wrong guess moves the display between two HDR modes, inside
-    /// the mode switch the new frame rate needs anyway; it never takes the display out of HDR.
-    nonisolated static func panelFormat(isHDR: Bool, ownHDRFormat: VideoFormat?, offersDolbyVision: Bool) -> VideoFormat {
-        guard isHDR else { return .sdr }
-        if let ownHDRFormat, ownHDRFormat != .sdr { return ownHDRFormat }
-        return offersDolbyVision ? .dolbyVision : .hdr10
-    }
-
-    /// The codec tag for criteria: the content's own only while the criteria describe the content. Criteria
-    /// for another format (SDR, or the display's HDR mode for SDR content) derive it from that format, so a
-    /// tag that belongs to the content never rides with color extensions that do not.
-    nonisolated static func criteriaCodecTag(requested: VideoFormat, content: VideoFormat,
-                                             contentTag: FourCharCode?) -> FourCharCode? {
-        requested == content && requested != .sdr ? contentTag : nil
-    }
-
     /// How long `waitForSwitch` blind-polls for a switch to *start* before giving up (Stage 1). The wait is
     /// blind by construction: nothing reports "a criteria write is inbound", so the budget is a bet on the
     /// writer's latency and every millisecond of it is startup time when the bet is wrong (#274).
@@ -193,6 +170,24 @@ final class DisplayCriteriaController {
             case .full:  1000
             }
         }
+    }
+
+    /// Remaining Stage 1 start grace at gate entry when the engine wrote criteria synchronously before load.
+    ///
+    /// Only `.brief` with `creditElapsedSinceWrite == true` and a matching write timestamp receives credit.
+    /// `.skip`, `.full`, AVKit sole-writer sessions, and host-owned writes keep `startGrace.budgetMs`
+    /// unchanged. Clock skew (`gateEntryNanos < writtenAtNanos`) clamps elapsed time to 0 via `elapsedMs`.
+    nonisolated static func effectiveStartGraceMs(
+        startGrace: StartGrace,
+        creditElapsedSinceWrite: Bool,
+        writtenAtNanos: UInt64?,
+        gateEntryNanos: UInt64
+    ) -> Int {
+        guard startGrace == .brief, creditElapsedSinceWrite, let writtenAtNanos else {
+            return startGrace.budgetMs
+        }
+        let elapsed = elapsedMs(fromNanos: writtenAtNanos, toNanos: gateEntryNanos)
+        return max(0, startGrace.budgetMs - elapsed)
     }
 
     /// Stage 2's ceiling: long enough that an unobservable DV switch does not gate the first frame the way
@@ -499,6 +494,44 @@ final class DisplayCriteriaController {
         if startNotificationFired { return .inGate }
         guard switchInProgress else { return nil }
         return isFirstPoll ? .preGate : .inGateFlagOnly
+    }
+
+    /// Outcome of one Stage 1 poll.
+    enum Stage1PollVerdict: Equatable {
+        /// Mode-switch end or allowed EDR headroom settled the gate during Stage 1.
+        case settled
+        /// A switch start was observed; hand off to Stage 2 with this signal.
+        case started(StartSignal)
+        /// Nothing observed yet and Stage 1 budget remains; sleep one poll tick and check again.
+        case pollAgain
+        /// Nothing observed and Stage 1 budget is spent; exit Stage 1 without sleeping further.
+        case noSwitch
+    }
+
+    /// Pure Stage 1 per-poll decision.
+    ///
+    /// Stage 1 always runs one immediate poll on gate entry (`isFirstPoll == true`), even when
+    /// `budgetMs == 0` because elapsed-time credit already exhausted `.brief`. An active
+    /// `isDisplayModeSwitchInProgress == true` on entry still classifies as `.preGate` and enters Stage 2,
+    /// while an idle panel returns `.noSwitch` with zero sleep ticks.
+    nonisolated static func stage1PollVerdict(
+        isFirstPoll: Bool,
+        hasNewEnd: Bool,
+        headroomSettles: Bool,
+        startNotificationFired: Bool,
+        switchInProgress: Bool,
+        elapsedMs: Int,
+        budgetMs: Int
+    ) -> Stage1PollVerdict {
+        if hasNewEnd || headroomSettles { return .settled }
+        if let signal = classifyStart(
+            isFirstPoll: isFirstPoll,
+            startNotificationFired: startNotificationFired,
+            switchInProgress: switchInProgress
+        ) {
+            return .started(signal)
+        }
+        return isBudgetSpent(elapsedMs: elapsedMs, budgetMs: budgetMs) ? .noSwitch : .pollAgain
     }
 
     /// What the observation already knows when the gate opens (#339). The observers are armed at the
@@ -886,6 +919,43 @@ final class DisplayCriteriaController {
 
     init() {}
 
+    /// What to ask the display for when the host matches only one of the two dimensions, nil for no write.
+    /// tvOS has no rate-only or range-only criteria, so the other dimension is asked for as it already is:
+    /// `panelFormat` is the display's own format (`.sdr`, or its HDR mode as `panelFormat(isHDR:...)` has it).
+    nonisolated static func matchedRequest(
+        format: VideoFormat, frameRate: Double?, matchesFrameRate: Bool, matchesDynamicRange: Bool,
+        panelFormat: VideoFormat, panelRate: Double
+    ) -> (format: VideoFormat, frameRate: Double?)? {
+        guard matchesFrameRate || matchesDynamicRange else { return nil }
+        let rate = matchesFrameRate ? frameRate : panelRate
+        if matchesDynamicRange { return (format, rate) }
+        if panelFormat == .sdr { return (.sdr, rate) }
+        // The display is in HDR and stays there. HDR content goes out in its own HDR format. SDR criteria
+        // would take the display out of HDR, so SDR content asks for the display's HDR mode at its own
+        // rate; with no rate to match there is nothing to ask for.
+        if format != .sdr { return (format, rate) }
+        return frameRate == nil ? nil : (panelFormat, rate)
+    }
+
+    /// The display's own format, for criteria that must leave its dynamic range alone. tvOS says that a
+    /// display is in HDR but not in which HDR mode, so: the engine's own HDR criteria while they are still
+    /// in force, otherwise Dolby Vision when the display offers it (the output tvOS sets up on such a
+    /// display) and HDR10 when it does not. A wrong guess moves the display between two HDR modes, inside
+    /// the mode switch the new frame rate needs anyway; it never takes the display out of HDR.
+    nonisolated static func panelFormat(isHDR: Bool, ownHDRFormat: VideoFormat?, offersDolbyVision: Bool) -> VideoFormat {
+        guard isHDR else { return .sdr }
+        if let ownHDRFormat, ownHDRFormat != .sdr { return ownHDRFormat }
+        return offersDolbyVision ? .dolbyVision : .hdr10
+    }
+
+    /// The codec tag for criteria: the content's own only while the criteria describe the content. Criteria
+    /// for another format (SDR, or the display's HDR mode for SDR content) derive it from that format, so a
+    /// tag that belongs to the content never rides with color extensions that do not.
+    nonisolated static func criteriaCodecTag(requested: VideoFormat, content: VideoFormat,
+                                             contentTag: FourCharCode?) -> FourCharCode? {
+        requested == content && requested != .sdr ? contentTag : nil
+    }
+
     /// Program AVDisplayCriteria before the session starts. `.sdr` programs a rate-only criteria so Match Frame Rate still engages. With `matchesFrameRate` or `matchesDynamicRange` false the other dimension is asked for as the display already has it (`matchedRequest`). `codecTag` nil derives from format (`'dvh1'` for DV, `'hvc1'` otherwise). `omitColorExtensions` skips BT.2020 extensions for diagnostic builds. Returns `.willSwitch` when a dynamic-range switch is expected (caller should call waitForSwitch), `.applied` for an SDR rate-only write, or `.unchanged` when the criteria are already active and nothing was written (#133).
     @discardableResult
     func apply(format contentFormat: VideoFormat, frameRate contentRate: Double?, codecTag contentCodecTag: FourCharCode?,
@@ -897,6 +967,7 @@ final class DisplayCriteriaController {
         defer { endPreWriteCadence() }
 
         guard let window = resolveWindow() else {
+            preWriteRelation = nil
             EngineLog.emit("[DisplayCriteria] skipped: no window", category: .engine)
             return .applied
         }
@@ -908,6 +979,7 @@ final class DisplayCriteriaController {
 
         // isDisplayCriteriaMatchingEnabled covers both Match Dynamic Range and Match Frame Rate; tvOS picks the applicable dimension internally.
         guard displayManager.isDisplayCriteriaMatchingEnabled else {
+            preWriteRelation = nil
             EngineLog.emit("[DisplayCriteria] skipped: Match Content disabled (both Dynamic Range AND Frame Rate off)", category: .engine)
             return .applied
         }
@@ -1009,7 +1081,10 @@ final class DisplayCriteriaController {
             extensions: extensions,
             formatDescriptionOut: &formatDesc
         )
-        guard let desc = formatDesc else { return .applied }
+        guard let desc = formatDesc else {
+            preWriteRelation = nil
+            return .applied
+        }
 
         // Always pass the real rate; tvOS uses it when Match Frame Rate is on, ignores it otherwise (dynamic-range switch still fires).
         let criteria = AVDisplayCriteria(refreshRate: effectiveRate, formatDescription: desc)
@@ -1022,8 +1097,14 @@ final class DisplayCriteriaController {
         // three device runs in Sodalite#49 never saw an end for a switch that was already over.
         let switchInFlight = displayManager.isDisplayModeSwitchInProgress
         observation.arm()
-        preWriteRelation = (observation.snapshot().generation, preWrite, switchInFlight)
         displayManager.preferredDisplayCriteria = criteria
+        let writtenAtNanos = DispatchTime.now().uptimeNanoseconds
+        preWriteRelation = PreWriteRecord(
+            armGeneration: observation.snapshot().generation,
+            relation: preWrite,
+            switchInFlight: switchInFlight,
+            writtenAtNanos: writtenAtNanos
+        )
         didApply = true
         lastCriteriaWasHDR = isHDR
         lastApplied = target
@@ -1041,6 +1122,7 @@ final class DisplayCriteriaController {
         // SDR rate-only switches are sub-second; only HDR criteria need the waitForSwitch delay.
         return isHDR ? .willSwitch : .applied
         #else
+        preWriteRelation = nil
         return .applied
         #endif
     }
@@ -1178,6 +1260,7 @@ final class DisplayCriteriaController {
     func waitForSwitch(startGrace: StartGrace = .full,
                        consumesRecord: Bool = true,
                        settleCap: SettleCap = .standard,
+                       creditElapsedSinceWrite: Bool = false,
                        isCurrent: () -> Bool = { true }) async {
         #if os(tvOS)
         guard startGrace != .skip else { return }
@@ -1292,7 +1375,11 @@ final class DisplayCriteriaController {
         // this write's: wait it out, take it off the record, and give the write's own switch the full start
         // grace, because it can only begin once the old one is done.
         var stage1Entry = entry
-        var stage1BudgetMs = startGrace.budgetMs
+        var stage1BudgetMs = Self.effectiveStartGraceMs(
+            startGrace: startGrace,
+            creditElapsedSinceWrite: creditElapsedSinceWrite,
+            writtenAtNanos: freshRecord ? writeRecord?.writtenAtNanos : nil,
+            gateEntryNanos: entry.uptimeNanoseconds)
         if case .none = observed,
            Self.endBelongsToInFlightSwitch(switchInFlightAtWrite: freshRecord && writeRecord?.switchInFlight == true,
                                            startNotifiedSinceWrite: gateSnapshot.startCount > 0) {
@@ -1345,26 +1432,36 @@ final class DisplayCriteriaController {
         // notification rather than standing in for one.
         if startSignal == .none {
             var isFirstPoll = true
-            while !Self.isBudgetSpent(elapsedMs: Self.elapsedMs(since: stage1Entry), budgetMs: stage1BudgetMs) {
+            stage1: while true {
+                let switchInProgress = displayManager.isDisplayModeSwitchInProgress
+                let hasNewStart = observation.hasNewStart(since: gateSnapshot)
                 let headroomSettles = observeHeadroom(screen)
                     && Self.startPhaseHeadroomSettles(
-                        startRecorded: gateSnapshot.startedAt != nil || observation.hasNewStart(since: gateSnapshot),
-                        switchInProgress: displayManager.isDisplayModeSwitchInProgress)
-                if observation.hasNewEnd(since: gateSnapshot) || headroomSettles {
+                        startRecorded: gateSnapshot.startedAt != nil || hasNewStart,
+                        switchInProgress: switchInProgress)
+                switch Self.stage1PollVerdict(
+                    isFirstPoll: isFirstPoll,
+                    hasNewEnd: observation.hasNewEnd(since: gateSnapshot),
+                    headroomSettles: headroomSettles,
+                    startNotificationFired: hasNewStart,
+                    switchInProgress: switchInProgress,
+                    elapsedMs: Self.elapsedMs(since: stage1Entry),
+                    budgetMs: stage1BudgetMs
+                ) {
+                case .settled:
                     EngineLog.emit("[DisplayCriteria] settled during start phase (after \(Self.elapsedMs(since: entry))ms, EDR headroom \(String(format: "%.2f", screen.currentEDRHeadroom)))", category: .engine)
                     return
-                }
-                if let signal = Self.classifyStart(
-                    isFirstPoll: isFirstPoll,
-                    startNotificationFired: observation.hasNewStart(since: gateSnapshot),
-                    switchInProgress: displayManager.isDisplayModeSwitchInProgress) {
+                case .started(let signal):
                     startSignal = signal
-                    break
-                }
-                isFirstPoll = false
-                guard await Self.gateTick(milliseconds: 10, isCurrent: isCurrent) else {
-                    EngineLog.emit("[DisplayCriteria] gate abandoned in the start phase after \(Self.elapsedMs(since: entry))ms: the load it held was cancelled or superseded", category: .engine)
-                    return
+                    break stage1
+                case .pollAgain:
+                    isFirstPoll = false
+                    guard await Self.gateTick(milliseconds: 10, isCurrent: isCurrent) else {
+                        EngineLog.emit("[DisplayCriteria] gate abandoned in the start phase after \(Self.elapsedMs(since: entry))ms: the load it held was cancelled or superseded", category: .engine)
+                        return
+                    }
+                case .noSwitch:
+                    break stage1
                 }
             }
             // Time spent, not the budget: the polls carry scheduler overhead, and everything downstream is
@@ -1650,6 +1747,7 @@ final class DisplayCriteriaController {
             didApply = false
             lastApplied = nil
             lastAppliedHDRFormat = nil
+            preWriteRelation = nil
             return
         }
         logPanelReadout("before reset", window: window)

@@ -200,8 +200,8 @@ struct LogRedactionTests {
         let origin = "https://jf.example.com/Videos/abc/master.m3u8?MediaSourceId=x&api_key=\(token)&Tag=7"
         let encoded = origin.addingPercentEncoding(withAllowedCharacters: .alphanumerics)!
         let lines = [
-            "[HLSLocalServer] GET /deadbeef/daxengine-origin-relay?origin=\(encoded) HTTP/1.1 fd=12",
-            "[NativeAVPlayerHost] #3 load url=http://127.0.0.1:50123/deadbeef/daxengine-origin-relay?origin=\(encoded)",
+            "[HLSLocalServer] GET /deadbeef/dax-origin-relay?origin=\(encoded) HTTP/1.1 fd=12",
+            "[NativeAVPlayerHost] #3 load url=http://127.0.0.1:50123/deadbeef/dax-origin-relay?origin=\(encoded)",
         ]
         for line in lines {
             let out = LogRedaction.redact(line)
@@ -327,7 +327,7 @@ struct LogRedactionTests {
         "[ffmpeg] Opening 'https://s/Videos/My%20Movie%20(2009)/stream.mkv' for reading",
         "[x] url=https://s/Shows/Show%20Name/Season%2001/Show%20Name%20-%20S01E01.mkv ok",
         "[x] path=%2Fmedia%2Flive%2Fchannel1%2Findex.m3u8 ok",
-        "[HLSLocalServer] GET /0123/daxengine-origin-relay?ref=eW91IGNhbm5vdCByZWFkIHRoaXM_3kJ-qZ HTTP/1.1 fd=9",
+        "[HLSLocalServer] GET /0123/dax-origin-relay?ref=eW91IGNhbm5vdCByZWFkIHRoaXM_3kJ-qZ HTTP/1.1 fd=9",
     ])
     func escapesWithoutSecretsSurvive(line: String) {
         #expect(LogRedaction.redact(line) == line)

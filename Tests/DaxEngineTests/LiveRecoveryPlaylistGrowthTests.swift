@@ -66,7 +66,7 @@ struct LiveRecoveryPlaylistGrowthTests {
     func reopenedProducerGrowsThePlaylist() async throws {
         let observed = Observed()
         let engine = HLSVideoEngine(
-            url: URL(string: "daxengine-custom://source")!,
+            url: URL(string: "dax-custom://source")!,
             dvModeAvailable: false,
             isLiveSession: true,
             liveCutTargetSeconds: 1,
@@ -91,7 +91,7 @@ struct LiveRecoveryPlaylistGrowthTests {
     @Test("an exhausted repeated source resumes into the same DVR when new media arrives", .timeLimit(.minutes(3)))
     func parkedReplayRecoveryResumesWithoutAppendingOldMedia() async throws {
         let observed = Observed()
-        let engine = HLSVideoEngine(url: URL(string: "daxengine-custom://source")!,
+        let engine = HLSVideoEngine(url: URL(string: "dax-custom://source")!,
             dvModeAvailable: false, isLiveSession: true, liveCutTargetSeconds: 1,
             preopenedDemuxer: try Self.openLiveDemuxer(), sourceReopenableByURL: false,
             customSourceReopenFactory: {
@@ -130,7 +130,7 @@ struct LiveRecoveryPlaylistGrowthTests {
     func rebuiltProducerReportsIntoThePlaylist() async throws {
         let observed = Observed()
         let engine = HLSVideoEngine(
-            url: URL(string: "daxengine-custom://source")!,
+            url: URL(string: "dax-custom://source")!,
             dvModeAvailable: false,
             isLiveSession: true,
             liveCutTargetSeconds: 1,

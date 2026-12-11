@@ -68,7 +68,7 @@ xcodebuild test -project TransportProbe.xcodeproj -scheme TransportProbe \
 Device UDIDs: `xcrun devicectl list devices`. In Xcode, open `Device/TransportProbe.xcodeproj`, pick
 the Apple TV, and run the test action; setting the team in the target editor does the same thing.
 
-If a team cannot register `com.daxengine.transportprobe.host` and `.tests`, add
+If a team cannot register `de.superuser404.transportprobe.host` and `.tests`, add
 `PROBE_BUNDLE_PREFIX=com.example.probe` to that command. One knob covers both targets. Overriding
 `PRODUCT_BUNDLE_IDENTIFIER` instead would hand the app and the test bundle the same identifier and
 the install fails in a way that does not name the cause.

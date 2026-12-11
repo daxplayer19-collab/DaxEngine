@@ -2027,7 +2027,7 @@ final class DualLayerVideoDecoder: VideoDecodingPipeline, @unchecked Sendable {
     /// Re-checks the waiting frames against the clock between arrivals: the deadline passes with
     /// time, and no arrival need come to say so. One sweep is armed at a time, for the earliest moment
     /// any waiting frame can become due (`nextSweepDelay`).
-    private static let deadlineSweepQueue = DispatchQueue(label: "daxengine.dovi.deadline-sweep", qos: .userInteractive)
+    private static let deadlineSweepQueue = DispatchQueue(label: "dax.dovi.deadline-sweep", qos: .userInteractive)
     /// Bounds on the wait to the next sweep: never a busy loop, and never so long that a rate change or a
     /// moved clock goes unnoticed.
     static let minSweepDelay: TimeInterval = 0.002

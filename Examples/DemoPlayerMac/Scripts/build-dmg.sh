@@ -33,7 +33,7 @@ set -euo pipefail
 
 VERSION="${VERSION:-2.0.2}"
 APP_NAME="${APP_NAME:-DaxEngine Demo}"
-BUNDLE_ID="${BUNDLE_ID:-com.daxengine.DaxEngine.DemoPlayer}"
+BUNDLE_ID="${BUNDLE_ID:-de.superuser404.DaxEngine.DemoPlayer}"
 DEVELOPER_ID="${DEVELOPER_ID:-}"
 NOTARY_PROFILE="${NOTARY_PROFILE:-}"
 
@@ -88,7 +88,7 @@ chmod +x "$APP_DIR/Contents/MacOS/DemoPlayerMac"
 # libraries relinkable), and a comment cannot notice that. The shipped 6.5.6
 # demo died at launch on a reporter's machine with
 #   Library not loaded: @rpath/Libavcodec.framework/Versions/A/Libavcodec
-# (reference player issue #2). So the copy below is followed by a check that actually
+# (DaxPlayer#2). So the copy below is followed by a check that actually
 # fails the build, rather than a note describing what someone ought to do.
 echo "    embedding frameworks..."
 FW_SRC="$(dirname "$BINARY")"

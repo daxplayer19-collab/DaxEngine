@@ -1,7 +1,7 @@
 import Darwin
 import Foundation
 
-/// AE#451: the liveness half of the `daxengine-segments/` stale-session sweep. A session directory's
+/// AE#451: the liveness half of the `dax-segments/` stale-session sweep. A session directory's
 /// creation date is its session's START time, so age alone cannot tell a session an hour in from one
 /// that crashed an hour ago; an flock(2) held on `<dir>/session.lock` for the owner's lifetime can.
 ///

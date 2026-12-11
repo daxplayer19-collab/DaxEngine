@@ -1,14 +1,16 @@
 # Notice
 
-DaxEngine is a modified copy of **AetherEngine 7.75.0**.
+DaxEngine is a modified copy of **AetherEngine 7.82.0**.
 
 - Original work: AetherEngine, Copyright (C) 2026 Vincent Herbst, https://github.com/superuser404notfound/AetherEngine
 - License: GNU Lesser General Public License, version 3, with the App Store / DRM exception. The full original text is in [LICENSE](LICENSE) and is unchanged.
-- This copy: https://github.com/daxplayer19-collab/DaxEngine, kept for the Dax Connect app. The complete source of this modified version is this repository.
+- This copy: https://github.com/daxplayer19-collab/DaxEngine, kept for the Cobalt app. The complete source of this modified version is this repository.
 
 ## Changes in this copy
 
-- **2026-11-26:** frozen at upstream 7.75.0, with its libraries (FFmpegBuild, LibDovi, LibTrueHD, SMBClient) pinned to exact versions in our own copies.
-- **2026-11-26:** renamed to DaxEngine: the package, products, modules, public types, command-line tool, environment variables, temporary file names, log labels, file names and docs. The FFmpeg frameworks it links use a `Dax` prefix. Upstream's project automation, issue templates and logo were removed. Playback code is unchanged.
+- **2026-11-26:** frozen at upstream 7.75.0, renamed to DaxEngine, with its libraries (FFmpegBuild, LibDovi, LibTrueHD, SMBClient) pinned to exact versions in our own copies.
+- **2026-12-04 to 2026-12-05:** separate Match Frame Rate and Match Dynamic Range options (`LoadOptions.matchesFrameRate`, `LoadOptions.matchesDynamicRange`) on tvOS, plus plain display log wording.
+- **2026-12-08 to 2026-12-09:** merged upstream 7.76.0 (binaural spatial headphones, progressive VOD segments, chroma siting) and plain wording on internal binaural log lines.
+- **2026-12-11:** merged upstream 7.82.0 (FFmpeg n9.1 via FFmpegBuild 4.1.1-dax.1, LibTrueHD 3.2.1-dax.1, EWA Lanczos upscaling, Picture Fill/Fit, Atmos/wide PCM heights under audio shaping, silent JOC fallback, HDR10+ strip, live startup and scrub thumbnail speedups), keeping Cobalt's separate Match Frame Rate / Match Dynamic Range options and clean internal log wording.
 
 The LICENSE file and every third-party copyright notice in the sources are kept as they were.

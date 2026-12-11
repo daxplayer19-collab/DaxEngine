@@ -611,7 +611,7 @@ final class AudioOutput: @unchecked Sendable {
 
     private var prerollGeneration = 0  // guarded by lock
     private var prerollRate: Float?  // guarded by lock; non-nil while a preroll waits: the rate it starts at
-    private let prerollQueue = DispatchQueue(label: "daxengine.audio.preroll", qos: .userInteractive)
+    private let prerollQueue = DispatchQueue(label: "dax.audio.preroll", qos: .userInteractive)
 
     /// Whether a preroll holds the clock at rate 0 to start it later. A host must not read that
     /// standing clock as stalled (AE#549) and restart it.

@@ -17,7 +17,7 @@ import Foundation
 final class SlowServeSignal: @unchecked Sendable {
     private let lock = NSLock()
     private var completed = false
-    private let queue = DispatchQueue(label: "daxengine.slowserve.timer", qos: .userInitiated)
+    private let queue = DispatchQueue(label: "dax.slowserve.timer", qos: .userInitiated)
     private var timer: DispatchSourceTimer?
 
     init(thresholdSeconds: TimeInterval, onSlow: @escaping @Sendable () -> Void) {

@@ -27,7 +27,7 @@ struct HLSOriginRelayStalledConsumerTests {
 
         init?(megabytes: Int) async {
             guard let launched = await PythonOrigin.launch(
-                prefix: "daxengine-fast-body-origin", script: Self.serverPy(bytes: megabytes << 20))
+                prefix: "dax-fast-body-origin", script: Self.serverPy(bytes: megabytes << 20))
             else { return nil }
             process = launched.process
             port = launched.port

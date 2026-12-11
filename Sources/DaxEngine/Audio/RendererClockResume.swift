@@ -4,7 +4,7 @@ import Foundation
 ///
 /// Both renderer hosts resume their synchronizer only inside `if pausedByHost`. That is right for the
 /// pause they issued, and it leaves no door at all for a clock the SYSTEM stopped. Field log
-/// (the reference player 0.18.1, iPhone 17 Pro, iOS 27): an AirPlay route switch arrived as an audio session
+/// (DaxPlayer 0.18.1, iPhone 17 Pro, iOS 27): an AirPlay route switch arrived as an audio session
 /// interruption, the engine's auto-resume ran and said so (`autoResume=true`), and the clock stood at
 /// 10.81 s for the remaining two minutes of the session with 3.79 s of decoded video in hand and
 /// nothing consuming it.

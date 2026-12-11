@@ -18,7 +18,7 @@ enum FelResidualMeasure {
         return n
     }()
 
-    private static let queue = DispatchQueue(label: "daxengine.fel.measure", qos: .utility)
+    private static let queue = DispatchQueue(label: "dax.fel.measure", qos: .utility)
 
     /// True while a sample is queued or running. A sample retains its two source buffers and takes two
     /// pool buffers, so a sample that arrives while one is in flight is skipped rather than queued

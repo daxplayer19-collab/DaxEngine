@@ -71,7 +71,7 @@ struct HDR10PlusProbeIntegrationTests {
             throw CocoaError(.fileReadCorruptFile)
         }
         let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("daxengine-hdr10plus-\(name)-\(UUID().uuidString).mp4")
+            .appendingPathComponent("dax-hdr10plus-\(name)-\(UUID().uuidString).mp4")
         try data.write(to: url)
         return url
     }

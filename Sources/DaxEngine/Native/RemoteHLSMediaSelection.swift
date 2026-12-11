@@ -6,7 +6,7 @@ import AVFoundation
 /// nor fetch a single variant or segment; a non-live m3u8 handed to the loopback path used to die
 /// with a bare AVERROR_INVALIDDATA. Remote HLS is AVPlayer's native domain: `load()` reroutes the
 /// source onto the `nativeRemoteHLS` bypass instead, and the bypass surfaces the item's legible
-/// AVMediaSelectionGroup as `subtitleTracks` so hosts with their own picker (the reference player) see the
+/// AVMediaSelectionGroup as `subtitleTracks` so hosts with their own picker (DaxPlayer) see the
 /// external WebVTT renditions AVPlayer already renders.
 enum RemoteHLSMediaSelection {
 

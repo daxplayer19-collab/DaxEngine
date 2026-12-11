@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 TASK_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-TASK_TMP=$(mktemp -d "${TMPDIR:-/tmp}/daxengine-packet-disk-fifo.XXXXXX")
+TASK_TMP=$(mktemp -d "${TMPDIR:-/tmp}/dax-packet-disk-fifo.XXXXXX")
 trap 'rm -f "$TASK_TMP/check"; rmdir "$TASK_TMP"' EXIT
 # Pure Foundation host check; does not build or validate a macOS/iOS application target.
 xcrun swiftc -swift-version 6 \

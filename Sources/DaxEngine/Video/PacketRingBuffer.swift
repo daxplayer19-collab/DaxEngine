@@ -126,7 +126,7 @@ final class PacketRingBuffer: @unchecked Sendable {
     /// would hold hundreds at a 2 GiB budget.
     private var readHandles: [ChunkHandle] = []
     private static let readHandleCap = 4
-    /// Audit SEG-105: the ring's directory sits beside the segment cache's under `daxengine-segments/`
+    /// Audit SEG-105: the ring's directory sits beside the segment cache's under `dax-segments/`
     /// and must read as live to its stale sweep.
     private var markerFD: Int32 = -1
 

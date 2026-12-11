@@ -76,7 +76,7 @@ struct SessionCachePublicContractTests {
 struct SessionCacheLifecycleContractTests {
     private func makeRoot() throws -> URL {
         let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("daxengine-cache-contract-\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("dax-cache-contract-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         return root
     }
@@ -144,7 +144,7 @@ struct SessionCacheLifecycleContractTests {
     @Test("A failed session directory makes writes fail closed without false accounting")
     func writeFailureFailsClosed() throws {
         let rootFile = FileManager.default.temporaryDirectory
-            .appendingPathComponent("daxengine-cache-file-\(UUID().uuidString)")
+            .appendingPathComponent("dax-cache-file-\(UUID().uuidString)")
         try Data([1]).write(to: rootFile)
         defer { try? FileManager.default.removeItem(at: rootFile) }
         let cache = SegmentCache(baseDirectory: rootFile, sessionID: "impossible")

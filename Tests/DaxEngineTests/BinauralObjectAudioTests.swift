@@ -16,14 +16,16 @@ struct BinauralObjectAudioTests {
         let route = SoftwareAtmosRoute.binauralBed(.l714)
         #expect(!route.takesAtmosOutputActivator)
         #expect(!route.needsAtmosDecoder)
-        #expect(route.carriesShaping)
-        #expect(SoftwareAtmosRoute.pcm.carriesShaping)
-        #expect(!SoftwareAtmosRoute.pcmBed(.l714).carriesShaping)
+        #expect(route.carriesShaping(AudioShaping(binaural: true)))
+        #expect(SoftwareAtmosRoute.pcm.carriesShaping(AudioShaping(compressor: .night)))
+        #expect(!SoftwareAtmosRoute.pcmBed(.l714).carriesShaping(AudioShaping(maxChannels: 6, compressor: .night)))
+        #expect(SoftwareAtmosRoute.pcmBed(.l714).carriesShaping(AudioShaping(compressor: .night)))
+        #expect(!SoftwareAtmosRoute.compressedEAC3JOC.carriesShaping(AudioShaping(compressor: .night)))
         #expect(SoftwarePlaybackHost.audioDelivery(resolvedAudioIndex: 1, decoderOpened: true,
                                                    sourceCarriesAudio: true, route: route) == .bridged)
         #expect(DaxEngine.softwareAudioDecoderLabel(
             audioTracks: [TrackInfo(id: 1, name: "", codec: "truehd", language: nil, isDefault: true)],
-            activeIndex: 1, route: route) == "TRUEHD Atmos → binaural (7.1.4)")
+            activeIndex: 1, route: route) == "TRUEHD spatial → binaural (7.1.4)")
     }
 
     @Test("the stereo PCM description and codec parameters are plain stereo")

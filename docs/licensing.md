@@ -59,7 +59,7 @@ Earlier releases linked LibDTSX instead. The engine no longer does, because its 
 
 ## SMBClient
 
-[SMBClient](https://github.com/kishikawakatsumi/SMBClient) (MIT) reaches your app only if you link the `DaxEngineSMB` product. Linking `DaxEngine` alone pulls in none of its symbols. SwiftPM still lists the package in `Package.resolved`, because that file describes the resolved graph, not what the linker kept.
+[SMBClient](https://github.com/daxplayer19-collab/SMBClient) (MIT) reaches your app only if you link the `DaxEngineSMB` product. Linking `DaxEngine` alone pulls in none of its symbols. SwiftPM still lists the package in `Package.resolved`, because that file describes the resolved graph, not what the linker kept.
 
 ## Anime4K
 

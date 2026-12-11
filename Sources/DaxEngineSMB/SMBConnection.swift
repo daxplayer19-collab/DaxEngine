@@ -3,7 +3,7 @@ import SMBClient
 
 /// A read-only SMB2/3 byte source over one share + file path.
 ///
-/// The transport is [kishikawakatsumi/SMBClient](https://github.com/kishikawakatsumi/SMBClient):
+/// The transport is [kishikawakatsumi/SMBClient](https://github.com/daxplayer19-collab/SMBClient):
 /// a pure-Swift SMB2 client that speaks the wire protocol over `NWConnection`
 /// (Network.framework). This replaces the previous AMSMB2/libsmb2 backend, which
 /// failed with POSIX `EPERM` ("Operation not permitted") on the very first

@@ -54,7 +54,7 @@ private func scrubPreviewRun(url: URL, positions: [Double], warmSeconds: Double,
                                             $0.validRange.upperBound) } ?? "nil", ms))
     }
     if let keepDir {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("daxengine-segments")
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("dax-segments")
         let sessions = (try? FileManager.default.contentsOfDirectory(
             at: root, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
         let newest = sessions.max {

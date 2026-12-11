@@ -283,8 +283,8 @@ enum MatroskaSubtitleFixture {
         let info = element([0x15, 0x49, 0xA9, 0x66],
                            element([0x2A, 0xD7, 0xB1], uint(1_000_000)) +      // TimestampScale: 1 ms
                            element([0x44, 0x89], float64(Double(durationMs))) +
-                           element([0x4D, 0x80], string("daxengine-#151")) +
-                           element([0x57, 0x41], string("daxengine-#151")))
+                           element([0x4D, 0x80], string("dax-#151")) +
+                           element([0x57, 0x41], string("dax-#151")))
 
         var trackFields: [UInt8] = []
         trackFields += element([0xD7], uint(1))          // TrackNumber

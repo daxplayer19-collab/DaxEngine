@@ -504,7 +504,7 @@ struct HLSOriginRelayAddressingTests {
 
         init?(slices: Int = 8, pauseSeconds: Double = 0.05, declaresLength: Bool = true) async {
             guard let launched = await PythonOrigin.launch(
-                prefix: "daxengine-trickle-origin",
+                prefix: "dax-trickle-origin",
                 script: Self.serverPy(slices: slices, pauseSeconds: pauseSeconds,
                                       declaresLength: declaresLength))
             else { return nil }
@@ -577,7 +577,7 @@ struct HLSOriginRelayAddressingTests {
 
         init?(status: Int = 206) async {
             guard let launched = await PythonOrigin.launch(
-                prefix: "daxengine-range-origin", script: Self.serverPy(status: status))
+                prefix: "dax-range-origin", script: Self.serverPy(status: status))
             else { return nil }
             process = launched.process
             port = launched.port
@@ -640,7 +640,7 @@ struct HLSOriginRelayAddressingTests {
 
         init?() async {
             guard let launched = await PythonOrigin.launch(
-                prefix: "daxengine-hls-origin", script: Self.serverPy,
+                prefix: "dax-hls-origin", script: Self.serverPy,
                 files: ["cert.pem": SelfSignedTLSOrigin.certPEM, "key.pem": SelfSignedTLSOrigin.keyPEM])
             else { return nil }
             process = launched.process

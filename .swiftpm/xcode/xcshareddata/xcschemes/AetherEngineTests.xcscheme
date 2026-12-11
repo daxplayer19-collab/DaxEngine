@@ -14,9 +14,9 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "DaxEngine"
-               BuildableName = "DaxEngine"
-               BlueprintName = "DaxEngine"
+               BlueprintIdentifier = "AetherEngine"
+               BuildableName = "AetherEngine"
+               BlueprintName = "AetherEngine"
                ReferencedContainer = "container:">
             </BuildableReference>
          </BuildActionEntry>
@@ -32,9 +32,9 @@
             skipped = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "DaxEngineTests"
-               BuildableName = "DaxEngineTests"
-               BlueprintName = "DaxEngineTests"
+               BlueprintIdentifier = "AetherEngineTests"
+               BuildableName = "AetherEngineTests"
+               BlueprintName = "AetherEngineTests"
                ReferencedContainer = "container:">
             </BuildableReference>
          </TestableReference>

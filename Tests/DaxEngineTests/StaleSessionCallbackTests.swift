@@ -46,7 +46,7 @@ struct StaleSessionCallbackTests {
     func tearDownDropsTheRejection() async throws {
         let host = NativeAVPlayerHost()
         defer { host.tearDown() }
-        host.load(url: try #require(URL(string: "daxengine-unloadable://origin/master.m3u8")),
+        host.load(url: try #require(URL(string: "dax-unloadable://origin/master.m3u8")),
                   startPosition: nil, contract: .init())
         try await waitFor { host.pendingDisplayRejection != nil }
 

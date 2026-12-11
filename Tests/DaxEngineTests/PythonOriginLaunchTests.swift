@@ -16,7 +16,7 @@ struct PythonOriginLaunchTests {
     @Test("an origin that never announces a port is cancellable, not a hang")
     func neverReadyIsCancellable() async throws {
         let marker = FileManager.default.temporaryDirectory
-            .appendingPathComponent("daxengine-never-ready-\(UUID().uuidString)")
+            .appendingPathComponent("dax-never-ready-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: marker) }
         // Listens, so the pipe stays open, and says nothing on it. Writing the marker first is what
         // lets the test cancel while the read is genuinely parked rather than before it starts.
@@ -29,7 +29,7 @@ struct PythonOriginLaunchTests {
             time.sleep(600)
             """
 
-        let launch = Task { await PythonOrigin.launch(prefix: "daxengine-never-ready", script: script) }
+        let launch = Task { await PythonOrigin.launch(prefix: "dax-never-ready", script: script) }
         try await waitFor { FileManager.default.fileExists(atPath: marker.path) }
         launch.cancel()
         #expect(await launch.value == nil)
@@ -40,7 +40,7 @@ struct PythonOriginLaunchTests {
     @Test("an origin that dies before it listens fails the launch")
     func deadInterpreterFailsTheLaunch() async {
         let result = await PythonOrigin.launch(
-            prefix: "daxengine-dead-origin", script: "import sys\nsys.exit(3)\n")
+            prefix: "dax-dead-origin", script: "import sys\nsys.exit(3)\n")
         #expect(result == nil)
     }
 
@@ -55,7 +55,7 @@ struct PythonOriginLaunchTests {
             import time
             time.sleep(600)
             """
-        let launched = try #require(await PythonOrigin.launch(prefix: "daxengine-ready-origin", script: script))
+        let launched = try #require(await PythonOrigin.launch(prefix: "dax-ready-origin", script: script))
         defer {
             launched.process.terminate()
             try? FileManager.default.removeItem(at: launched.workDir)

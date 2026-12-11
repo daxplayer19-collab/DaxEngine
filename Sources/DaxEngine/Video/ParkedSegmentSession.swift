@@ -5,7 +5,7 @@ import Foundation
 /// `LoadOptions.retainsSessionCacheAfterStop`, kept on disk for the next `load()` of the same source.
 ///
 /// One per process at most (`ParkedSegmentSessionStore`). It lives in its own directory beside the
-/// sessions' (`daxengine-segments/<uuid>`) and holds that directory's live marker, so a sibling's stale
+/// sessions' (`dax-segments/<uuid>`) and holds that directory's live marker, so a sibling's stale
 /// sweep leaves it alone while the process runs and takes it an hour after a crash or a kill.
 ///
 /// The bytes alone do not describe the segments. Where AVPlayer places each one depends on the epoch

@@ -1,3 +1,6 @@
+> **Modified copy.** DaxEngine is a modified copy of [AetherEngine](https://github.com/superuser404notfound/AetherEngine) 7.82.0 by Vincent Herbst, kept for Cobalt.
+> See [NOTICE.md](NOTICE.md) for what changed. License unchanged: see [LICENSE](LICENSE).
+
 <h1 align="center">DaxEngine</h1>
 
 <p align="center">
@@ -6,9 +9,17 @@
   Video, live TV with DVR timeshift, or a lean audio-only path with system Now-Playing. You ship the UI.
 </p>
 
-> **Modified copy.** DaxEngine is a frozen, modified copy of AetherEngine 7.75.0 by Vincent Herbst, kept for Dax Connect. See [NOTICE.md](NOTICE.md).
-> Changed on 2026-11-26: the package, modules, public types, command-line tool, file names and docs were renamed to DaxEngine, and its libraries are pinned to our own frozen copies. Playback code is unchanged.
-> The license is unchanged: [LGPL-3.0 with an App Store exception](LICENSE).
+<p align="center">
+  <a href="https://github.com/daxplayer19-collab/DaxEngine/releases/latest"><img src="https://img.shields.io/github/v/release/daxplayer19-collab/DaxEngine?label=release&color=blue"></a>
+  <a href="https://github.com/daxplayer19-collab/DaxEngine/actions/workflows/ci.yml"><img src="https://github.com/daxplayer19-collab/DaxEngine/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="https://swiftpackageindex.com/daxplayer19-collab/DaxEngine"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fswiftpackageindex.com%2Fapi%2Fpackages%2Fsuperuser404notfound%2FDaxEngine%2Fbadge%3Ftype%3Dswift-versions"></a>
+  <a href="https://swiftpackageindex.com/daxplayer19-collab/DaxEngine"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fswiftpackageindex.com%2Fapi%2Fpackages%2Fsuperuser404notfound%2FDaxEngine%2Fbadge%3Ftype%3Dplatforms"></a>
+  <img src="https://img.shields.io/badge/Swift-6.4%2B-F05138?logo=swift&logoColor=white">
+  <img src="https://img.shields.io/badge/license-LGPL--3.0%20%2B%20App%20Store%20Exception-lightgrey">
+  <a href="https://daxengine.superuser404.de"><img src="https://img.shields.io/badge/docs-daxengine.superuser404.de-4a6eff"></a>
+  <a href="https://discord.gg/P7NvpzNqnG"><img src="https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white"></a>
+  <a href="https://ko-fi.com/superuser404"><img src="https://img.shields.io/badge/Ko--fi-Support-FF5E5B?logo=kofi&logoColor=white"></a>
+</p>
 
 ---
 
@@ -27,7 +38,7 @@ DaxEngine is a video and audio player engine for iOS, tvOS, macOS and visionOS. 
 - **Dolby Atmos:** E-AC-3 Atmos is passed through untouched, to HDMI receivers and to AirPods with spatial audio.
 - **Lossless height channels from TrueHD and DTS:X** (the overhead speakers of a Blu-ray Atmos or DTS:X mix), as an optional component.
 - **Audio shaping:** dialogue lift, night mode and a loudness target for quiet films, all opt-in.
-- **Upscaling:** low-resolution SDR video scaled up to the display, with a line-art scaler for animation, and Lanczos-3 for 1080p, opt-in.
+- **Upscaling:** low-resolution SDR video scaled up to the display, with a line-art scaler for animation, and Lanczos-3 (or libplacebo's EWA Lanczos) for 1080p, opt-in.
 - **Tone mapping:** HDR10 titles brighter than the display mapped down to its peak by the engine instead of the TV, opt-in.
 - **Subtitles of every kind:** text, ASS, PGS, DVB, DVD, teletext, closed captions, external files, and subtitles that survive Picture in Picture and AirPlay.
 - **Live TV:** the engine reads live HLS itself, with DVR timeshift (pause and rewind live TV), recording over the same connection, and recovery when a channel breaks.
@@ -39,7 +50,7 @@ DaxEngine is a video and audio player engine for iOS, tvOS, macOS and visionOS. 
 Add the package:
 
 ```swift
-.package(url: "https://github.com/daxplayer19-collab/DaxEngine", from: "7.75.0")
+.package(url: "https://github.com/daxplayer19-collab/DaxEngine", from: "7.82.0")
 ```
 
 Play a video:
@@ -72,6 +83,8 @@ Read the state from the published properties (`engine.$state`, `engine.clock.$cu
 
 ## Documentation
 
+Also available as a searchable site: **[daxengine.superuser404.de](https://daxengine.superuser404.de)**.
+
 | Document | What is in it |
 | --- | --- |
 | [Installation](docs/installation.md) | Adding the package, requirements, optional components, FFmpeg next to other players, versioning |
@@ -92,7 +105,7 @@ Read the state from the published properties (`engine.$state`, `engine.clock.$cu
 
 ## Requirements
 
-iOS 18, tvOS 18, macOS 15 and visionOS 1, built with Xcode 27 (Swift 6.4). Toolchains, CI and older OS versions: [Installation › Requirements](docs/installation.md#requirements).
+iOS 17.4, tvOS 17.4, macOS 14.4 and visionOS 1, built with Xcode 27 (Swift 6.4). Toolchains, CI and older OS versions: [Installation › Requirements](docs/installation.md#requirements).
 
 ## Optional components
 
@@ -116,6 +129,44 @@ DaxEngine follows [Semantic Versioning](https://semver.org). Every `public` decl
 
 [LGPL-3.0 with an App Store exception](LICENSE): you can ship the engine in App Store apps, and changes to the engine itself stay LGPL. FFmpeg and the other dependencies keep their own licences. What you need to do: [Licensing](docs/licensing.md).
 
-## Credits
+## Used by
 
-DaxEngine is based on AetherEngine by Vincent Herbst. Original copyright and license: [LICENSE](LICENSE). What changed in this copy: [NOTICE.md](NOTICE.md).
+<!-- used-by:start -->
+- [Sodalite](https://github.com/superuser404notfound/Sodalite): native Jellyfin client for Apple TV, iPhone, iPad and Mac.
+- [DaxPlayer](https://github.com/superuser404notfound/DaxPlayer): native media player for Mac, iPhone and iPad.
+- [NowSeen](https://discord.com/invite/7AFh3Hy8p4): IPTV / Manifest app for tvOS.
+- [KSKPix](https://ksktech.dev/kskpix): KSKPix is a premium IPTV player for Live TV, Movies & Series.
+- [Syravo](https://syravo.app): Xtream Codes, Jellyfin and radio client for iPhone, iPad and Apple TV.
+- [KIPTV](https://kiptv.app): Premium, cross-platform IPTV Player.
+- [Silo](https://github.com/Silo-Server/silo-apple): native iOS, tvOS and macOS client for the Silo self-hosted media server.
+- [File Box](https://apps.apple.com/app/id6765818194): File Box is a simple and practical local file manager on iPhone and iPad.
+- [Moonfin](https://github.com/Moonfin-Client/Moonfin-Core): A multi-platform third party Jellyfin client.
+- [Snappier IPTV](https://apps.apple.com/gb/app/snappier-iptv/id1579702567): IPTV App for iOS/iPadOS and tvOS.
+- [stashy](https://stashy.shelf.am/): iOS/tvOS native player for stash.
+- [Gflix](https://gflixhub.app/): A flawless media app for your media.
+- [Melon Video](https://apps.apple.com/ca/app/melon-video/id6811750997): Video Player for Vision Pro.
+- [WUW IPTV Player](https://apps.apple.com/tr/app/wuw-iptv-player-smart-m3u-tv/id6759220800): Watch U Want (WUW), an IPTV player for iPhone, iPad, Mac, Apple TV and Apple Vision Pro.
+- [GiVo Stream](https://givostreamapp.com): media player for iPhone, iPad and Apple TV with bring-your-own playlists, live timeshift, DVR and VOD.
+- [LillyPlayer](https://lillyplayer.com): The all-in-one IPTV and media player for Apple TV, iPhone and iPad (live TV, EPG, replay, Jellyfin, Plex, SMB...).
+- [Plozz](https://plozz.app): Free forever open source native app for iPhone, iPad, and Apple TV. Supports Jellyfin, Plex, Emby, Silo, IPTV, SMB, WebDAV and more.
+- [Crivid IPTV Player](https://apps.apple.com/app/id6783083716): IPTV player for M3U and Xtream on Apple TV.
+- [HipTV](https://hiptv.app): A cross-platform, synchronized IPTV player.
+- [ZeoPlayer](https://apps.apple.com/app/id6792761598): Modern media player for iPhone, iPad, Mac, Apple TV and Apple Vision Pro with HDR, Dolby Vision, spatial audio and SMB support.
+- [Theamo](https://theamo.app): IPTV player and TV guide for iPhone, iPad and Apple TV.
+- [Lume](https://github.com/bilipp/Lume/): SwiftUI native open source IPTV and media player for iOS, tvOS and macOS.
+- [Prowlogue](https://prowlogue.app/): Native Apple TV client for the Jellyfin media server.
+- [BoraMin](https://github.com/jonpurdy/boramin): A native, minimal, iCloud-syncing SMB and HTTP(S) video player for tvOS, iPhone, and Mac.
+- [Arcfin](https://git.psmattas.com/ArcFin/ArcFin): A premium native Jellyfin media client for the Apple ecosystem.
+- [Dionysus Player](https://github.com/imbenjamin/dionysus-player): Slick Jellyfin client with offline download playback for iOS and optimised playback on tvOS.
+- [vioKoni](https://viokoni.com): player for your own Xtream Codes and M3U subscriptions on Apple TV, iPhone and iPad.
+<!-- used-by:end -->
+
+Shipping something on DaxEngine? [Submit it](https://github.com/daxplayer19-collab/DaxEngine/issues/new?template=used-by-submission.yml) to get listed here and on [daxengine.superuser404.de](https://daxengine.superuser404.de).
+
+## Support
+
+If the engine is useful to you, you can support its development on [Ko-fi](https://ko-fi.com/superuser404). Questions and chat: [Discord](https://discord.gg/P7NvpzNqnG).
+
+## Built with
+
+DaxEngine is vibe-coded, designed and shipped by [Vincent Herbst](https://github.com/superuser404notfound) in close pair-programming with **Claude** (Anthropic). Nearly every commit carries a `Co-Authored-By: Claude` trailer.

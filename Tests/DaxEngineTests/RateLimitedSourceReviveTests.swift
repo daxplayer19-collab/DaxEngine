@@ -107,14 +107,14 @@ struct RateLimitedSourceReviveTests {
         #expect(HLSVideoEngine.rateLimitReviveDelay(attempt: 0) == 3, "a nonsense attempt index still waits")
     }
 
-    /// AE#1084: the VOD TS ingest's session URL is `daxengine-custom://source`, which no refusal is ever
+    /// AE#1084: the VOD TS ingest's session URL is `dax-custom://source`, which no refusal is ever
     /// booked under. The verdict reads the ingest's playlist origin instead, so a 509 there takes the
     /// metered ladder rather than the two immediate attempts of the ordinary gate.
     @Test("the ingest's refusal reaches the revive verdict through its playlist origin")
     func ingestRefusalIsReadFromThePlaylistOrigin() {
         OriginRequestBudget.shared.noteRefusal(for: meteredURL, status: 509)
 
-        let engine = HLSVideoEngine(url: URL(string: "daxengine-custom://source")!,
+        let engine = HLSVideoEngine(url: URL(string: "dax-custom://source")!,
                                     dvModeAvailable: false, sourceReopenableByURL: false,
                                     refusalBooksURL: meteredURL)
         engine.rateLimitReviveGate = RefusingSourceReviveBudget(budgetSeconds: 0)

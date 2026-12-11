@@ -31,7 +31,7 @@ struct Issue597MediaServicesResetTests {
             backend: .software, nativeHostSurvives: true, mediaServicesWereReset: true))
     }
 
-    private static let missingSource = URL(fileURLWithPath: "/nonexistent/daxengine-597-reset.m4a")
+    private static let missingSource = URL(fileURLWithPath: "/nonexistent/dax-597-reset.m4a")
 
     /// Audit CORE-4: the audio-only host is kept across every teardown so its Now Playing session
     /// persists between tracks, and the reset only ever dropped the video host. Music after a reset
