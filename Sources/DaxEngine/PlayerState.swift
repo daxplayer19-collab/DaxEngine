@@ -454,13 +454,24 @@ public enum DolbyVisionHandling: String, Sendable, Equatable, CaseIterable {
     /// second open and no mode switch, and the `[DaxEngine] dolbyVisionHandling=` log line says
     /// which way it went.
     case baseLayerOnlyForProfile7
+    /// `.baseLayerOnly` only when the source also carries ST 2094-40 (HDR10+) dynamic metadata and
+    /// `LoadOptions.hdr10PlusHandling` keeps it; `.automatic` for single-format ST 2094-10 streams
+    /// and any stream without a presentable HDR10 base layer.
+    case baseLayerOnlyWhenHDR10Plus
 
-    /// The handling a source of Dolby Vision profile `dvProfile` gets: `.automatic` or `.baseLayerOnly`,
-    /// never `.baseLayerOnlyForProfile7`. Every route decision reads this, not the option itself.
-    public func resolved(forDolbyVisionProfile dvProfile: Int?) -> DolbyVisionHandling {
+    /// The handling a source of profile `dvProfile` gets: `.automatic` or `.baseLayerOnly`,
+    /// never `.baseLayerOnlyForProfile7` or `.baseLayerOnlyWhenHDR10Plus`. Every route decision
+    /// reads this, not the option itself.
+    public func resolved(
+        forDolbyVisionProfile dvProfile: Int?,
+        carriesHDR10Plus: Bool = false,
+        hdr10PlusHandling: HDR10PlusHandling = .keep
+    ) -> DolbyVisionHandling {
         switch self {
         case .automatic, .baseLayerOnly: return self
         case .baseLayerOnlyForProfile7: return dvProfile == 7 ? .baseLayerOnly : .automatic
+        case .baseLayerOnlyWhenHDR10Plus:
+            return (carriesHDR10Plus && hdr10PlusHandling == .keep) ? .baseLayerOnly : .automatic
         }
     }
 }

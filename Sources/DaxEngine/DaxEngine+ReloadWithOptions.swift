@@ -103,7 +103,9 @@ extension DaxEngine {
             // the base layer on and moves to software in one step is honoured, one that keeps the
             // Dolby Vision on a Profile 5 record is refused as before.
             presentsDolbyVisionBaseLayer: proposed.dolbyVisionHandling.resolved(
-                forDolbyVisionProfile: routedDVProfile) == .baseLayerOnly
+                forDolbyVisionProfile: routedDVProfile,
+                carriesHDR10Plus: sourceCarriesHDR10PlusMetadata,
+                hdr10PlusHandling: proposed.hdr10PlusHandling) == .baseLayerOnly
                 && sourceDolbyVisionBaseLayerPresentable,
             isLive: loadedOptions.isLive,
             hasCompanionAudioReader: (customReader as? LiveIngestSourceInfo)?.companionAudioReader != nil
@@ -124,7 +126,8 @@ extension DaxEngine {
             isCustomSource: isCustomSource,
             current: loadedOptions,
             proposed: proposed,
-            dvProfile: routedDVProfile
+            dvProfile: routedDVProfile,
+            carriesHDR10Plus: sourceCarriesHDR10PlusMetadata
         ) {
             EngineLog.emit(
                 "[DaxEngine] DV P7 dual-layer: preferDualLayerDolbyVision / dualLayerRoute / dolbyVisionHandling correction refused, "
@@ -251,7 +254,8 @@ extension DaxEngine {
         // on an 8.1) would rebuild into the route the session is on. Install it and keep the session.
         if !resumesTornDownSession, sessionOwned.isEmpty, loadDecided.isEmpty,
            SessionOptionCorrection.handlingChangeKeepsRoute(
-               applied: applied, current: loadedOptions, proposed: proposed, routedProfile: routedDVProfile) {
+               applied: applied, current: loadedOptions, proposed: proposed,
+               routedProfile: routedDVProfile, carriesHDR10Plus: sourceCarriesHDR10PlusMetadata) {
             setLoadedDolbyVisionHandling(proposed.dolbyVisionHandling)
             EngineLog.emit(
                 "[DaxEngine] #460: correction complete without a rebuild, dolbyVisionHandling="
@@ -526,11 +530,18 @@ enum SessionOptionCorrection {
     /// to the same handling for the profile the session routes as. The rebuild would land on the route
     /// the session already plays, so the correction is installed without one.
     static func handlingChangeKeepsRoute(
-        applied: [String], current: LoadOptions, proposed: LoadOptions, routedProfile: Int?
+        applied: [String], current: LoadOptions, proposed: LoadOptions, routedProfile: Int?,
+        carriesHDR10Plus: Bool = false
     ) -> Bool {
         applied == ["dolbyVisionHandling"]
-            && current.dolbyVisionHandling.resolved(forDolbyVisionProfile: routedProfile)
-                == proposed.dolbyVisionHandling.resolved(forDolbyVisionProfile: routedProfile)
+            && current.dolbyVisionHandling.resolved(
+                forDolbyVisionProfile: routedProfile,
+                carriesHDR10Plus: carriesHDR10Plus,
+                hdr10PlusHandling: current.hdr10PlusHandling)
+                == proposed.dolbyVisionHandling.resolved(
+                    forDolbyVisionProfile: routedProfile,
+                    carriesHDR10Plus: carriesHDR10Plus,
+                    hdr10PlusHandling: proposed.hdr10PlusHandling)
     }
 
     /// Why a `preferDualLayerDolbyVision` or `dolbyVisionHandling` correction cannot be honoured, or nil
@@ -550,14 +561,19 @@ enum SessionOptionCorrection {
         isCustomSource: Bool,
         current: LoadOptions,
         proposed: LoadOptions,
-        dvProfile: Int?
+        dvProfile: Int?,
+        carriesHDR10Plus: Bool = false
     ) -> SessionReloadRefusal? {
         guard DualLayerRouteDecision.isBuiltIn, isCustomSource, dvProfile == 7 else { return nil }
         let preferenceChanged = proposed.preferDualLayerDolbyVision != current.preferDualLayerDolbyVision
         // AE#1157: compared as this Profile 7 source resolves them, so `.baseLayerOnly` and
         // `.baseLayerOnlyForProfile7` are the same route here.
-        let handlingMovesRoute = proposed.dolbyVisionHandling.resolved(forDolbyVisionProfile: 7)
-            != current.dolbyVisionHandling.resolved(forDolbyVisionProfile: 7)
+        let handlingMovesRoute = proposed.dolbyVisionHandling.resolved(
+            forDolbyVisionProfile: 7, carriesHDR10Plus: carriesHDR10Plus,
+            hdr10PlusHandling: proposed.hdr10PlusHandling)
+            != current.dolbyVisionHandling.resolved(
+                forDolbyVisionProfile: 7, carriesHDR10Plus: carriesHDR10Plus,
+                hdr10PlusHandling: current.hdr10PlusHandling)
             && proposed.preferDualLayerDolbyVision
         let routeMoves = proposed.dualLayerRoute != current.dualLayerRoute && proposed.preferDualLayerDolbyVision
         guard preferenceChanged || handlingMovesRoute || routeMoves else { return nil }

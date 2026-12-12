@@ -52,6 +52,64 @@ enum ForcedDolbyVisionHDR10Plus {
         preferHDR10Plus && sourceCarriesHDR10Plus && hdr10PlusHandling == .keep
     }
 
+    /// Whether `load` should inspect the head of the stream for ST 2094-40 (HDR10+) before resolving
+    /// `DolbyVisionHandling.baseLayerOnlyWhenHDR10Plus`. Only dual-metadata streams with a PQ base
+    /// layer need the peek; single-format HDR10, HLG, SDR, and base-less streams skip it.
+    static func scansHeadForHDR10PlusPriority(
+        dolbyVisionHandling: DolbyVisionHandling,
+        hdr10PlusHandling: HDR10PlusHandling,
+        detectedFormat: VideoFormat,
+        baseLayerPresentable: Bool,
+        dvBLCompatID: Int?,
+        baseTransfer: AVColorTransferCharacteristic,
+        isLive: Bool
+    ) -> Bool {
+        guard dolbyVisionHandling == .baseLayerOnlyWhenHDR10Plus,
+              hdr10PlusHandling == .keep,
+              detectedFormat == .dolbyVision,
+              baseLayerPresentable,
+              !isLive else { return false }
+        // ST 2094-40 rides an HDR10 (PQ) base layer, never HLG (8.4/10.4) or SDR (8.2/10.2).
+        if baseTransfer == AVCOL_TRC_ARIB_STD_B67 { return false }
+        if dvBLCompatID == 2 || dvBLCompatID == 4 { return false }
+        return true
+    }
+
+    /// Non-destructive bounded peek over the head of `streamIndex`, true once one packet carries
+    /// validated ST 2094-40 metadata. Uses `Demuxer.peekPackets` so playback receives the same packets
+    /// next without requiring a seek/rewind.
+    static func peekHeadCarriesHDR10Plus(
+        demuxer: Demuxer, streamIndex: Int32, packetBudget: Int = headPacketBudget
+    ) -> Bool {
+        guard let stream = demuxer.stream(at: streamIndex), let codecpar = stream.pointee.codecpar else {
+            return false
+        }
+        demuxer.beginInputByteBudget(Int64(DolbyVisionRecordAudit.walkByteBudget))
+        defer { demuxer.endInputByteBudget() }
+
+        var walked = 0
+        var packetsRead = 0
+        var bytesRead = 0
+        var found = false
+        let maxTotalPackets = max(packetBudget * 8, packetBudget)
+        try? demuxer.peekPackets(maxPackets: maxTotalPackets) { packet in
+            packetsRead += 1
+            bytesRead += Int(max(packet.pointee.size, 0))
+            if DolbyVisionRecordAudit.walkExhausted(
+                packetsRead: packetsRead, bytesRead: bytesRead, packetBudget: packetBudget) {
+                return true
+            }
+            guard packet.pointee.stream_index == streamIndex else { return false }
+            walked += 1
+            if HDR10PlusMetadataScan.packetCarriesHDR10Plus(packet, codecParameters: codecpar) {
+                found = true
+                return true
+            }
+            return walked >= packetBudget
+        }
+        return found
+    }
+
     /// Bounded walk over the head of `streamIndex`, true once one packet carries validated ST 2094-40.
     ///
     /// No AVDISCARD on the other streams: the session reuses this demuxer and would inherit it. The

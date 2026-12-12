@@ -428,10 +428,14 @@ enum VideoRoutingPolicy {
         option: DolbyVisionHandling,
         routedProfile: Int?,
         blCompatID: Int?,
-        presentsBaseLayer: Bool
+        presentsBaseLayer: Bool,
+        carriesHDR10Plus: Bool = false,
+        hdr10PlusHandling: HDR10PlusHandling = .keep
     ) -> String? {
         let source = routedProfile.map { "DV Profile \($0)" } ?? "DV source without a profile record"
-        switch option.resolved(forDolbyVisionProfile: routedProfile) {
+        switch option.resolved(forDolbyVisionProfile: routedProfile,
+                               carriesHDR10Plus: carriesHDR10Plus,
+                               hdr10PlusHandling: hdr10PlusHandling) {
         case .baseLayerOnly:
             let resolution = option == .baseLayerOnly ? "" : " resolved to baseLayerOnly"
             if presentsBaseLayer {
@@ -445,7 +449,7 @@ enum VideoRoutingPolicy {
                 ? "(IPT-PQ-c2, VUI unspecified)" : "(not an HEVC / AV1 YCbCr HDR base)"
             return "[DaxEngine] dolbyVisionHandling=\(option.rawValue)\(resolution) ignored: \(source) "
                 + "compat=\(blCompatID ?? 0) has no base layer to present \(reason); keeping the DV route"
-        case .automatic, .baseLayerOnlyForProfile7:
+        case .automatic, .baseLayerOnlyForProfile7, .baseLayerOnlyWhenHDR10Plus:
             guard option != .automatic else { return nil }
             return "[DaxEngine] dolbyVisionHandling=\(option.rawValue) resolved to automatic: \(source) "
                 + "keeps its DV route"

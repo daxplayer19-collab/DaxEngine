@@ -794,7 +794,10 @@ public final class DaxEngine: ObservableObject {
     /// Profile 5 record its own RPU corrected to 7 (AE#532), which `sourceDVProfile` does not show.
     /// Every rebuild hands this to the routes.
     public var sessionDolbyVisionHandling: DolbyVisionHandling {
-        loadedOptions.dolbyVisionHandling.resolved(forDolbyVisionProfile: routedDVProfile)
+        loadedOptions.dolbyVisionHandling.resolved(
+            forDolbyVisionProfile: routedDVProfile,
+            carriesHDR10Plus: sourceCarriesHDR10PlusMetadata,
+            hdr10PlusHandling: loadedOptions.hdr10PlusHandling)
     }
     /// The Dolby Vision profile the loaded session routes as: the record's, or the one its own RPU
     /// corrected it to (AE#532).
@@ -6008,6 +6011,7 @@ public final class DaxEngine: ObservableObject {
         )
         var probeOpened = false
         var probeFailure: Error?
+        var detectedHDR10Plus = false
         do {
             try await probeTask.value
             probeOpened = true
@@ -6056,10 +6060,30 @@ public final class DaxEngine: ObservableObject {
                               + "; the record stands"),
                         category: .engine)
                 }
+                detectedBaseTransfer = stream.pointee.codecpar.pointee.color_trc
+                // When prioritizing ST 2094-40 (HDR10+) on dual-metadata streams, peek the head
+                // packets without consuming them so single-format ST 2094-10 streams keep their
+                // full route while dual-metadata streams cleanly present the ST 2094-40 base layer.
+                if ForcedDolbyVisionHDR10Plus.scansHeadForHDR10PlusPriority(
+                    dolbyVisionHandling: options.dolbyVisionHandling,
+                    hdr10PlusHandling: options.hdr10PlusHandling,
+                    detectedFormat: detectedFormat,
+                    baseLayerPresentable: detectedDVBaseLayerPresentable,
+                    dvBLCompatID: detectedDVBLCompatIDNum,
+                    baseTransfer: detectedBaseTransfer,
+                    isLive: options.isLive
+                ) {
+                    let vIdx = videoIdx
+                    detectedHDR10Plus = await BlockingWork.detached(priority: .userInitiated) { [probe] in
+                        ForcedDolbyVisionHDR10Plus.peekHeadCarriesHDR10Plus(demuxer: probe, streamIndex: vIdx)
+                    }.value
+                }
                 // AE#1157: resolved against the profile the session routes as, so a Profile 5 record the
                 // RPU corrected to 7 counts as 7. Every route decision below reads `sessionDVHandling`.
                 sessionDVHandling = options.dolbyVisionHandling.resolved(
-                    forDolbyVisionProfile: correctedDVProfile ?? detectedDVProfileNum)
+                    forDolbyVisionProfile: correctedDVProfile ?? detectedDVProfileNum,
+                    carriesHDR10Plus: detectedHDR10Plus,
+                    hdr10PlusHandling: options.hdr10PlusHandling)
                 presentsDolbyVisionBaseLayer = sessionDVHandling == .baseLayerOnly
                     && detectedDVBaseLayerPresentable
                 if detectedFormat == .dolbyVision,
@@ -6067,10 +6091,11 @@ public final class DaxEngine: ObservableObject {
                        option: options.dolbyVisionHandling,
                        routedProfile: correctedDVProfile ?? detectedDVProfileNum,
                        blCompatID: detectedDVBLCompatIDNum,
-                       presentsBaseLayer: presentsDolbyVisionBaseLayer) {
+                       presentsBaseLayer: presentsDolbyVisionBaseLayer,
+                       carriesHDR10Plus: detectedHDR10Plus,
+                       hdr10PlusHandling: options.hdr10PlusHandling) {
                     EngineLog.emit(line, category: .engine)
                 }
-                detectedBaseTransfer = stream.pointee.codecpar.pointee.color_trc
                 // One rule with the rebuild's clamp, so the two cannot drift.
                 effectiveFormat = Self.rebuildClampedVideoFormat(
                     sourceFormat: detectedFormat,
@@ -6292,6 +6317,7 @@ public final class DaxEngine: ObservableObject {
         sourceDVBLCompatID = detectedDVBLCompatIDNum
         sourceDolbyVisionBaseLayerPresentable = detectedDVBaseLayerPresentable
         // Before `sourceDVProfile`: its sinks may read `sessionDolbyVisionHandling`, which needs both.
+        if detectedHDR10Plus { sourceCarriesHDR10PlusMetadata = true }
         sourceDolbyVisionRPUProfile = detectedDVRPUProfile
         sourceVideoFormat = detectedFormat
         sessionClampedVideoFormat = effectiveFormat
@@ -6688,18 +6714,7 @@ public final class DaxEngine: ObservableObject {
                     category: .session)
             }
             #if os(iOS) || os(macOS)
-            // The iPhone built-in display has no HDMI Match-Content handshake; it renders HDR/DV natively
-            // whenever the system reports it eligible. effectiveFormat is already clamped to displayCapabilities
-            // (the same signal that drives the served DV/HDR stream), so publish it directly. Gating on
-            // panelHDRAfterHandshake (false on iOS, kept for media-playlist routing) wrongly relabelled every
-            // HDR/DV title as SDR in Stats for Nerds.
-            //
-            // AE#493: macOS belongs on this branch for the same reason and was on the tvOS one. It composites
-            // EDR per window with no display mode switch, so there is no handshake to read and
-            // `currentPanelIsHDR()` is a hard `false` off tvOS, which labelled every HDR title on an XDR
-            // display SDR. `panelIsInHDRMode` is not the fix there: the panel-mode question is the tvOS
-            // question, and asking it of a window is the wrong question.
-            videoFormat = effectiveFormat
+            videoFormat = sourceCarriesHDR10PlusMetadata ? Self.hdr10PlusUpgradedFormat(effectiveFormat) : effectiveFormat
             #else
             videoFormat = Self.presentedVideoFormat(
                 effectiveFormat: effectiveFormat,
