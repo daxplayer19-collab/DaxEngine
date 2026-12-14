@@ -14,7 +14,7 @@ How to add DaxEngine to an app, what it needs, and how to turn on the optional c
 Swift Package Manager:
 
 ```swift
-.package(url: "https://github.com/daxplayer19-collab/DaxEngine", from: "7.82.0")
+.package(url: "https://github.com/superuser404notfound/DaxEngine", from: "7.83.0")
 ```
 
 Then link the `DaxEngine` product. Add `DaxEngineSMB` too if you want to play from SMB shares ([guide.md › SMB shares](guide.md#smb-shares)).
@@ -67,7 +67,7 @@ Five components are only compiled when a host asks for them. Each sits behind a 
 
 | Trait | Compiles and links | Without it |
 | --- | --- | --- |
-| `TrueHDObjectAudio` | [LibTrueHD](https://github.com/daxplayer19-collab/LibTrueHD) and the bed regression | TrueHD Atmos keeps the channel bridge whatever `objectAudioRendering` asks |
+| `TrueHDObjectAudio` | [LibTrueHD](https://github.com/superuser404notfound/LibTrueHD) and the bed regression | TrueHD Atmos keeps the channel bridge whatever `objectAudioRendering` asks |
 | `DTSXObjectAudio` | the DTS:X decoder (FFmpeg's `dca` with FFmpegBuild's height patch, no extra library) and the bed regression that builds the layout from its 7.1 bed | DTS:X keeps the channel bridge whatever `objectAudioRendering` asks |
 | `DualLayerDolbyVision` | the Profile 7 FEL dual-layer composer (`DualLayerVideoDecoder`, its Metal composer and the per-frame display metadata); not recommended for distributed apps, see below | a Profile 7 source keeps the native route whatever `preferDualLayerDolbyVision` asks |
 | `DolbyVisionStillReshaping` | the reshaping that turns a Dolby Vision Profile 5 / AV1 Profile 10.0 frame into a still | such a source has no scrub stills or I-frame stills (`supportsCacheBackedStills` is false), and a held picture comes through the compositor instead of a reshaped still; playback is unaffected |
@@ -80,7 +80,7 @@ In the table, the channel bridge is the default audio handling (decode, then re-
 - `TrueHD Atmos rendering requested but not built in (TrueHDObjectAudio trait off)`
 - `DV P7 dual-layer route: not taken (built without the DualLayerDolbyVision trait)`
 
-One part of `DTSXObjectAudio` does not depend on the trait. The height decoder is FFmpegBuild's patch to libavcodec, which every build links. With the trait off the engine never turns it on, but the code still ships. To leave it out of the binary too, build FFmpegBuild with `--without-dtsx-heights` and point SwiftPM at that build ([FFmpegBuild README](https://github.com/daxplayer19-collab/FFmpegBuild#building-without-the-dtsx-height-patch)). With the trait on against such a build, the session log says `no x_heights option` and DTS:X keeps the channel bridge.
+One part of `DTSXObjectAudio` does not depend on the trait. The height decoder is FFmpegBuild's patch to libavcodec, which every build links. With the trait off the engine never turns it on, but the code still ships. To leave it out of the binary too, build FFmpegBuild with `--without-dtsx-heights` and point SwiftPM at that build ([FFmpegBuild README](https://github.com/superuser404notfound/FFmpegBuild#building-without-the-dtsx-height-patch)). With the trait on against such a build, the session log says `no x_heights option` and DTS:X keeps the channel bridge.
 
 To hide a setting your build cannot honour, ask `DaxEngine.OptionalComponent`, for example `DaxEngine.OptionalComponent.dualLayerDolbyVision.isBuiltIn`.
 
@@ -105,7 +105,7 @@ How each works and how close the fold gets to the composed picture: [Dolby Visio
 List the traits on the package dependency:
 
 ```swift
-.package(url: "https://github.com/daxplayer19-collab/DaxEngine", from: "7.82.0",
+.package(url: "https://github.com/superuser404notfound/DaxEngine", from: "7.83.0",
          traits: ["TrueHDObjectAudio", "DTSXObjectAudio", "DolbyVisionFelCurves", "DolbyVisionStillReshaping"])
 ```
 
@@ -208,4 +208,4 @@ DaxEngine uses [Semantic Versioning](https://semver.org). The public API (every 
 | Minor | Adds public API or codec / format support |
 | Patch | Fixes bugs, no public API change |
 
-Teams that want to opt into minor versions explicitly pin `.upToNextMinor(from: "7.82.0")`.
+Teams that want to opt into minor versions explicitly pin `.upToNextMinor(from: "7.83.0")`.

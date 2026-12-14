@@ -14,7 +14,7 @@ import DaxLibavcodec
 import DaxLibavutil
 @testable import DaxEngine
 
-@Suite("Audio tail padding (#847)", .offCooperativePoolOneLane)
+@Suite("Audio tail padding (#847)", .offCooperativePool)
 struct AudioTailPaddingTests {
 
     // MARK: - Span

@@ -23,7 +23,10 @@ extension DaxEngine {
 
     /// The open profile every playback open uses (the probe, the loaders and the reload rebuild), so a
     /// new profile field reaches all of them. Audit LOAD-R202.
-    func playbackOpenProfile(options: LoadOptions, reader: IOReader? = nil) -> DemuxerOpenProfile {
+    ///
+    /// `resumingAt` is where playback will begin, for `LoadOptions.boundsResumedHeadFetch`.
+    func playbackOpenProfile(options: LoadOptions, reader: IOReader? = nil,
+                             resumingAt startPosition: Double? = nil) -> DemuxerOpenProfile {
         // Before probing, only an explicit audio-only request makes video parameters unnecessary.
         let activeReader = reader ?? customReader
         let profile = Self.basePlaybackOpenProfile(
@@ -37,6 +40,8 @@ extension DaxEngine {
             .skippingAttachments(!attachmentReadPlan.readsAtOpen)
             .withSourceOpenPolicy(options.sourceOpenPolicy)
             .withDetourBlockCap(options.detourBlockBudgetSeconds)
+            .withTailPrefetchBytes(options.sourceTailPrefetchBytes)
+            .withResumedHeadBound(options.boundsResumedHeadFetch, resumingAt: startPosition, isLive: options.isLive)
             .withUntaggedVideoColor(options.untaggedVideoColor)
             .withDecryption(options.decryption)
             .withDiagnosticContext(options.sourceDiagnosticsContext)
@@ -721,16 +726,10 @@ extension DaxEngine {
             }
             .store(in: &nativeCancellables)
 
-        // #316: sidecars declared at load time can only reach media selection through the playlist, so
-        // when there are any, the engine writes a master of its own and AVPlayer opens that instead. The
-        // segments still come from the origin. Only the variant playlist the stand-in already fetched is
-        // served from here (AE#1122, which also asks for the resume segment first). Any refusal (live,
-        // a playlist that will not rewrite, a slow origin) returns the origin URL and leaves the
-        // sidecars on the host overlay, which is the pre-#316 behaviour.
-        //
-        // AE#495: a host that answered the trust evaluator needs the media on a session the engine
-        // owns, and the same stand-in does that. With sidecars it mounts a relay behind the
-        // rewritten master, without them the relay stands alone.
+        // The stand-in (`RemoteHLSStandIn`) serves a master of its own for sidecars (#316) or a resume
+        // (AE#1122), and relays the media where AVPlayer cannot reach it (AE#495, AE#1196). Segments
+        // stay at the origin unless relayed. A refusal plays the origin URL, and sidecars stay on the
+        // host overlay.
         let playbackURL = try await prepareRemoteHLSStandIn(
             originURL: url, options: options, startPosition: startPosition,
             expectedGeneration: bypassGeneration) ?? url
@@ -740,7 +739,7 @@ extension DaxEngine {
         try checkLoadCurrent(bypassGeneration)
         // With a relay in front, the item AVPlayer fails is a loopback 502 and the refused handshake
         // happened out of its sight, so the classification has to be able to ask the side that made it.
-        if let relay = remoteHLSSubtitleProxy?.server.relay {
+        if let relay = remoteHLSStandIn?.server.relay {
             host.upstreamTrustRefusal = { [weak relay] in relay?.upstreamTrustRefusalCode }
         }
 
@@ -793,7 +792,7 @@ extension DaxEngine {
         // AE#984 R2: the injected renditions nobody picked were held so their extractions would not
         // compete with the origin's start. Subscribed after `host.load`, which reset `isReady`, so a
         // kept host's previous item cannot release them early.
-        if let provider = remoteHLSSubtitleProxy?.provider {
+        if let provider = remoteHLSStandIn?.renditionProvider {
             host.$isReady
                 .first { $0 }
                 .sink { _ in provider.releaseHeldFills() }
@@ -827,11 +826,11 @@ extension DaxEngine {
     /// its transcode at the keyframe before a slot puts ahead of the picture. The engine wrote the
     /// injected renditions, so it can match what AVPlayer presents back to the cue and read the offset.
     /// Without injected renditions nothing is measurable and `sourceTime` stays item time.
-    private func attachRemoteHLSCueClock(host: NativeAVPlayerHost, expectedGeneration: UInt64) {
+    func attachRemoteHLSCueClock(host: NativeAVPlayerHost, expectedGeneration: UInt64) {
         detachRemoteHLSCueClock()
         // Item time until a line says otherwise, and for the whole session without injected renditions.
         clock.sourceTimeFollowsPicture = false
-        guard let provider = remoteHLSSubtitleProxy?.provider,
+        guard let provider = remoteHLSStandIn?.renditionProvider,
               let item = host.currentPlayerItem else { return }
         remoteHLSCueClock = RemoteHLSCueClockObserver(
             item: item, provider: provider,
@@ -877,7 +876,8 @@ extension DaxEngine {
 
     /// Stand a loopback origin in front of the remote master and return the URL AVPlayer should open.
     /// Nil means "play the origin directly", which is the answer for a live source, and for a session
-    /// with neither text sidecars to inject (#316) nor a trust evaluator to honor (AE#495). Throws
+    /// with neither text sidecars to inject (#316), nor a trust evaluator to honor (AE#495), nor a
+    /// resume whose one variant the stand-in can serve (AE#1122, `RemoteHLSStandIn.Purpose`). Throws
     /// `CancellationError` when a load() or stop() superseded the session during its fetches, so nil
     /// never stands for "superseded" (audit LOAD-201).
     ///
@@ -906,6 +906,7 @@ extension DaxEngine {
                                          expectedGeneration: UInt64) async throws -> URL? {
         let mayNeedRelay = EngineTLS.serverTrustEvaluator != nil
             && originURL.scheme?.lowercased() == "https"
+        let resumeAt = options.isLive ? nil : startPosition
         let tracks = options.isLive
             ? []
             : externalSubtitleRegistry
@@ -917,7 +918,9 @@ extension DaxEngine {
         // AE#1196: read once, so the relay decision and the refusal below are about the same list.
         let proxied = EngineNetwork.keepsFromAVPlayer(originURL)
         // Nothing to stand in for, so the origin is never asked.
-        guard !tracks.isEmpty || mayNeedRelay || timelineOrigin != nil || proxied else { return nil }
+        guard RemoteHLSStandIn.mayMount(
+            hasSidecars: !tracks.isEmpty, mayNeedRelay: mayNeedRelay || timelineOrigin != nil || proxied,
+            resumeAt: resumeAt) else { return nil }
         let needsRelay: Bool
         if timelineOrigin != nil || proxied {
             needsRelay = true
@@ -927,13 +930,11 @@ extension DaxEngine {
                 : false
         }
         try checkLoadCurrent(expectedGeneration)
-        guard !options.isLive || needsRelay else { return nil }
-        guard !tracks.isEmpty || needsRelay else { return nil }
 
-        let prepared = await RemoteHLSSubtitleProxy.prepare(
+        let prepared = await RemoteHLSStandIn.prepare(
             originURL: originURL, tracks: tracks, httpHeaders: options.httpHeaders,
             needsRelay: needsRelay, timelineOrigin: timelineOrigin,
-            resumeAt: options.isLive ? nil : startPosition,
+            resumeAt: resumeAt,
             budgetSeconds: remoteHLSStandInBudgetSeconds, proxied: proxied)
         // The playlist fetches suspend; a load()/stop() can have superseded this session meanwhile, and a
         // proxy nobody owns would keep its socket and decode task for the rest of the process.
@@ -945,7 +946,7 @@ extension DaxEngine {
             }
             return nil
         }
-        remoteHLSSubtitleProxy = prepared
+        remoteHLSStandIn = prepared
         // Audit NAT-2: the NAMEs the served master carries, which the selection and the legible-list
         // filter match against, not the names the tracks asked for (the rewriter disambiguates and
         // escapes them).
@@ -1155,6 +1156,7 @@ extension DaxEngine {
             foldsDolbyVisionFEL: loadedOptions.foldsDolbyVisionFEL,
             panelPresentsHDR: panelPresentsHDR,
             stereoPresentation: loadedOptions.stereoPresentation,
+            declaredPictureArea: loadedOptions.declaredPictureArea,
             isLiveSession: isLive,
             dvrWindowSeconds: dvrWindowSeconds,
             // AE#195/#208: the session resolves the cut target and enables the bounded first-manifest
@@ -1162,12 +1164,14 @@ extension DaxEngine {
             liveJoinProfile: loadedOptions.liveJoinProfile,
             sourceOpenPolicy: loadedOptions.sourceOpenPolicy,
             detourBlockBudgetSeconds: loadedOptions.detourBlockBudgetSeconds,
+            sourceTailPrefetchBytes: loadedOptions.sourceTailPrefetchBytes,
             untaggedVideoColor: loadedOptions.untaggedVideoColor,
             decryption: loadedOptions.decryption,
             diagnosticContext: loadedOptions.sourceDiagnosticsContext,
             liveStartupGraceSeconds: loadedOptions.liveStartupGraceSeconds,
             liveStartupSingleSegmentMinimumSeconds: loadedOptions.liveStartupSingleSegmentMinimumSeconds,
             liveEdgeCushionSeconds: loadedOptions.liveEdgeCushionSeconds,
+            recordingLookbackSeconds: loadedOptions.recordingLookbackSeconds,
             blockingReloadOverride: loadedOptions.liveBlockingReload,
             liveCadenceObservation: liveCadenceObservation,
             liveClosedCadenceObservation: liveClosedCadenceObservation,
@@ -1191,6 +1195,7 @@ extension DaxEngine {
             heldSourceConnection: loadedOptions.heldSourceConnection,
             declaredDurationSeconds: loadedOptions.declaredDurationSeconds,
             forwardBufferSegments: forwardBufferSegmentsForSession(loadedOptions.forwardBufferSegments),
+            vodSegmentDuration: loadedOptions.vodSegmentDuration,
             sessionCacheByteBudget: loadedOptions.sessionCacheByteBudget,
             sessionCacheHardLimitBytes: loadedOptions.sessionCacheHardLimitBytes,
             sessionCacheFreeReserveBytes: loadedOptions.sessionCacheFreeReserveBytes,
@@ -1518,7 +1523,7 @@ extension DaxEngine {
         let renditionInfos = Array(combinedInfos.prefix(nativeSubtitleTrackTable.count))
         let bitmapInfos = Array(combinedInfos.suffix(bitmapEntries.count))
         nativeSubtitleTracks = renditionInfos.enumerated().map { ordinal, info in
-            NativeSubtitleTrack(ordinal: ordinal, language: info.language, displayName: info.name)
+            NativeSubtitleTrack(ordinal: ordinal, language: info.language, displayName: info.displayName)
         }
         let hasTextSubtitleTrack = !nativeSubtitleTrackTable.isEmpty
         // #98: an in-band CEA-608 track (no text track needed) also warrants the native path so its
@@ -1593,7 +1598,7 @@ extension DaxEngine {
                 session.nativeSubtitleSourceStreamIndicesForSession.append(nil)
                 nativeSubtitleTrackTable.append(entry)
                 nativeSubtitleTracks.append(NativeSubtitleTrack(
-                    ordinal: ordinal, language: entry.language, displayName: bitmapInfos[i].name))
+                    ordinal: ordinal, language: entry.language, displayName: bitmapInfos[i].displayName))
             }
             // Sodalite#32: with eager readers the whole cue set is available up front, so serve the rendition as
             // one whole-program .vtt (the AVPlayer-reliable shape). VOD only (a live program has no fixed end).
@@ -2275,7 +2280,8 @@ extension DaxEngine {
                       audioIsAtmosStreamCopy: nativeVideoSession?.audioIsAtmosStreamCopy == true,
                       nativeVideoFrameDiagnostics: loadedOptions.nativeVideoFrameDiagnostics,
                       nativeVideoFrameRecovery: loadedOptions.nativeVideoFrameRecovery,
-                      liveRebufferResumeSeconds: loadedOptions.liveRebufferResumeSeconds))
+                      liveRebufferResumeSeconds: loadedOptions.liveRebufferResumeSeconds,
+                      vodStartsPromptly: loadedOptions.vodStartsPromptly))
         forceNativeLegibleDeselectedUntilHostSelects()
         // Sodalite#175: from the session's own pick, since a track-switch reload has no active index yet.
         let sessionAudioPick = nativeVideoSession.map(\.activeAudioSourceStreamIndex).flatMap { $0 >= 0 ? Int($0) : nil }
@@ -2490,7 +2496,10 @@ extension DaxEngine {
         host.setAudioDelay(loadedOptions.audioDelaySeconds)   // AE#464: before the decoder opens
         host.audioShaping = loadedOptions.audioShaping        // AE#923: likewise
         host.audioBridgeMode = loadedOptions.audioBridgeMode
-        if isLive { host.liveEdgeCushionSeconds = loadedOptions.liveEdgeCushionSeconds }
+        if isLive {
+            host.liveEdgeCushionSeconds = loadedOptions.liveEdgeCushionSeconds
+            host.recordingLookbackSeconds = loadedOptions.recordingLookbackSeconds
+        }
         // AE#813: a live ingest delivers whole segments, and the host's holdback follows their length.
         if isLive, let ingest = customReader as? LiveIngestSourceInfo {
             host.liveDeliveryUnit = { [weak ingest] in
@@ -2515,7 +2524,10 @@ extension DaxEngine {
             inverseTelecine: inverseTelecine,
             decomb: loadedOptions.deinterlaceDecomb
         )
-        host.prefersVideoToolbox = loadedOptions.softwarePathHardwareDecode
+        host.prefersVideoToolbox = Self.softwarePathPrefersVideoToolbox(
+            option: loadedOptions.softwarePathHardwareDecode,
+            softwareOnlyForUpscale: sourceSoftwareOnlyForUpscale,
+            softwareOnlyForVideoProcessing: sourceSoftwareOnlyForVideoProcessing)
         // A retired host's queued detection must not reach the next session's HDR10+ latch or route format.
         host.onFirstHDR10PlusDetected = { [weak self, weak host] in
             Task { @MainActor in
@@ -2678,7 +2690,7 @@ extension DaxEngine {
 
         // Reuse probe demuxer when present (avoids second avformat_open_input; also required for forward-only custom sources). Detach the open so @MainActor keeps ticking.
         // Capture the caller's probe budget (#68) before the detach: loadedOptions is @MainActor-isolated and unreachable inside the closure. Only used on the fallback open (probe absent).
-        let openProfile = playbackOpenProfile(options: loadedOptions)
+        let openProfile = playbackOpenProfile(options: loadedOptions, resumingAt: startPosition)
         // Built on the main actor, captured into the detach: surfaces source stall/reconnect to playbackPhase (#85).
         let networkPhaseSink: @Sendable (ReaderNetworkPhase) -> Void = { [weak self] phase in
             self?.hop(for: generation) { [weak self] in self?.setReaderNetworkPhase(phase) }   // audit Vcore-101
@@ -2773,6 +2785,8 @@ extension DaxEngine {
         host.audioShaping = loadedOptions.audioShaping
         host.audioBridgeMode = loadedOptions.audioBridgeMode
         host.normalizationGainDB = loadedOptions.normalizationGainDB
+        host.objectAudioRendering = loadedOptions.objectAudioRendering
+        host.rendersDTSXObjectAudio = loadedOptions.rendersDTSXObjectAudio
         self.audioHost = host
         startNowPlayingPublisher(.audioFFmpeg, sessionCenter: nil)
         applyDesiredVolume(to: host)
@@ -2803,7 +2817,7 @@ extension DaxEngine {
 
         // Reuse probe demuxer (required for custom sources; no URL to reopen). Detach so @MainActor keeps ticking.
         // Caller's probe budget (#68) captured before the detach; only used on the fallback open (probe absent).
-        let openProfile = playbackOpenProfile(options: loadedOptions)
+        let openProfile = playbackOpenProfile(options: loadedOptions, resumingAt: startPosition)
         // Built on the main actor, captured into the detach: surfaces source stall/reconnect to playbackPhase (#85).
         let networkPhaseSink: @Sendable (ReaderNetworkPhase) -> Void = { [weak self] phase in
             self?.hop(for: generation) { [weak self] in self?.setReaderNetworkPhase(phase) }   // audit Vcore-101
@@ -2836,6 +2850,8 @@ extension DaxEngine {
                 if self.audioHost === host { self.audioHost = nil }
                 try checkLoadCurrent(generation)
             }
+            // AE#781: a rendered bed or E-AC-3 JOC keeps the HDMI route in Atmos, as under a picture.
+            followAtmosOutput()
         } catch {
             if let dem = host.stopDetachingDemuxer() {
                 BlockingWork.detached { dem.close() }
@@ -3196,7 +3212,7 @@ extension DaxEngine {
 
         // Custom sources: no URL to reopen; rebuild on the retained reader. Demuxer opens at byte 0; loadSoftware/loadNative seek to startPosition.
         // Preserve the caller's probe budget (#68) across the reopen so an audio/title switch doesn't re-incur the full find_stream_info cost the caller paid to avoid.
-        let reloadProfile = playbackOpenProfile(options: loadedOptions)
+        let reloadProfile = playbackOpenProfile(options: loadedOptions, resumingAt: resumeAt)
         var customPreopened: Demuxer? = nil
         if isCustomSource, let reader = customReader {
             let hint = customFormatHint
@@ -3270,6 +3286,7 @@ extension DaxEngine {
         // the picker; an audio switch / non-disc reload re-publishes identical values, a harmless no-op (#67).
         var reopenedDiscTitles: [TitleInfo] = []
         var reopenedDiscChapters: [ChapterInfo] = []
+        var reopenedPlaylistInventory: DiscPlaylistInventory? = nil
         var reopenedSelectedTitleID: Int? = nil
         var reopenedAudioTracks: [TrackInfo] = []
         var reopenedSubtitleTracks: [TrackInfo] = []
@@ -3278,6 +3295,7 @@ extension DaxEngine {
             reopenedDiscTitles = pre.discTitleInfos()
             if !reopenedDiscTitles.isEmpty {
                 reopenedDiscChapters = pre.discChapterInfos()
+                reopenedPlaylistInventory = pre.discPlaylistInventory
                 reopenedSelectedTitleID = pre.selectedDiscTitleID
                 reopenedAudioTracks = pre.audioTrackInfos()
                 reopenedSubtitleTracks = pre.subtitleTrackInfos()
@@ -3576,6 +3594,7 @@ extension DaxEngine {
         if !reopenedDiscTitles.isEmpty {
             activeDiscTitleID = reopenedSelectedTitleID
             discTitles = reopenedDiscTitles
+            discPlaylistInventory = reopenedPlaylistInventory
             discChapters = reopenedDiscChapters
             selectedDiscTitle = reopenedSelectedTitleID.flatMap { id in reopenedDiscTitles.first { $0.id == id } }
             sourceStartSeconds = reopenedStartSeconds

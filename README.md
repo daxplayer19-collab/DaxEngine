@@ -1,4 +1,4 @@
-> **Modified copy.** DaxEngine is a modified copy of [AetherEngine](https://github.com/superuser404notfound/AetherEngine) 7.82.0 by Vincent Herbst, kept for Cobalt.
+> **Modified copy.** DaxEngine is a modified copy of [AetherEngine](https://github.com/superuser404notfound/AetherEngine) 7.83.0 by Vincent Herbst, kept for Cobalt.
 > See [NOTICE.md](NOTICE.md) for what changed. License unchanged: see [LICENSE](LICENSE).
 
 <h1 align="center">DaxEngine</h1>
@@ -50,7 +50,7 @@ DaxEngine is a video and audio player engine for iOS, tvOS, macOS and visionOS. 
 Add the package:
 
 ```swift
-.package(url: "https://github.com/daxplayer19-collab/DaxEngine", from: "7.82.0")
+.package(url: "https://github.com/daxplayer19-collab/DaxEngine", from: "7.83.0")
 ```
 
 Play a video:

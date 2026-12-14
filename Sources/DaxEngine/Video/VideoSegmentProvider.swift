@@ -16,10 +16,25 @@ struct AudioRenditionChoice: Sendable, Equatable {
 }
 
 struct NativeSubtitleRenditionInfo: Sendable, Equatable {
+    /// The file's own tag. The published track list and the menu pick mapping read this one.
     let language: String?
+    /// NAME as the master writes it, unique within the group (it may end in `invisibleSeparator`).
     let name: String
     let isForced: Bool
     var isHearingImpaired: Bool = false
+    /// AE#1252: LANGUAGE as the master writes it, when the title names a script or region the
+    /// file's tag leaves out. nil writes `language`.
+    var masterLanguage: String? = nil
+
+    /// AE#1252: appended to a NAME another rendition already holds. Zero width, so AVKit's menu
+    /// shows nothing of it, while AVFoundation keeps the options apart (measured, macOS 27).
+    static let invisibleSeparator = "\u{200B}"
+
+    /// The label AVKit shows: the NAME without the separator, plus the "SDH" it appends itself.
+    var displayName: String {
+        let visible = name.replacingOccurrences(of: Self.invisibleSeparator, with: "")
+        return isHearingImpaired ? "\(visible) SDH" : visible
+    }
 }
 
 // MARK: - Live window sizing
@@ -895,6 +910,15 @@ final class VideoSegmentProvider: HLSSegmentProvider, @unchecked Sendable {
     /// Bytes this session pulled from the source, for the throughput fallback of the march-rate
     /// estimate (`HLSVideoEngine.demuxerBytesFetched`).
     private let sourceBytesFetched: (() -> Int64)?
+    /// Measured EWMA source delivery throughput (bytes/s) for bootstrapping march-rate decisions
+    /// before the first segment completions land (`Demuxer.measuredBytesPerSecond`).
+    private let sourceBytesPerSecond: (() -> Double)?
+    /// Source bytes the reader already holds ahead of its position. The bootstrap leaves them out of
+    /// the march estimate, because marching through them costs no network time.
+    private let sourceResidentBytesAhead: (() -> Int64)?
+    /// Indexed keyframe byte offsets keyed by segment `startPts`, used with `sourceBytesPerSecond`
+    /// to estimate march time when `MarchRateTracker` is still unmeasured.
+    private let keyframeBytePositions: [Int64: Int64]
     /// A forward jump inside the wait window waits for the march only while the measured march gets
     /// there sooner than a restart would. Off = the fixed-window rule alone.
     private let decidesForwardWaitByMarchRate: Bool
@@ -1163,6 +1187,9 @@ final class VideoSegmentProvider: HLSSegmentProvider, @unchecked Sendable {
         activeProducerBase: (() -> Int?)? = nil,
         producerFinished: (() -> Bool)? = nil,
         sourceBytesFetched: (() -> Int64)? = nil,
+        sourceBytesPerSecond: (() -> Double)? = nil,
+        sourceResidentBytesAhead: (() -> Int64)? = nil,
+        keyframeBytePositions: [Int64: Int64] = [:],
         decidesForwardWaitByMarchRate: Bool = true,
         segmentsStartOnRandomAccess: Bool = false,
         marchRateSettleSeconds: TimeInterval = 0.7,
@@ -1224,6 +1251,9 @@ final class VideoSegmentProvider: HLSSegmentProvider, @unchecked Sendable {
         self.activeProducerBase = activeProducerBase
         self.producerFinished = producerFinished
         self.sourceBytesFetched = sourceBytesFetched
+        self.sourceBytesPerSecond = sourceBytesPerSecond
+        self.sourceResidentBytesAhead = sourceResidentBytesAhead
+        self.keyframeBytePositions = keyframeBytePositions
         self.decidesForwardWaitByMarchRate = decidesForwardWaitByMarchRate
         self.segmentsStartOnRandomAccess = segmentsStartOnRandomAccess
         self._marchRateSettleSeconds = marchRateSettleSeconds
@@ -2522,6 +2552,18 @@ final class VideoSegmentProvider: HLSSegmentProvider, @unchecked Sendable {
         case restart
     }
 
+    /// Byte distance between `startIndex` and `targetIndex` from the container's keyframe index,
+    /// or nil when either boundary has no recorded byte offset or offsets are non-monotonic.
+    func keyframeByteDelta(from startIndex: Int, to targetIndex: Int) -> Int64? {
+        guard startIndex >= 0, targetIndex > startIndex,
+              startIndex < segments.count, targetIndex < segments.count,
+              !keyframeBytePositions.isEmpty else { return nil }
+        guard let startPos = keyframeBytePositions[segments[startIndex].startPts],
+              let targetPos = keyframeBytePositions[segments[targetIndex].startPts],
+              startPos >= 0, targetPos > startPos else { return nil }
+        return targetPos - startPos
+    }
+
     private func marchVerdict(index: Int, front: Int, branch: String, logsWait: Bool = true) -> MarchVerdict {
         // Guards: the newest declared target, and a forward jump rather than the next segment of
         // sequential playback (anything past the next one: a remote burst steps 2 to 3 segments at a
@@ -2548,17 +2590,44 @@ final class VideoSegmentProvider: HLSSegmentProvider, @unchecked Sendable {
         stateLock.lock()
         let estimate = _marchTracker.estimate(activeAnchor: restartIndex)
         let lastStore = _marchTracker.lastSample
-        let budget = _lastRestartCostSeconds ?? Self.marchRateDefaultBudgetSeconds
+        let lastRestartCost = _lastRestartCostSeconds
+        let budget = lastRestartCost ?? Self.marchRateDefaultBudgetSeconds
         stateLock.unlock()
+        // Before the active producer's first write it is writing its anchor; after, the next index.
+        let writing = highWater >= restartIndex ? highWater + 1 : restartIndex
         guard let estimate else {
+            let measuredBps = sourceBytesPerSecond?() ?? 0
+            let resident = sourceResidentBytesAhead?() ?? 0
+            if let byteDelta = keyframeByteDelta(from: writing, to: index),
+               let marchSeconds = MarchRateTracker.bootstrapMarchSeconds(
+                   byteDelta: byteDelta, residentBytes: resident, measuredBytesPerSecond: measuredBps) {
+                let (verdict, restartCostEstimate) = MarchRateTracker.bootstrapVerdict(
+                    marchSeconds: marchSeconds, lastRestartCost: lastRestartCost)
+                if verdict == .restart {
+                    EngineLog.emit(
+                        "[HLSVideoEngine] seg\(index): march-rate bootstrap restart "
+                        + "(front=\(front) writing=\(writing) byteDelta=\(byteDelta)B resident=\(resident)B "
+                        + "rate=\(Int(measuredBps))B/s eta=\(String(format: "%.1f", marchSeconds))s "
+                        + "budget=\(String(format: "%.2f", restartCostEstimate))s) branch=\(branch)",
+                        category: .session)
+                    return .restart
+                }
+                if logsWait {
+                    EngineLog.emit(
+                        "[HLSVideoEngine] seg\(index): march-rate bootstrap wait "
+                        + "(front=\(front) writing=\(writing) byteDelta=\(byteDelta)B "
+                        + "rate=\(Int(measuredBps))B/s eta=\(String(format: "%.1f", marchSeconds))s "
+                        + "budget=\(String(format: "%.2f", restartCostEstimate))s) branch=\(branch)",
+                        category: .session)
+                }
+                return .unmeasured
+            }
             guard logsWait else { return .unmeasured }
             EngineLog.emit(
                 "[HLSVideoEngine] seg\(index): march-rate wait reason=no-measurement (front=\(front)) branch=\(branch)",
                 category: .session)
             return .unmeasured
         }
-        // Before the active producer's first write it is writing its anchor; after, the next index.
-        let writing = highWater >= restartIndex ? highWater + 1 : restartIndex
         // A producer parked since its last store has not been writing (a full window, a paused consumer):
         // the jump just released it, so it starts on the segment now.
         let sinceStore = parkedSinceStore ? 0 : lastStore.map { $0.index == writing - 1 ? now - $0.time : 0 } ?? 0
@@ -3793,7 +3862,7 @@ final class VideoSegmentProvider: HLSSegmentProvider, @unchecked Sendable {
             // AVFoundation's legible options, so real sessions should always pass infos).
             if i < nativeSubRenditionInfos.count {
                 let info = nativeSubRenditionInfos[i]
-                return (ordinal: i, language: info.language, name: info.name, isForced: info.isForced)
+                return (ordinal: i, language: info.masterLanguage ?? info.language, name: info.name, isForced: info.isForced)
             }
             let lang = i < nativeSubLanguages.count ? nativeSubLanguages[i] : nil
             let name = lang.flatMap { Locale.current.localizedString(forIdentifier: $0) } ?? "Subtitle \(i + 1)"

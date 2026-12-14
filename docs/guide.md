@@ -56,7 +56,7 @@ Three samples ship in `Examples/`:
 
 - [`MinimalPlayer/`](../Examples/MinimalPlayer/MinimalPlayerApp.swift): the single-file SwiftUI player above.
 - [`LiveHost/`](../Examples/LiveHost/LiveChannelHost.swift): the live-TV rules no compiler checks for you. It shows the `liveSourceReset` retune and its guard, the `CancellationError` out of a replaced `load`, and an audio tap that ends with its session.
-- [`DemoPlayerMac/`](../Examples/DemoPlayerMac/README.md): a standalone macOS app for testers. Drop a file on the window and it plays. A notarized universal `.dmg` is attached to every [GitHub Release](https://github.com/daxplayer19-collab/DaxEngine/releases/latest).
+- [`DemoPlayerMac/`](../Examples/DemoPlayerMac/README.md): a standalone macOS app for testers. Drop a file on the window and it plays. A notarized universal `.dmg` is attached to every [GitHub Release](https://github.com/superuser404notfound/DaxEngine/releases/latest).
 
 ## Loading
 
@@ -354,6 +354,7 @@ player.$mediaChapters          // [ChapterInfo]; startSeconds are seek(to:) valu
 - **A remote ISO** plays from its URL, on a server that honours `Range` requests.
 - **To come back to the same title later**, store `TitleInfo.playlist` (Blu-ray) or `titleSet` (DVD), not `id`. The `id` is only the title's place in the current scan.
 - **To open a stored Blu-ray title**, pass the name as `load(..., discPlaylist:)`. No probe is needed first, and `discTitles` still lists the whole disc.
+- **To know a Blu-ray title list is complete**, read `discPlaylistInventory` (on the session and on `SourceProbe`). It names every playlist that is not a title and why (too short, a repeated-clip decoy, unreadable, unparsable, too large, not scanned), and `isComplete` says the scan reached every `.mpls`. So a playlist missing from `discTitles` on a complete scan was left out by rule, not lost (AE#1255).
 - **To read a disc before playing it**, call `DaxEngine.probe(..., discTitleID:)` once per title. The answer has that title's tracks and `discChapters`.
 - **Every Blu-ray title lists its PlayItems and STN streams** in `TitleInfo.clips` and `streams`, read from the playlist without opening a clip. A "play all" playlist shows up as the other titles' clips in a row, and two playlists whose clips match in `clipID`, `inTicks` and `outTicks` are the same title.
 
@@ -400,7 +401,7 @@ AVKit's automatic criteria (`appliesPreferredDisplayCriteriaAutomatically = true
 2. It waits up to about 2 s for the switch to start and settle. A VOD load keeps producing segments meanwhile; a live load waits behind it.
 3. `play()` is then held until the switch ends. `isAwaitingDisplaySwitch` is true during that hold.
 
-`displayCriteriaOwner` has three values ([AE#842](https://github.com/daxplayer19-collab/DaxEngine/issues/842)):
+`displayCriteriaOwner` has three values ([AE#842](https://github.com/superuser404notfound/DaxEngine/issues/842)):
 
 | Owner | Who writes the criteria | Pick it when |
 | --- | --- | --- |
@@ -416,20 +417,20 @@ AVKit's automatic criteria (`appliesPreferredDisplayCriteriaAutomatically = true
 
 An assertion only ever adds a capability, so neither flag can hide one the system reports. A wrong one is cheap: it costs a single in-place fallback to another media playlist (`-11868` / `-11848`) at the same position, not the item.
 
-- **`panelIsInHDRMode`** is combined (OR) with the engine's own reading of the display's HDR headroom (EDR). That reading only answers around a change of dynamic range. An Apple TV whose output is locked to HDR never makes that change, so without the flag it reads as an SDR panel forever ([#459](https://github.com/daxplayer19-collab/DaxEngine/issues/459)).
-- **`panelPresentsDolbyVision`** covers what the engine cannot observe at all on macOS. There is no `AVPlayer.availableHDRModes` there, and the HDR eligibility check answers for HDR10 and HLG but not for Dolby Vision ([#493](https://github.com/daxplayer19-collab/DaxEngine/issues/493)).
+- **`panelIsInHDRMode`** is combined (OR) with the engine's own reading of the display's HDR headroom (EDR). That reading only answers around a change of dynamic range. An Apple TV whose output is locked to HDR never makes that change, so without the flag it reads as an SDR panel forever ([#459](https://github.com/superuser404notfound/DaxEngine/issues/459)).
+- **`panelPresentsDolbyVision`** covers what the engine cannot observe at all on macOS. There is no `AVPlayer.availableHDRModes` there, and the HDR eligibility check answers for HDR10 and HLG but not for Dolby Vision ([#493](https://github.com/superuser404notfound/DaxEngine/issues/493)).
 
 **What `panelPresentsDolbyVision` still changes.** Dolby Vision comes in numbered profiles (5, 7, 8.1, 8.4 and so on), which package the picture differently.
 
 - For a Profile 5, 8.1 or 8.4 source it changes nothing in the packaging. Since 6.72.0 / 6.73.0 those serve the same manifests and segments with or without the claim.
 - It still gates three things: the Profile 7 to 8.1 conversion, the AV1 Dolby Vision record, and HDR readiness on the route.
-- The `-15628` stall that an HDR10-only panel once showed on Dolby Vision packaging ([#4](https://github.com/daxplayer19-collab/DaxEngine/issues/4)) did not reproduce on tvOS 26.6.
+- The `-15628` stall that an HDR10-only panel once showed on Dolby Vision packaging ([#4](https://github.com/superuser404notfound/DaxEngine/issues/4)) did not reproduce on tvOS 26.6.
 
 **`attemptsHDRMasterOnUnprovenPanel`** (default `true`) is the engine's own answer to the unreliable headroom reading. On an HDR-capable display whose current mode is unknown, it serves the HDR version anyway and lets AVFoundation accept or refuse it. A refusal costs one in-place fallback, once per process.
 
 **Dolby Vision on a TV without it.** `forceDolbyVisionOnNonDVDisplay` is **experimental** and off by default.
 
-- What it does: it serves a Profile 8.1 (or converted Profile 7) source as Profile 5. AVPlayer then composes the Dolby Vision picture itself, instead of handing the TV only the HDR10 base layer ([#455](https://github.com/daxplayer19-collab/DaxEngine/issues/455)).
+- What it does: it serves a Profile 8.1 (or converted Profile 7) source as Profile 5. AVPlayer then composes the Dolby Vision picture itself, instead of handing the TV only the HDR10 base layer ([#455](https://github.com/superuser404notfound/DaxEngine/issues/455)).
 - The risk: a tvOS build that reads the base layer's colours from the profile field would show a green / violet cast.
 - Asserting `panelPresentsDolbyVision` turns it off.
 - A file that also carries HDR10+ loses that HDR10+ on this route. On an HDR10+ TV, also set `preferHDR10PlusOverForcedDolbyVision`, and such a file keeps its HDR10+ (Sodalite#245).
@@ -440,7 +441,7 @@ Details in [api.md › forceDolbyVisionOnNonDVDisplay](api.md#forcedolbyvisionon
 
 **Back-to-back `load()` calls keep the TV in its mode.** The applied criteria carry across the seam. A follow-up in the same mode (a Dolby Vision episode after a Dolby Vision episode) overwrites them in place with one handshake, instead of bouncing the TV through SDR.
 
-If your app calls `stop()` between items, use `stop(resetDisplayCriteria: false)` for the same result ([#128](https://github.com/daxplayer19-collab/DaxEngine/pull/128)). The plain `stop()` returns the TV to its default mode, which is right when leaving playback for the app UI.
+If your app calls `stop()` between items, use `stop(resetDisplayCriteria: false)` for the same result ([#128](https://github.com/superuser404notfound/DaxEngine/pull/128)). The plain `stop()` returns the TV to its default mode, which is right when leaving playback for the app UI.
 
 Audio-only sessions and hosts that turned the engine's criteria off clear leftover criteria automatically.
 
@@ -448,7 +449,7 @@ Audio-only sessions and hosts that turned the engine's criteria off clear leftov
 
 **If your app plays no audio of its own, set `engine.deactivatesAudioSessionOnStop = true`.**
 
-The background: the engine sets the audio session category at the first load, but by default never activates the session on the native path. AVKit activates it for each playback, and that is what lets tvOS negotiate the HDMI audio route ([#24](https://github.com/daxplayer19-collab/DaxEngine/issues/24)). So by default the engine never releases it either.
+The background: the engine sets the audio session category at the first load, but by default never activates the session on the native path. AVKit activates it for each playback, and that is what lets tvOS negotiate the HDMI audio route ([#24](https://github.com/superuser404notfound/DaxEngine/issues/24)). So by default the engine never releases it either.
 
 **If you show the native path through `DaxPlayerSurface` (the bare player layer), set `engine.nativeAudioSessionActivationEnabled = true`.** Without an `AVPlayerViewController` nobody activates the session at `play()`, and your app has no good moment of its own. Before `load()` is too early, the TV has not switched modes yet. With the flag on, the engine activates after that switch and right before `play()`, the same point the software path uses. Details in [the API reference](api.md#native-activation-for-hosts-on-the-bare-player-layer-ae1110).
 
@@ -464,7 +465,7 @@ It is off by default, because an app that plays its own audio (UI sounds, TTS or
 
 **The problem.** The focused row of an open SwiftUI `Menu` blinks whenever any SwiftUI render transaction runs in the hosting tree. Even one inside an unrelated leaf view triggers it: a `TimelineView(.periodic)` wall clock, a playbar observing `engine.clock`, a subtitle overlay.
 
-Minimal repro: put a `Menu` next to a `TimelineView(.periodic(from: .now, by: 1))` and open the menu. The focused item blinks once per second. This is a SwiftUI issue, not an engine one. An DaxEngine adopter reported it to Apple (see [DaxEngine#29](https://github.com/daxplayer19-collab/DaxEngine/issues/29)).
+Minimal repro: put a `Menu` next to a `TimelineView(.periodic(from: .now, by: 1))` and open the menu. The focused item blinks once per second. This is a SwiftUI issue, not an engine one. An DaxEngine adopter reported it to Apple (see [DaxEngine#29](https://github.com/superuser404notfound/DaxEngine/issues/29)).
 
 **What the engine does.** It keeps its own values out of the way: every value that ticks continuously lives off the engine's `ObservableObject`, on `engine.clock` (about 10 Hz) and `engine.diagnostics` (1 Hz). But a player UI always has something ticking, so that alone is not enough.
 
@@ -604,6 +605,7 @@ That is the point of it. IPTV plans often allow only 1 to 3 simultaneous connect
 - It copies the source packets unchanged, taken before any audio conversion. A TrueHD or DTS channel records its original audio while playback uses the converted version.
 - A file cut short by a crash still plays up to the cut.
 - Recording follows the source, not the playhead. Pausing or scrubbing back inside the DVR window does not interrupt it.
+- `startRecording(to:from:)` starts the file behind the edge, for a viewer who rewound and then pressed Record. It needs `LoadOptions.recordingLookbackSeconds`, which keeps that much of the source on disk. A `from` older than that throws `.lookbackUnavailable` with the earliest point still held.
 - A `liveSourceReset` ends it cleanly, instead of writing past a seam the codecs may not survive.
 - It cannot record on `nativeRemoteHLS` (`.remoteBypass`). There AVFoundation holds the connection and the engine never sees a byte. `startRecording` throws `.unsupportedRoute` there instead of writing an empty file.
 
@@ -749,7 +751,7 @@ try await player.load(source: .custom(
 
 To play from a Windows or NAS file share, use the ready-made `IOReader` in the separate `DaxEngineSMB` product. Add that product next to `DaxEngine` only if you need it; apps without SMB link only the core.
 
-It uses [SMBClient](https://github.com/daxplayer19-collab/SMBClient) (MIT, pure Swift, built on `NWConnection` over Network.framework). It does not use libsmb2, which fails with `EPERM` on tvOS and iOS.
+It uses [SMBClient](https://github.com/kishikawakatsumi/SMBClient) (MIT, pure Swift, built on `NWConnection` over Network.framework). It does not use libsmb2, which fails with `EPERM` on tvOS and iOS.
 
 - **Ordinary media files:** create the reader with `discImageProbeEnabled: false` to skip the ISO/UDF signature reads. Keep the default for raw disc images, so DVD and Blu-ray recognition still works.
 - **Auth:** NTLMv2, guest or anonymous (an empty user tries guest, then anonymous). No Kerberos.
@@ -911,7 +913,7 @@ LoadOptions(upscalesFullHDVideo: true, ewaLanczos: EWALanczosSettings()) // the 
 player.$activeUpscale   // UpscaleStatus?: what the stage is doing, nil while none runs
 ```
 
-SDR video below 1080p is scaled up to the display's native size (#846). SD (DVD, SD broadcast) runs VideoToolbox super resolution and MetalFX, which clean up its compression damage. 720p runs Lanczos-3, or EWA Lanczos with `ewaLanczos`, which scored far higher there at a tenth of the cost (AE#1229).
+SDR video below 1080p is scaled up to the display's native size (#846). SD (DVD, SD broadcast) runs VideoToolbox super resolution, which cleans up its compression damage, then Lanczos-3 to the display. Without super resolution on the device it runs Lanczos-3 alone. 720p runs Lanczos-3, or EWA Lanczos with `ewaLanczos`, which scored far higher there at a tenth of the cost (AE#1229).
 
 `.lineArt` runs a network made for drawn content instead (AE#1039). Set it per title, from the genre or a per-show switch: on live action it looks wrong.
 
@@ -922,7 +924,7 @@ SDR video below 1080p is scaled up to the display's native size (#846). SD (DVD,
 - **It moves the title onto the software path,** so that path's rules apply: PiP through `softwarePiPSource`, no native subtitle renditions.
 - **Some titles keep their usual route:** HDR, Dolby Vision, a display no larger than the source, and any AirPlay route. The load logs one `[Upscale]` line saying why.
 - **It never stops playback.** A stage that falls behind degrades, then switches itself off. `$activeUpscale` then carries `degraded` or `disabledReason`.
-- **A failing VideoToolbox pass is dropped, not the stage.** Some devices (an A12 Apple TV on tvOS 27.2) report VideoToolbox super resolution and then refuse every frame. MetalFX alone then scales to the same size, and `$activeUpscale` shows `degraded` with `mlScale` nil.
+- **A failing VideoToolbox pass is dropped, not the stage.** Some devices (an A12 Apple TV on tvOS 27.2) report VideoToolbox super resolution and then refuse every frame. Lanczos-3 alone then scales to the same size, and `$activeUpscale` shows `degraded` with `mlScale` nil.
 
 Details in [api.md › upscalesLowResolutionVideo](api.md#upscaleslowresolutionvideo), [upscalesFullHDVideo](api.md#upscalesfullhdvideo), [ewaLanczos](api.md#ewalanczos) and [upscaleScaler](api.md#upscalescaler).
 
@@ -1017,6 +1019,7 @@ Details in [formats.md › Audio shaping](formats.md#audio-shaping).
 | `foldsDolbyVisionFEL` | Turns the FEL curve fold off for one load, with the `DolbyVisionFelCurves` trait ([dolby-vision-fel.md](dolby-vision-fel.md#7-curve-fold-on-the-native-route)) | true |
 | `$sourceVideoScan` | Read-only: progressive or interlaced, so a panel can say 1080i instead of guessing 1080p (AE#983) | |
 | `$sourceVideoStereoLayout` | Read-only: the 3D layout the source declares (side by side, over-under, MV-HEVC), so a host need not guess it from the file name | |
+| `$sourceVideoProjection` | Read-only: the projection the source declares (360°, 180°, a cube map, a fisheye, flat), so a host that maps it onto a sphere need not guess it from the file name | |
 
 Every option with its contract: [api.md › LoadOptions](api.md#loadoptions).
 
