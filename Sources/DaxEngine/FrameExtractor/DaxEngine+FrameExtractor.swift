@@ -129,6 +129,7 @@ extension DaxEngine {
         return FrameExtractor(url: url, requestHeaderStore: sessionRequestHeaders,
                               selectTitleID: activeDiscTitleID,
                               decryption: loadedOptions.decryption,
+                              sourceByteStore: sourceByteStore,
                               yieldWhile: sessionYieldSignal())
     }
 

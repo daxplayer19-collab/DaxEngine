@@ -2,8 +2,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 DAX_FFMPEG="${FFMPEG_BIN:-ffmpeg}"
-DAX_FIXTURE=$(mktemp "${TMPDIR:-/tmp}/dax-vod.XXXXXX")
-DAX_CAPTIONS=$(mktemp "${TMPDIR:-/tmp}/dax-vod-subtitles.XXXXXX")
+DAX_FIXTURE=$(mktemp "${TMPDIR:-/tmp}/aether-vod.XXXXXX")
+DAX_CAPTIONS=$(mktemp "${TMPDIR:-/tmp}/aether-vod-subtitles.XXXXXX")
 trap 'rm -f "$DAX_FIXTURE" "$DAX_CAPTIONS"' EXIT
 cat > "$DAX_CAPTIONS" <<'SRT'
 1
@@ -25,4 +25,4 @@ SRT
     -t 20 -c:v libx264 -preset ultrafast -pix_fmt yuv420p \
     -g 50 -keyint_min 50 -sc_threshold 0 -bf 3 -b:v 350k \
     -c:a aac -b:a 64k -c:s srt -metadata:s:s:0 language=eng -f matroska "$DAX_FIXTURE"
-DAX_VOD_FIXTURE="$DAX_FIXTURE" swift test --filter VODOpenSeekIntegrationTests
+DAX_VOD_FIXTURE="$DAX_FIXTURE" swift test --filter "VODOpenSeekIntegrationTests${DAX_VOD_TEST:+/$DAX_VOD_TEST}"

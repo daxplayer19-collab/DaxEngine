@@ -562,6 +562,7 @@ The count `K` also sets how far back the picture alignment will restamp (`maxBac
 
 - **Parameters** are written straight into one of `maxFramesInFlight` preallocated shared `MTLBuffer`s (`DoviMetalParams.serialize(into:)`), bound with `setBuffer` for both kernels. No `Data`, no heap arrays per frame.
 - **Output pool** gets `kCVPixelBufferPoolAllocationThresholdKey` = the renderer's FEL look-ahead (9) + the frame on screen and the one the display layer retains (2) + the in-flight slots (2) + 1, so 14. A refused buffer would put a base-layer frame on screen, a visible brightness step, so past the threshold a burst draws on a reserve of 3 more. Only with the reserve spent does the composer wait, for at most about 36 ms (a 300 ms wait stalled the VideoToolbox callback and starved audio into rebuffers on device). Then the frame bypasses instead of growing the pool.
+- **Fallback counts.** `DoviFelComposer.fallbackCounts` totals, since the composer was created, the frames the pool refused at its threshold and the command buffers that reported an error. Both hand back nil. Through the pool the frame then goes out as its base layer. In place a GPU failure is reported as corrupt, because the base-layer buffer is already half written. A test that pushes many frames through `composeAsync` accounts for these rather than assuming every frame composes, because a loaded machine can starve the delivery queue until the pool runs dry (AE#1292).
 
 #### Chroma sampling (experimental switch)
 
@@ -611,7 +612,7 @@ An `OrderedDelivery` object owned by the decoder, not the composer:
 
 ```swift
 final class OrderedDelivery {
-    private let queue = DispatchQueue(label: "de.superuser404.dovi.delivery", qos: .userInteractive)
+    private let queue = DispatchQueue(label: "com.daxengine.dovi.delivery", qos: .userInteractive)
     // Confined to `queue`: no lock.
     private var epoch: UInt64 = 0
     private var nextToEmit: UInt64 = 0
@@ -729,7 +730,7 @@ Our process alone falls by about 300 MB; the decoder service gains about 170 MB.
 `[DoviFelComposer] gpu … ms/frame` is the same kind of line, once per 120 composed frames. Both are `.verbose`: they go to OSLog's debug level and never reach the host handler, so they cost nothing unless the category's debug level is on:
 
 ```
-log stream --level debug --predicate 'subsystem == "de.superuser404.DaxEngine" && category == "sw.playback"'
+log stream --level debug --predicate 'subsystem == "com.daxengine.DaxEngine" && category == "sw.playback"'
 ```
 
 **Session totals (default level).** A second line, `[DualLayerVideoDecoder] totals: composed=…, bypassDeadline=…, bypassHeldWall=…, bypassBackstop=…`, goes out at the default level, so a host's log carries it without a debug build. It is the session-wide count of composed frames and of the base frames released by the deadline, the held-wall bound and the backstop. It is sent at most every 10 s and only when one of the counts moved since the last one, so a device run is judged from it.
@@ -796,7 +797,7 @@ xcrun devicectl device copy from --device <name> --domain-type appDataContainer 
 # crash reports, including backboardd's
 xcrun devicectl device info files --device <name> --domain-type systemCrashLogs --no-recurse
 # live Dolby Vision diagnostics (text logs; the signposts are categories dovi.compose and dovi.delivery)
-log stream --predicate 'subsystem == "de.superuser404.DaxEngine" AND category == "sw.playback"'
+log stream --predicate 'subsystem == "com.daxengine.DaxEngine" AND category == "sw.playback"'
 ```
 
 `info files` takes `--subdirectory` and accepts `--username`; `copy from` takes `--source` and rejects `--username`. The absence of a `JetsamEvent` for the day rules out a memory kill.

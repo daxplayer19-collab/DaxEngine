@@ -14,7 +14,7 @@ How to add DaxEngine to an app, what it needs, and how to turn on the optional c
 Swift Package Manager:
 
 ```swift
-.package(url: "https://github.com/superuser404notfound/DaxEngine", from: "7.83.0")
+.package(url: "https://github.com/superuser404notfound/DaxEngine", from: "7.85.0")
 ```
 
 Then link the `DaxEngine` product. Add `DaxEngineSMB` too if you want to play from SMB shares ([guide.md › SMB shares](guide.md#smb-shares)).
@@ -32,16 +32,20 @@ Next step: [guide.md › First player](guide.md#first-player).
 | Swift | 6.4 |
 | Xcode | 27.0 |
 
-**Toolchain.** The Swift and Xcode rows are the toolchain CI builds and tests with (GitHub's `xcode-27` image). Older toolchains are not supported. The OS floor is iOS / tvOS 17.4 and macOS 14.4, with newer calls behind `#available`. Every build checks those calls against the floor, so a call that needs a newer OS without a check does not compile.
+**Toolchain.** The Swift and Xcode rows are the toolchain main's CI builds and tests with (GitHub's `xcode-27` image), and every merge runs there. Older toolchains are not supported. The OS floor is iOS / tvOS 17.4 and macOS 14.4, with newer calls behind `#available`. Every build checks those calls against the floor, so a call that needs a newer OS without a check does not compile.
+
+PRs from branches of this repo run the three `swift test` jobs on the maintainer's Mac with a newer Xcode 27 first. That run is a pre-check, not the toolchain gate. Fork PRs and Dependabot PRs run on GitHub's image.
 
 What CI runs:
 
 | Job | When | What |
 | --- | --- | --- |
-| `ci.yml` | Every change | Tests on macOS with and without the optional components, builds the test target for the iOS and tvOS Simulator, and checks the doc links |
-| `ci-extended.yml` | Nightly, and before each release | Release build, visionOS, the device SDKs with every optional component, a test pass on a one-thread pool, and the probe harnesses |
+| `ci.yml` | Every change | Tests on macOS with and without the optional components, the integration tests in a job of their own, builds the test target for the iOS and tvOS Simulator, and checks the doc links |
+| `ci-extended.yml` | Nightly, and before each release | Release build, visionOS, the device SDKs with every optional component, a test pass on a one-thread pool, the probe harnesses, and the flake census (three passes, red tests reported on [#1325](https://github.com/superuser404notfound/DaxEngine/issues/1325)) |
 | `xcode26-compat.yml` | Weekly (best effort), and before each release | Builds the package for tvOS and iOS with Xcode 26.3 (Swift 6.2). A break there is known before a release ships, but it does not block one. |
 | `floor-smoke.yml` | Weekly (best effort), and before each release | Plays a VP9 and an H.264 clip on the iOS 17.5 and tvOS 17.5 Simulators ([Probes/FloorSmoke](../Probes/FloorSmoke/README.md)), so the code paths below 18 run somewhere. |
+
+The run before a release tag goes to the maintainer's Mac (`gh workflow run ci-extended.yml -f runner=aether-local`), because GitHub's macOS runners sometimes queued it for half an hour or cancelled it. It runs the same jobs there one after another, without the flake census. The Mac's Xcode 27 can be newer than GitHub's image, so the nightly run on `xcode-27` stays the toolchain gate for these builds too.
 
 **Below iOS / tvOS 18 and macOS 15.** Playback works the same. Two things differ:
 
@@ -105,7 +109,7 @@ How each works and how close the fold gets to the composed picture: [Dolby Visio
 List the traits on the package dependency:
 
 ```swift
-.package(url: "https://github.com/superuser404notfound/DaxEngine", from: "7.83.0",
+.package(url: "https://github.com/superuser404notfound/DaxEngine", from: "7.85.0",
          traits: ["TrueHDObjectAudio", "DTSXObjectAudio", "DolbyVisionFelCurves", "DolbyVisionStillReshaping"])
 ```
 
@@ -141,7 +145,12 @@ The first `DaxEngine()` in the process logs which FFmpeg answered, once. Install
 [FFmpeg] libavcodec 62.28.102, libavformat 62.6.100, libavutil 60.13.100, libswresample 6.0.100
 ```
 
-When a major version does not match the headers the engine compiled against, that line becomes an `ERROR:` naming the mismatch, the likely cause, and the two commands that show it:
+The line becomes an `ERROR:` in two cases. Each names what is wrong, the likely cause, and the two commands that show it:
+
+- A library's major version does not match the headers the engine compiled against.
+- A library is served by an image other than FFmpegBuild's `DaxLib*` framework, even with a matching major. The engine asks dyld (`dladdr`) which binary its `<lib>_version()` call landed in.
+
+The second case exists because a matching major says nothing about which codecs the other build includes. Example (AE#1281): an app linking VLCKit 4 got an FFmpeg with the same majors but without libzvbi, so every DVB teletext track ended in `noDecoderRegistered`, and the version check stayed quiet.
 
 ```
 $ nm -m <executable> | grep _avcodec_find_encoder     # which binary wins
@@ -208,4 +217,4 @@ DaxEngine uses [Semantic Versioning](https://semver.org). The public API (every 
 | Minor | Adds public API or codec / format support |
 | Patch | Fixes bugs, no public API change |
 
-Teams that want to opt into minor versions explicitly pin `.upToNextMinor(from: "7.83.0")`.
+Teams that want to opt into minor versions explicitly pin `.upToNextMinor(from: "7.85.0")`.

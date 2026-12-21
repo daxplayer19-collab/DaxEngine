@@ -116,6 +116,7 @@ extension DaxEngine {
     }
 
     nonisolated static func restoreChannelPreferenceBaseline(reason: String) {
+        BitstreamOutput.restoreSampleRate()
         let ledger = ChannelPreferenceLedger.shared
         guard let baseline = ledger.takeBaseline() else { return }
         let session = AVAudioSession.sharedInstance()

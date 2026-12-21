@@ -33,7 +33,7 @@ set -euo pipefail
 
 VERSION="${VERSION:-2.0.2}"
 APP_NAME="${APP_NAME:-DaxEngine Demo}"
-BUNDLE_ID="${BUNDLE_ID:-de.superuser404.DaxEngine.DemoPlayer}"
+BUNDLE_ID="${BUNDLE_ID:-com.daxengine.DaxEngine.DemoPlayer}"
 DEVELOPER_ID="${DEVELOPER_ID:-}"
 NOTARY_PROFILE="${NOTARY_PROFILE:-}"
 

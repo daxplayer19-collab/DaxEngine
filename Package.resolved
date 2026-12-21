@@ -1,42 +1,33 @@
 {
-  "originHash": "3447de4a46c72cefe461c1ea359519a84b08d9e30653cf5aea5ee242294be540",
-  "pins": [
+  "originHash" : "975a82b57dcbf2b688393a620dd8c695faf8e1b38c3956c54b525a92da28b1ba",
+  "pins" : [
     {
-      "identity": "ffmpegbuild",
-      "kind": "remoteSourceControl",
-      "location": "https://github.com/daxplayer19-collab/FFmpegBuild",
-      "state": {
-        "revision": "e42ba9e811cec996887a6033ed4928a382cfa8eb",
-        "version": "4.1.3-dax.1"
+      "identity" : "ffmpegbuild",
+      "kind" : "localSourceControl",
+      "location" : "/Users/d3vpair/Documents/DaxEngineForks/FFmpegBuild",
+      "state" : {
+        "revision" : "0647c130bb8a67cfcb0fc6d19d93579223836dfa",
+        "version" : "4.2.2-dax.1"
       }
     },
     {
-      "identity": "libdovi",
-      "kind": "remoteSourceControl",
-      "location": "https://github.com/daxplayer19-collab/LibDovi",
-      "state": {
-        "revision": "61a67e6b8dce9b2bd2dda53423a1ae5137d57b0e",
-        "version": "2.2.0-dax.1"
+      "identity" : "libdovi",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/daxplayer19-collab/LibDovi",
+      "state" : {
+        "revision" : "61a67e6b8dce9b2bd2dda53423a1ae5137d57b0e",
+        "version" : "2.2.0-dax.1"
       }
     },
     {
-      "identity": "libtruehd",
-      "kind": "remoteSourceControl",
-      "location": "https://github.com/daxplayer19-collab/LibTrueHD",
-      "state": {
-        "revision": "c5661340ada0898f6535261fa5e849d6f33582e6",
-        "version": "3.2.1-dax.1"
-      }
-    },
-    {
-      "identity": "smbclient",
-      "kind": "remoteSourceControl",
-      "location": "https://github.com/daxplayer19-collab/SMBClient",
-      "state": {
-        "revision": "e636c2b2458930770932a36d311ec9d478575b90",
-        "version": "0.3.1"
+      "identity" : "smbclient",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/daxplayer19-collab/SMBClient",
+      "state" : {
+        "revision" : "e636c2b2458930770932a36d311ec9d478575b90",
+        "version" : "0.3.1"
       }
     }
   ],
-  "version": 3
+  "version" : 3
 }
