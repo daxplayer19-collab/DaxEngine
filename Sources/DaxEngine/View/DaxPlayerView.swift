@@ -84,6 +84,11 @@ public final class DaxPlayerView: PlatformBaseView, HeldStillSurface {
         super.layout()
         applyLayerFrame()
     }
+
+    public override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        bindingEngine?.refreshMacWindowOcclusionObservation()
+    }
     #endif
 
     /// The picture's size while picture in picture is active (nil otherwise). A system PiP window

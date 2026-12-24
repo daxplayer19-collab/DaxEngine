@@ -12,6 +12,9 @@ extension DaxEngine {
     // MARK: - App Lifecycle
 
     func setupLifecycleObservers() {
+        #if os(macOS)
+        setupMacOcclusionObservers()
+        #endif
         #if os(iOS) || os(tvOS)
         let nc = NotificationCenter.default
 
@@ -266,6 +269,9 @@ extension DaxEngine {
         settlePlayRequestedDuringLoad()
         settleOwedBackgroundAction()
         settleOwedUpscaleNativeReturn()
+        #if os(macOS)
+        reconcileMacWindowOcclusion()
+        #endif
     }
 
     /// AE#1117: the one place a play press held during a load is acted on. Runs before the owed

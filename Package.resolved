@@ -1,10 +1,10 @@
 {
-  "originHash" : "975a82b57dcbf2b688393a620dd8c695faf8e1b38c3956c54b525a92da28b1ba",
+  "originHash" : "eb95928beebab09f0db86834e4d1944bec488f4c8366d8555ef64efcad687004",
   "pins" : [
     {
       "identity" : "ffmpegbuild",
-      "kind" : "localSourceControl",
-      "location" : "/Users/d3vpair/Documents/DaxEngineForks/FFmpegBuild",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/daxplayer19-collab/FFmpegBuild",
       "state" : {
         "revision" : "0647c130bb8a67cfcb0fc6d19d93579223836dfa",
         "version" : "4.2.2-dax.1"

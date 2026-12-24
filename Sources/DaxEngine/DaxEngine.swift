@@ -81,6 +81,9 @@ public final class DaxEngine: ObservableObject {
             }
             // A renderer path has no player for the Atmos output activator to observe; it follows this.
             atmosOutputActivator?.refresh()
+            #if os(macOS)
+            reconcileMacWindowOcclusion()
+            #endif
             if let logTag { EngineLog.emit("[DaxEngine:\(logTag)] state=\(state)", category: .engine) }
         }
     }
@@ -1302,6 +1305,7 @@ public final class DaxEngine: ObservableObject {
         didSet {
             #if os(macOS)
             updatePictureInPictureTracking()
+            reconcileMacWindowOcclusion()
             #endif
             updatePictureFit()
             refreshUpscaleWindowRequest()
@@ -1595,6 +1599,11 @@ public final class DaxEngine: ObservableObject {
     /// #127: pending grace-window teardown (sleep task + the background-task assertion holding it).
     var backgroundGraceTask: Task<Void, Never>?
     var backgroundGraceAssertion: UIBackgroundTaskIdentifier = .invalid
+    #endif
+    #if os(macOS)
+    /// Seconds a macOS player window stays hidden/minimized before software video decode pauses.
+    public var macWindowOcclusionGraceSeconds: Double = 4.0
+    let macOcclusionTracker = MacWindowOcclusionTracker()
     #endif
     /// Armed by an audio-session interruption that paused an intent-to-play session; fires play()
     /// on interruption end (see the observer in setupLifecycleObservers). Disarmed by user pause()
@@ -2640,6 +2649,9 @@ public final class DaxEngine: ObservableObject {
         boundSurfaces.removeAll { $0.view == nil || $0.view === view }
         boundSurfaces.append(BoundSurface(view: view))
         presentCurrentLayer()
+        #if os(macOS)
+        refreshMacWindowOcclusionObservation()
+        #endif
     }
 
     /// Bind the surface the engine holds the picture on across the item swap of an audio-track switch,
@@ -2671,6 +2683,9 @@ public final class DaxEngine: ObservableObject {
         guard wasPresenting else { return }
         view.detach()
         presentCurrentLayer()
+        #if os(macOS)
+        refreshMacWindowOcclusionObservation()
+        #endif
     }
 
     /// Another engine bound `view` (#188's engine swap on a reused view). It is no longer ours to
@@ -2684,6 +2699,9 @@ public final class DaxEngine: ObservableObject {
         guard wasPresenting else { return }
         view.detach()
         presentCurrentLayer()
+        #if os(macOS)
+        refreshMacWindowOcclusionObservation()
+        #endif
     }
 
     /// While PiP is active the bound view shapes the software layer to the picture so the window does
@@ -9196,6 +9214,9 @@ public final class DaxEngine: ObservableObject {
         stopInternal(resetDisplayCriteria: resetDisplayCriteria,
                      finalTeardown: finalTeardown ?? resetDisplayCriteria,
                      cacheCleanupReason: .sessionStopped)
+        #if os(macOS)
+        resetMacWindowOcclusionForSessionEnd()
+        #endif
         endSourceByteStore()
         state = .idle
         // #361: the sequence ends here without ever reaching its last checkpoint, which is the whole
@@ -10954,6 +10975,9 @@ public final class DaxEngine: ObservableObject {
         // A deactivation still queued from a previous teardown must not land on this session (#215).
         audioSessionDeactivationTask?.cancel()
         audioSessionDeactivationTask = nil
+        #endif
+        #if os(macOS)
+        resetMacWindowOcclusionForSessionEnd()
         #endif
         // tearDown() unloads the AVPlayer item before the loopback server is torn down to avoid noisy races.
         // keepNativeHost preserves NativeAVPlayerHost + currentAVPlayer across native->native reloads:
