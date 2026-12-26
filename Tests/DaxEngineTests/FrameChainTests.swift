@@ -512,6 +512,25 @@ struct LineArtUpscalerTests {
         #expect(up.upscale(try ChainFrames.gradient(2560, 1440, tenBit: false), pts: .invalid) == nil)
         #expect(!up.isDisabled)
     }
+
+    /// AE#1363: an odd size has pipelines of its own. A stream that changes to one builds them on the build queue
+    /// and frames pass through until they are in, so the decoder's thread never waits for the compile.
+    @Test
+    @available(macOS 26, iOS 26, tvOS 26, visionOS 26, *)
+    func aChangeToAnOddSizeCompilesOffTheDecoderThread() throws {
+        FrameUpscaler.resetLineArtKernelsForTesting()
+        let queue = DispatchQueue(label: "test.lineArt.build")
+        let up = try #require(FrameUpscaler(plan: try plan(640, 360), frameInterval: 1, buildQueue: queue))
+        queue.sync {}
+        _ = try #require(up.upscale(try ChainFrames.gradient(640, 360, tenBit: false), pts: .invalid))
+        // Same parity, kernels compiled: rebuilt in place, no frame passes through.
+        _ = try #require(up.upscale(try ChainFrames.gradient(640, 340, tenBit: false), pts: .invalid))
+        let odd = try ChainFrames.gradient(639, 359, tenBit: false)
+        #expect(up.upscale(odd, pts: .invalid) == nil, "the frame passes through while the odd kernels compile")
+        queue.sync {}
+        _ = try #require(up.upscale(odd, pts: .invalid))
+        #expect(up.plan.scaler == .lineArt && up.plan.sourceWidth == 639 && !up.isDisabled)
+    }
 }
 
 /// `UpscaleScaler.lanczos` on the GPU: the planes come out as the CPU reference computes them from the same
@@ -750,8 +769,10 @@ struct EWAUpscalerTests {
         let maxCode = tenBit ? 1023 : 255
         // nil: the device's threadgroup memory. 16 KB: an A8 or A10X, where a plan whose tile does not fit
         // runs the any-ratio kernel.
-        for limit in [nil, 16_384] as [Int?] {
         for size in Self.sizes {
+        // By plane and component. The threadgroup limit does not change what the picture should be.
+        var references: [[[Int]]] = [[], []]
+        for limit in [nil, 16_384] as [Int?] {
             let scaler = try EWAPlaneScaler(device: device, queue: queue, sourceWidth: size.0, sourceHeight: size.1,
                                             targetWidth: size.2, targetHeight: size.3, settings: settings,
                                             threadgroupMemory: limit)
@@ -779,10 +800,15 @@ struct EWAUpscalerTests {
                 let (low, span) = plane == 0 && settings.sigmoid ? (16 * shift, 219 * shift) : (0, Double(maxCode))
                 var worst = 0
                 for comp in 0..<src.c {
-                    let codes = (0..<(src.w * src.h)).map { Int(src.values[$0 * src.c + comp]) }
-                    let want = planeTaps.scale(codes, width: src.w, height: src.h, outputWidth: ow, outputHeight: oh,
-                                               offset: plane == 0 ? (0, 0) : ChromaSiting.left.chromaOffset,
-                                               maxCode: maxCode, low: low, span: span)
+                    if references[plane].count == comp {
+                        let codes = (0..<(src.w * src.h)).map { Int(src.values[$0 * src.c + comp]) }
+                        references[plane].append(planeTaps.scale(
+                            codes, width: src.w, height: src.h, outputWidth: ow, outputHeight: oh,
+                            offset: plane == 0 ? (0, 0) : ChromaSiting.left.chromaOffset,
+                            maxCode: maxCode, low: low, span: span))
+                    }
+                    let want = references[plane][comp]
+                    #expect(want.count == ow * oh)
                     for y in 0..<fullH {
                         for x in 0..<fullW {
                             let value = Int(got.values[(y * fullW + x) * src.c + comp])

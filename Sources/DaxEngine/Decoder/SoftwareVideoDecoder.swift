@@ -53,11 +53,15 @@ final class SoftwareVideoDecoder: VideoDecodingPipeline, @unchecked Sendable {
     /// smeared picture names its own cause instead of looking like a renderer bug.
     private var loggedSARReject = false
 
-    /// AV1 Dolby Vision Profile 10.1 (`AV1DolbyVisionRPU.carriesProfile10_1`): every frame gets the RPU
+    /// AV1 Dolby Vision (`AV1DolbyVisionRPU.Kind`): every frame gets the RPU
     /// of its temporal unit attached, the way `HardwareVideoDecoder` does it where AV1 decodes in
     /// hardware. The frames already come from a pool of our own, which is what the system's Dolby Vision
     /// display management needs to apply an attached RPU (see `HardwareVideoDecoder.handleDecodedFrame`).
-    private var attachesAV1DolbyVisionRPU = false
+    private var av1DolbyVision: AV1DolbyVisionRPU.Kind?
+    /// `dolbyVisionHandling` resolved to the base layer: 10.1 and 10.4 keep their RPU to themselves. Set before
+    /// `open`.
+    var presentsAV1BaseLayer = false
+    private var attachesAV1DolbyVisionRPU: Bool { av1DolbyVision != nil }
     private let rpuTable = AV1DolbyVisionRPUTable(logPrefix: "[SWDecoder]")
     /// The stream has a Dolby Vision record, whatever its tags say. Set in `open`, before the first frame.
     private var isDolbyVision = false
@@ -465,14 +469,14 @@ final class SoftwareVideoDecoder: VideoDecodingPipeline, @unchecked Sendable {
             ? HDR10StaticMetadataSEI.fromCodedSideData(codecpar) : .none
         let bitsPerSample = codecpar.pointee.bits_per_raw_sample
         let isHDRTransfer = ColorAttachments.isHDRTransfer(codecpar.pointee.color_trc)
-        use10Bit = bitsPerSample > 8 || isHDRTransfer
-        attachesAV1DolbyVisionRPU = AV1DolbyVisionRPU.carriesProfile10_1(stream: stream)
+        av1DolbyVision = AV1DolbyVisionRPU.kind(stream: stream, baseLayerOnly: presentsAV1BaseLayer)
+        use10Bit = bitsPerSample > 8 || isHDRTransfer || av1DolbyVision == .ipt
         isDolbyVision = DaxEngine.dvConfig(stream: stream) != nil
 
         // Release-visible log (no #if DEBUG): needed for TestFlight users and DrHurt #4 black-screen reports.
         EngineLog.emit("[SWDecoder] Opened: \(codecpar.pointee.width)x\(codecpar.pointee.height), codec=\(String(cString: codec.pointee.name)), threads=\(ctx.pointee.thread_count), \(use10Bit ? "10-bit" : "8-bit")"
                        + (videoToolboxParameters != nil ? ", VideoToolbox hwaccel" : "")
-                       + (attachesAV1DolbyVisionRPU ? ", Dolby Vision 10.1 (RPU attached per frame)" : "")
+                       + (av1DolbyVision.map { ", Dolby Vision \($0.label) (RPU attached per frame)" } ?? "")
                        + (gpuConverter != nil ? ", P010 and film grain on the GPU" : "")
                        + (conversionPipeline != nil ? " (\(GPUFrameConverter.slotCount) frames in flight)" : ""),
                        category: .swPlayback)
@@ -749,15 +753,14 @@ final class SoftwareVideoDecoder: VideoDecodingPipeline, @unchecked Sendable {
 
             // #131: A53 captions surface as decoded-frame side data on the FFmpeg path (MPEG-2
             // picture user data and friends). Presentation order by construction of decoder output.
-            if let onA53 = onA53Captions,
-               let sd = av_frame_get_side_data(f, AV_FRAME_DATA_A53_CC),
-               let sdData = sd.pointee.data, sd.pointee.size >= 3,
-               f.pointee.pts != Int64.min, timeBase.den > 0 {
-                let extracted = CCDataParser.parseCCDataTriplets(bytes: sdData, count: Int(sd.pointee.size))
-                if !extracted.isEmpty {
-                    let pts = Double(f.pointee.pts) * Double(timeBase.num) / Double(timeBase.den)
-                    onA53(extracted, pts)
+            // Frames without any are reported too: they are the CEA-708 decoder's clock.
+            if let onA53 = onA53Captions, f.pointee.pts != Int64.min, timeBase.den > 0 {
+                var extracted: [CCDataParser.CCTriplet] = []
+                if let sd = av_frame_get_side_data(f, AV_FRAME_DATA_A53_CC),
+                   let sdData = sd.pointee.data, sd.pointee.size >= 3 {
+                    extracted = CCDataParser.parseCCDataTriplets(bytes: sdData, count: Int(sd.pointee.size))
                 }
+                onA53(extracted, Double(f.pointee.pts) * Double(timeBase.num) / Double(timeBase.den))
             }
 
             let isInterlaced = (f.pointee.flags & (1 << 3)) != 0  // AV_FRAME_FLAG_INTERLACED
@@ -946,8 +949,8 @@ final class SoftwareVideoDecoder: VideoDecodingPipeline, @unchecked Sendable {
             guard let converted else { return }
             pixelBuffer = converted
         }
-        if attachesAV1DolbyVisionRPU {
-            AV1DolbyVisionRPUTable.attach(AV1DolbyVisionRPU.attachEnabled ? rpu : nil, to: pixelBuffer)
+        if let av1DolbyVision {
+            AV1DolbyVisionRPUTable.attach(AV1DolbyVisionRPU.attachEnabled ? rpu : nil, to: pixelBuffer, kind: av1DolbyVision)
         }
 
         reportDecodedFormat(pixelBuffer: pixelBuffer)

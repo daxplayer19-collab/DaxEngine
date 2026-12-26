@@ -309,10 +309,16 @@ final class FrameUpscaler: @unchecked Sendable {
     /// while they compile waits for the cache instead of compiling the same network a second time.
     private static let lineArtWarmQueue = DispatchQueue(label: "DaxEngine.lineArtWarm", qos: .utility)
 
+    /// Forgets the compiled line-art kernels, after what is still warming.
+    static func resetLineArtKernelsForTesting() {
+        lineArtWarmQueue.sync {}
+        LineArtKernels.resetForTesting()
+    }
+
     private static func warmLineArtLadder(_ plan: UpscalePlan, gpu: GPU) {
         guard plan.scaler == .lineArt, plan.lineArt.cheaper != nil else { return }
         let device = UncheckedSendable(gpu.device)
-        lineArtWarmQueue.async { LineArtKernels.warm(plan.lineArt, device: device.value) }
+        lineArtWarmQueue.async { LineArtKernels.warm(plan.lineArt, size: (plan.sourceWidth, plan.sourceHeight), device: device.value) }
     }
 
     private func install(_ built: Result<UncheckedSendable<Stage>, Error>, ms: Double, generation: Int) {
@@ -345,12 +351,21 @@ final class FrameUpscaler: @unchecked Sendable {
 
     /// The zoom the bound view applies to the picture, nil for none. The next frame switches the stage:
     /// to one Lanczos pass from the visible window while there is a zoom, back to the whole-frame stage
-    /// when it ends. Each windowed frame carries its window (`UpscaleWindowTag`), so the renderer can
+    /// when it ends. A line-art or ML stage stays whole (`windowsUnderZoom`). Each windowed frame carries its window (`UpscaleWindowTag`), so the renderer can
     /// lay the layer out to it from the frame on that the window applies to.
     func setWindowRequest(_ request: UpscaleWindowRequest?) {
         processLock.lock()
         windowRequest = request
         processLock.unlock()
+    }
+
+    /// Whether the stage cuts a window under a zoom, or may once it is built: a fallback from line art builds
+    /// Lanczos off this thread, and its first frame already follows the request it finds.
+    var windowsUnderZoom: Bool {
+        processLock.lock(); defer { processLock.unlock() }
+        guard !isDisabled, !windowRefused else { return false }
+        guard let stage else { return true }
+        return stage.plan.scaler == .lanczos
     }
 
     /// The overrun budget per frame, from the live frame interval.
@@ -636,8 +651,12 @@ final class FrameUpscaler: @unchecked Sendable {
             plan.ewa = settings
         }
         // An EWA stage compiles its kernel the first time a ratio comes up (580 ms on an A15), so it is built
-        // off the decoder's thread while frames pass through, like the first stage.
-        if plan.ewa != nil, let buildQueue {
+        // off the decoder's thread while frames pass through, like the first stage. So is a line-art stage whose
+        // kernels are not compiled: an odd width or height has pipelines of its own (AE#1363), and a size
+        // policy can reach line art for the first time here.
+        let compilesLineArt = plan.scaler == .lineArt
+            && !LineArtKernels.areCompiled(plan.lineArt, size: (width, height), device: gpu.device)
+        if plan.ewa != nil || compilesLineArt, let buildQueue {
             stage?.release()
             stage = nil
             buildGeneration += 1
@@ -645,7 +664,7 @@ final class FrameUpscaler: @unchecked Sendable {
             stageFrames = 0
             timingLines = 0
             EngineLog.emit("[Upscale] input size changed: \(width)x\(height) -> \(plan.targetWidth)x\(plan.targetHeight), "
-                           + "building EWA Lanczos", category: .swPlayback)
+                           + "building " + (compilesLineArt ? "line art" : "EWA Lanczos"), category: .swPlayback)
             buildAsync(plan, on: buildQueue, generation: buildGeneration)
             return false
         }
@@ -784,7 +803,7 @@ final class FrameUpscaler: @unchecked Sendable {
         var lower = plan
         lower.lineArt = next
         // The old stage goes first, so its textures are free before the lower one allocates (Metal keeps
-        // what a frame still in flight uses): restore L at 1080p holds about 130 MB.
+        // what a frame still in flight uses): restore L at 1080p holds about 90 MB.
         stage?.release()
         stage = nil
         let rebuilt: Stage
@@ -1021,9 +1040,13 @@ final class FrameUpscaler: @unchecked Sendable {
     /// `processLock` held, before the frame is encoded. A windowed stage builds in a few milliseconds
     /// (Lanczos taps, kernels already compiled), so it is built on this thread; the whole-frame stage stays
     /// built beside it (`parkedStage`).
+    ///
+    /// Only a Lanczos stage is windowed: the window is a Lanczos pass, and under line art or the ML pass it
+    /// would trade the scaler the title asked for against a sharper zoom. Those keep the whole frame and the
+    /// compositor zooms it.
     private func applyWindow(input: CVPixelBuffer, picture: PictureRegion) {
         guard let current = stage else { return }
-        let wanted: UpscalePlan? = windowRefused ? nil : windowRequest.flatMap { request in
+        let wanted: UpscalePlan? = windowRefused || current.plan.scaler != .lanczos ? nil : windowRequest.flatMap { request in
             let sar = Self.pixelAspectRatio(of: input)
             let display = CGSize(width: initialPlan.displayWidth, height: initialPlan.displayHeight)
             return UpscaleRouteDecision.windowPlan(

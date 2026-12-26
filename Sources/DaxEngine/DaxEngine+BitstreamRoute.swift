@@ -27,6 +27,7 @@ extension DaxEngine {
             return
         }
         bitstreamReconcileOwed = false
+        if playbackBackend == .software { updateUpscalerHoldsSoftwarePath() }
         let sends = sessionSendsBitstream
         let candidate = bitstreamPassthroughCandidate()
         let stop = sends && !candidate
@@ -41,13 +42,28 @@ extension DaxEngine {
         }
         bitstreamYieldedToSpeed = stop && (desiredRate ?? 1) != 1
         bitstreamTransportChangedUnderHost = false
+        let refused = bitstreamStepDownRefusals
+        bitstreamStepDownRefusals = []
+        let generation = loadGeneration
         bitstreamReanchorInFlight = true
         let goal = stop ? "decode" : retransport ? "send bursts on another transport" : "send bursts"
         EngineLog.emit("[Passthrough] \(reason): rebuilding at the playhead to \(goal)", category: .engine)
         Task { @MainActor in
-            do { try await self.reloadAtCurrentPosition() } catch {
-                EngineLog.emit("[Passthrough] rebuild for \(reason) did not finish: \(error)", category: .engine)
+            // The audio server that crashed under eight channels takes seconds to come back, and an item
+            // mounted before that failed with -11800/-19221 instead of decoding (AE#1302).
+            // The session can end or fail during the wait, so its state is checked again.
+            let goes = await self.waitForMediaServices(generation: generation)
+                && Self.audioDelayRecutIsPossible(state: self.state, isLive: self.isLive, liveWindow: self.liveWindow)
+                && self.sessionReloadRefusal == nil
+            if goes {
+                // The dying Remote IO may have asked for this same rebuild meanwhile.
+                self.bitstreamTransportChangedUnderHost = false
+                if self.loadGeneration == generation { self.bitstreamRefusedForRebuild = refused }
+                do { try await self.reloadAtCurrentPosition() } catch {
+                    EngineLog.emit("[Passthrough] rebuild for \(reason) did not finish: \(error)", category: .engine)
+                }
             }
+            self.bitstreamRefusedForRebuild = []
             self.bitstreamReanchorInFlight = false
             if self.bitstreamReconcileOwed { self.reconcileBitstreamRoute(reason: "after the rebuild") }
         }
@@ -68,11 +84,14 @@ extension DaxEngine {
     /// asked, so the probe's session calls do not land under audio that is still playing.
     func audioSwitchTakesBitstream(to streamIndex: Int32?, onNativeVideoHost: Bool, transcodes: Bool) async -> Bool {
         guard onNativeVideoHost, !transcodes, loadedOptions.sendsAnyBitstream, !loadedOptions.isLive,
-              let streamIndex, let track = audioTracks.first(where: { $0.id == Int(streamIndex) }),
+              let streamIndex, let track = audioTracks.first(where: { $0.id == Int(streamIndex) }) else { return false }
+        let generation = loadGeneration
+        await BitstreamOutput.refreshRoute()
+        guard loadGeneration == generation,
               bitstreamPolicy.candidate(for: track) != nil else { return false }
         guard !VideoRoutingPolicy.softwarePathCannotRepresent(
             codecID: lastDetectedVideoCodec, dvProfile: routedDVProfile, dvBlCompatID: sourceDVBLCompatID,
-            presentsDolbyVisionBaseLayer: false) else {
+            presentsDolbyVisionBaseLayer: false, opensProfile5: sourceOpensProfile5InSoftware) else {
             EngineLog.emit("[DaxEngine] bitstream passthrough: track \(streamIndex) stays decoded, the picture "
                            + "needs the native route", category: .engine)
             return false
@@ -92,8 +111,9 @@ extension DaxEngine {
     /// Remote IO did not start or went away, so the renderer plays the bursts: the stopgap receivers have
     /// turned into noise. The first time a source sees it, the session rebuilds at the playhead and the
     /// bursts get a fresh Remote IO. The second time, the source decodes. An interruption counts as
-    /// neither: its end rebuilds (`bitstreamRemoteIORetryOwed`). A media services reset rebuilds without
-    /// counting. Reports from a host that is no longer the session's are dropped.
+    /// neither: its end rebuilds (`bitstreamRemoteIORetryOwed`). A media services reset, or a
+    /// failure while the services are down, rebuilds without counting. Reports from a host that is no longer
+    /// the session's are dropped.
     func bitstreamOutputFailureReporter(for host: AnyObject) -> @Sendable (BurstOutputFailure) -> Void {
         let id = ObjectIdentifier(host)
         return { [weak self] failure in
@@ -109,7 +129,8 @@ extension DaxEngine {
             EngineLog.emit("[Passthrough] \(failure.reason); rebuilding when it ends", category: .engine)
             return
         }
-        guard failure.counts else {
+        // A failure while media services are down says nothing about the source.
+        guard failure.counts, !mediaServicesAreDown else {
             bitstreamTransportChangedUnderHost = true
             reconcileBitstreamRoute(reason: "\(failure.reason), rebuilding")
             return

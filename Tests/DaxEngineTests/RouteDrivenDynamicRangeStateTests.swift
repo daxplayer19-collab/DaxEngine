@@ -564,6 +564,9 @@ struct RouteDrivenDynamicRangeStateTests {
             transfer: AVCOL_TRC_ARIB_STD_B67, attachesDolbyVisionRPU: false) == .hlg)
         #expect(DaxEngine.softwareRouteVideoFormat(
             transfer: AVCOL_TRC_BT709, attachesDolbyVisionRPU: false) == .sdr)
+        // Profile 5 and AV1 10.0 declare no transfer.
+        #expect(DaxEngine.softwareRouteVideoFormat(
+            transfer: AVCOL_TRC_UNSPECIFIED, attachesDolbyVisionRPU: true) == .dolbyVision)
         #expect(DaxEngine.hdr10PlusUpgradedFormat(DaxEngine.softwareRouteVideoFormat(
             transfer: AVCOL_TRC_SMPTE2084, attachesDolbyVisionRPU: false)) == .hdr10Plus)
         #expect(DaxEngine.dynamicRangeState(
@@ -582,6 +585,9 @@ struct RouteDrivenDynamicRangeStateTests {
             .dolbyVision, displayCapabilities: Self.hdr10Display, perModeCapabilitiesObservable: true) == .hdr10)
         #expect(DaxEngine.softwareRouteDisplayFormat(
             .dolbyVision, displayCapabilities: Self.dvDisplay, perModeCapabilitiesObservable: true) == .dolbyVision)
+        #expect(DaxEngine.softwareRouteDisplayFormat(
+            .dolbyVision, baseTransfer: AVCOL_TRC_ARIB_STD_B67, displayCapabilities: Self.hdr10Display,
+            perModeCapabilitiesObservable: true) == .hlg)
         // macOS has no per-mode table and its RPU still reaches the pixels (AE#515); no table is no evidence.
         #expect(DaxEngine.softwareRouteDisplayFormat(
             .dolbyVision, displayCapabilities: Self.hdr10Display, perModeCapabilitiesObservable: false) == .dolbyVision)

@@ -21,7 +21,7 @@ let package = Package(
             name: "DaxEngine",
             path: "../..",
             traits: ["TrueHDObjectAudio", "DTSXObjectAudio", "DualLayerDolbyVision", "DolbyVisionStillReshaping",
-                     "DolbyVisionFelCurves"]
+                     "DolbyVisionFelCurves", "BitstreamMediaClock"]
         ),
     ],
     targets: [

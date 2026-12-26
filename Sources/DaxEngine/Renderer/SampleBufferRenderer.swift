@@ -284,6 +284,25 @@ final class SampleBufferRenderer: @unchecked Sendable {
         reorderLock.unlock()
     }
 
+    /// AE#1383: the video frame tap, given every accepted frame before subtitles are drawn on it.
+    /// Same locking as the observer.
+    private var _videoFrameTap: VideoFrameTapWorker?
+    func setVideoFrameTap(_ tap: VideoFrameTapWorker?) {
+        reorderLock.lock()
+        _videoFrameTap = tap
+        reorderLock.unlock()
+    }
+
+    /// The master clock on the source axis, nil while it stands.
+    var runningClockSeconds: Double? {
+        reorderLock.lock()
+        let timeline = _timeline
+        reorderLock.unlock()
+        guard let timebase = videoRenderer.timebase as CMTimebase?, CMTimebaseGetRate(timebase) > 0 else { return nil }
+        let seconds = CMTimeGetSeconds(CMTimebaseGetTime(timebase))
+        return timeline?.sourceSeconds(forRenderer: seconds) ?? seconds
+    }
+
     /// AE#395: the session's renderer axis, shared with the `AudioOutput` whose synchronizer this
     /// renderer runs on. Only the stamp on the sample buffer moves onto it; the reorder buffer, the
     /// frontier and the frame-time reports stay on the source axis. Guarded by `reorderLock`.
@@ -455,7 +474,7 @@ final class SampleBufferRenderer: @unchecked Sendable {
     /// `format` is the sample buffer's description, which carries the colour and aspect the readback
     /// drops (AE#1318); it is the cached one `createSampleBuffer` reuses, so keeping it costs nothing.
     private var _windowBySurface: [(surface: IOSurfaceID, tag: UpscaleWindowTag?, ptsSeconds: Double,
-                                    format: CMFormatDescription?)] = []
+                                    format: CMFormatDescription?, dolbyVision: CFDictionary?)] = []
     private static let windowBySurfaceCapacity = 32
 
     /// The window of `shown`, a frame the layer read back, nil inside for a whole frame. `.none` when the
@@ -481,6 +500,23 @@ final class SampleBufferRenderer: @unchecked Sendable {
         reorderLock.lock()
         defer { reorderLock.unlock() }
         return _windowBySurface.last { $0.surface == id }?.format
+    }
+
+    /// Puts back on `shown` what the readback dropped of a Dolby Vision frame: its RPU and its colour tags.
+    /// A Profile 5 still without them is shown as YCbCr, green and purple.
+    func restoreDolbyVision(onShown shown: CVPixelBuffer) {
+        guard let surface = CVPixelBufferGetIOSurface(shown)?.takeUnretainedValue() else { return }
+        let id = IOSurfaceGetID(surface)
+        reorderLock.lock()
+        let attachments = _windowBySurface.last { $0.surface == id }?.dolbyVision
+        reorderLock.unlock()
+        if let attachments { CVBufferSetAttachments(shown, attachments, .shouldPropagate) }
+    }
+
+    /// The propagated attachments of a frame with an RPU, nil for every other frame.
+    static func dolbyVisionAttachments(of buffer: CVPixelBuffer) -> CFDictionary? {
+        guard CVBufferCopyAttachment(buffer, DoviDisplayMetadata.rpuDataKey as CFString, nil) != nil else { return nil }
+        return CVBufferCopyAttachments(buffer, .shouldPropagate)
     }
 
     /// Told, off-main and with no lock held, when a frame with another window than the one before it went
@@ -1297,7 +1333,8 @@ final class SampleBufferRenderer: @unchecked Sendable {
             let id = IOSurfaceGetID(surface)
             _windowBySurface.removeAll { $0.surface == id }
             _windowBySurface.append((id, windowTag, pts.isNumeric ? CMTimeGetSeconds(pts) : -.infinity,
-                                     CMSampleBufferGetFormatDescription(sampleBuffer)))
+                                     CMSampleBufferGetFormatDescription(sampleBuffer),
+                                     Self.dolbyVisionAttachments(of: pixelBuffer)))
             if _windowBySurface.count > Self.windowBySurfaceCapacity { _windowBySurface.removeFirst() }
         }
         _lastEnqueuedFrame = pixelBuffer
@@ -1322,9 +1359,11 @@ final class SampleBufferRenderer: @unchecked Sendable {
         let observer = _frameEnqueuedObserver
         let generation = _flushGeneration
         let handoverHook = accepted ? _handoverHook : nil
+        let videoFrameTap = accepted ? _videoFrameTap : nil
         reorderLock.unlock()
         observer?(SoftwareVideoFrameTime(presentation: pts, generation: generation))
         if let handoverHook, pts.isNumeric { handoverHook(CMTimeGetSeconds(pts)) }
+        videoFrameTap?.offer(pixelBuffer, sourceSeconds: CMTimeGetSeconds(pts), generation: generation)
 
         reorderLock.lock()
         enqueueCount += 1

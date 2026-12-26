@@ -108,7 +108,12 @@ public final class DaxEngine: ObservableObject {
             // caused it can have landed, making that seek arm another one.
             if isBuffering, !oldValue, shouldCatchUpLive, let host = nativeHost,
                host.hasEverPlayed, !host.seekInFlight, !isSeeking, liveStallStartsAtEdge() {
-                pendingLiveCatchUp = (host.itemGeneration, currentSeekGeneration, currentTime, .stall)
+                // A fresh item can run dry before it reloads its playlist. That is still the outage
+                // its catch-up was armed for.
+                let armed = pendingLiveCatchUp.flatMap {
+                    $0.item == host.itemGeneration && $0.seek == currentSeekGeneration ? $0.cause : nil
+                }
+                pendingLiveCatchUp = (host.itemGeneration, currentSeekGeneration, currentTime, armed ?? .stall)
             }
             recomputePlaybackPhase()
         }
@@ -797,6 +802,9 @@ public final class DaxEngine: ObservableObject {
     /// Assigned before `sourceVideoFormat` / `sourceDVProfile`, so their publisher callbacks read it current.
     public internal(set) var sourceDVBLCompatID: Int? = nil
 
+    /// `HEVCDolbyVision.opensProfile5` for the loaded source: whether its Profile 5 may move to the software host.
+    var sourceOpensProfile5InSoftware = false
+
     /// AE#532: the profile the loaded source's own RPU reports, when the record was contradicted enough
     /// to be worth checking (`DolbyVisionRecordAudit`). nil for every other source, including one whose
     /// RPU could not be read. Held for the same reason as `sourceDVBLCompatID`: a reload has to judge the
@@ -864,6 +872,9 @@ public final class DaxEngine: ObservableObject {
 
     /// #846: the routing would have played this session natively, and only the upscale route took it to software.
     var sourceSoftwareOnlyForUpscale = false
+    /// The receiver answer a session that only the upscaler put on the software path stands on. The upscaler
+    /// refuses any AirPlay route, so it starts false; `recheckInterlaceRouteForAirPlayReceiver` moves it.
+    var upscaleRouteReceiverAnswer = false
 
     /// #846: the load generation whose disabled stage still owes the return to the native path.
     /// #957: the picture processing owes it the same way (`nativeReturnOwedBy` names which).
@@ -1016,14 +1027,16 @@ public final class DaxEngine: ObservableObject {
     @Published public internal(set) var airPlayPictureStaysLocal = false
 
     /// AE#1070, iOS: true while `airPlayPictureStaysLocal` is true and `setAirPlayReceiverShowsVideo(true)`
-    /// would move the picture to the receiver. Today that is interlaced H.264 on a URL source that can
-    /// reopen at its position: the engine reloads it onto the native route by itself. A host can offer a
+    /// would move the picture to the receiver. Today that is interlaced H.264, a title only the upscaler
+    /// put on the software path (AV1 only with the transcode route on) and a source the transcode route
+    /// takes, each on a URL source that can reopen at its position: the engine reloads it onto the native route by itself. A host can offer a
     /// "show it on the TV" action exactly while this is true, without knowing the routing rules.
     @Published public internal(set) var airPlayPictureCanMoveToReceiver = false
 
     /// iOS: true while `airPlayPictureStaysLocal` is true only because no video receiver was reported at
-    /// this load: the interlace rule (AE#1070) or the transcode route
-    /// (`LoadOptions.transcodesVideoForAirPlayReceiver`) would put the picture on one. Reporting one
+    /// this load: the interlace rule (AE#1070), the transcode route
+    /// (`LoadOptions.transcodesVideoForAirPlayReceiver`) or a load without the upscaler would put the
+    /// picture on one. Reporting one
     /// (`setAirPlayReceiverShowsVideo(true)`) moves it, by the engine's own reload on a URL source, at
     /// the host's next load on a seekable custom source (`airPlayRouteAwaitsLoad`). A host uses it to
     /// tell "this title's picture cannot leave the device" from "the picture is about to follow", so it
@@ -1037,9 +1050,9 @@ public final class DaxEngine: ObservableObject {
     }
 
     /// iOS: true while this session's route was decided for an AirPlay receiver answer that no longer holds,
-    /// and the engine will not move the session itself. Today that is interlaced H.264 on a seekable custom
-    /// source: the interlace rule (AE#1070) picked the software deinterlacer or the native route for the
-    /// receiver at load, the receiver answer changed since (`setAirPlayReceiverShowsVideo(_:)` or the
+    /// and the engine will not move the session itself. Today that is interlaced H.264, an upscaled title or a source
+    /// the transcode route takes, on a seekable custom source: the route was picked for the receiver at
+    /// load, the receiver answer changed since (`setAirPlayReceiverShowsVideo(_:)` or the
     /// wireless route), and a custom source keeps the route it loaded with until the next `load()`. A host
     /// that wants the picture to follow the receiver loads the source again at the playhead while this is
     /// true; the next load decides the route again and the flag drops.
@@ -1303,6 +1316,10 @@ public final class DaxEngine: ObservableObject {
     /// the keepalive policy + pause-safety read it.
     public var pictureInPictureActive = false {
         didSet {
+            if !pictureInPictureActive {
+                pictureInPictureFlagOutlivedSoftwareSession = false
+                releasePictureInPictureOutgoingHost()
+            }
             #if os(macOS)
             updatePictureInPictureTracking()
             reconcileMacWindowOcclusion()
@@ -1310,19 +1327,22 @@ public final class DaxEngine: ObservableObject {
             updatePictureFit()
             refreshUpscaleWindowRequest()
             nativeHost?.pictureInPictureActive = pictureInPictureActive
+            videoFrameTapController?.refresh()
             // SW-PiP Phase C: flip the frame compositor with the PiP state so subtitles appear in the
             // window and never double-draw under the fullscreen host overlay.
             softwareHost?.updateSubtitleCompositor(cues: subtitleCues + secondarySubtitleCues, enabled: pictureInPictureActive, delaySeconds: softwareSubtitleDelaySeconds)
             noteVideoPresentationToHost()
-            #if os(tvOS)
             // PiP window closed while backgrounded: nothing keeps the app running anymore, so the
-            // wedge-safe teardown is due before idle suspension (mirrors the iOS pause-while-backgrounded path).
+            // wedge-safe teardown is due before idle suspension. The pause does not cover it on iOS
+            // (AE#1372): AVKit pauses at will-stop, with this flag still up until did-stop.
             if closingPictureInPictureOwesBackgroundDecision(wasActive: oldValue) {
                 settleBackgroundDecisionAfterPictureInPictureClosed()
             }
-            #endif
         }
     }
+    /// A load left the flag up for a window the host built itself. The source it belonged to is gone
+    /// until the next software session has one, so a final stop in between goes by this.
+    var pictureInPictureFlagOutlivedSoftwareSession = false
     /// True while `stopInternal` clears `pictureInPictureActive` itself.
     var isResettingPictureInPictureForStop = false
     /// Whether the PiP flag going false is a window closing that owes the background decision. Not when
@@ -1499,6 +1519,17 @@ public final class DaxEngine: ObservableObject {
     /// SW-PiP bridge, the software-path analog of `currentAVPlayer`: set when a SW session has its
     /// display layer, nil on teardown. Hosts build their sample-buffer PiP ContentSource from it.
     @Published public internal(set) var softwarePiPSource: SoftwarePiPSource?
+    #if canImport(AVKit) && !os(watchOS)
+    /// AE#1334: the host's window that lives across loads, when it uses one.
+    weak var pictureInPictureSession: PictureInPictureSession?
+    /// The same one while its window is open, held so that the did-stop arrives after the host let go of
+    /// it. Without it the flag stays up on a reused engine.
+    var openPictureInPictureSession: PictureInPictureSession?
+    #endif
+    /// AE#1334: the native host whose picture an open PiP window still shows while a software session
+    /// comes up. iOS closes the window 20 ms after its player loses the item (iPhone, iOS 27).
+    var pictureInPictureOutgoingHost: NativeAVPlayerHost?
+    var pictureInPictureOutgoingRelease: AnyCancellable?
 
     /// #353: the size the software path's picture presents at, in pixels: the coded frame under the
     /// pixel aspect ratio the decoder attached. nil on every other path, before the first frame is
@@ -1545,6 +1576,12 @@ public final class DaxEngine: ObservableObject {
     /// `disabledReason` set if the stage switches itself off. nil when the stage is not running, and
     /// cleared with the session.
     @Published public internal(set) var activeUpscale: UpscaleStatus?
+
+    /// True while the upscaler alone keeps this session on the software path: a load of the same source with
+    /// both upscale options off plays it natively. A tvOS host can then still offer Picture in Picture, which
+    /// needs the native path there: turn the options off through `reloadAtCurrentPosition(applying:)`, then
+    /// start it. On a custom source that takes a new `load()`, since its rebuild keeps the software path.
+    @Published public internal(set) var upscalerHoldsSoftwarePath = false
 
     /// What the picture processing (`LoadOptions.videoProcessing`, #957) is doing for the current session.
     /// Published on the first processed frame, not when the load decides the route, and again with
@@ -1705,7 +1742,35 @@ public final class DaxEngine: ObservableObject {
     /// anyone stopped watching, and the host owns that second question.
     private var mediaServicesResetPending = false
 
+    /// Up from the lost notification to the reset one. A player built in between fails at once.
+    private(set) var mediaServicesAreDown = false
+
+    /// How long a rebuild waits for the reset notification. An Apple TV on tvOS 27.3.1 took 3 s (AE#1302).
+    nonisolated static let mediaServicesReturnCap: Duration = .seconds(10)
+    /// The cap this engine uses. A test that holds the wait open raises it past a frozen CI runner.
+    var mediaServicesReturnCap = DaxEngine.mediaServicesReturnCap
+
+    /// Holds a rebuild until media services are back, or until `cap` when the reset never comes.
+    /// False when another load or a stop took the session over during the wait.
+    func waitForMediaServices(generation: UInt64, cap: Duration? = nil) async -> Bool {
+        guard mediaServicesAreDown else { return true }
+        EngineLog.emit("[DaxEngine] #597 media services are down: the rebuild waits for them", category: .engine)
+        let clock = ContinuousClock()
+        let cap = cap ?? mediaServicesReturnCap
+        let deadline = clock.now + cap
+        while mediaServicesAreDown, loadGeneration == generation, clock.now < deadline {
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        if mediaServicesAreDown, loadGeneration == generation {
+            // Lowered here too, or every later rebuild would wait the full cap again.
+            mediaServicesAreDown = false
+            EngineLog.emit("[DaxEngine] #597 no media services reset within \(cap), rebuilding anyway", category: .engine)
+        }
+        return loadGeneration == generation
+    }
+
     func noteMediaServicesReset(lost: Bool) {
+        mediaServicesAreDown = lost
         mediaServicesResetPending = true
         dropAtmosOutputActivator()
         // AE#1302: on tvOS 27.4 beta the audio server crashed in its resampler as soon as the session ran
@@ -3318,6 +3383,13 @@ public final class DaxEngine: ObservableObject {
     /// steps down to its core): the next
     /// reconcile rebuilds even though the track stays on passthrough.
     var bitstreamTransportChangedUnderHost = false
+    /// What was refused when the built producer's transport stepped down to the next one or to decoding, until a rebuild
+    /// takes it along. Other rebuilds (Remote IO lost, an interruption's end) ask tvOS afresh.
+    var bitstreamStepDownRefusals: Set<BitstreamTransport> = []
+    /// The same, handed to the one load that rebuild starts. That load would ask for them again, build the
+    /// same producer and rebuild forever. Set right before the rebuild and cleared after it, so no other
+    /// title's load can take it.
+    var bitstreamRefusedForRebuild: Set<BitstreamTransport> = []
     /// Remote IO failures under bursts for one source (`noteBitstreamOutputFailure`). Not cleared per load,
     /// since the rebuild it asks for is a load of the same source.
     var bitstreamOutputFailures: (source: String, count: Int)?
@@ -3418,11 +3490,18 @@ public final class DaxEngine: ObservableObject {
     /// #95 audio tap lifecycle owner; nil when no tap installed. Torn down by stopInternal.
     var audioTapController: AudioTapController?
 
-    /// #77: in-band CEA-608 tap state. The tap owns the cue buffer and publishes snapshots; `ccCueSnapshot`
-    /// is the latest, mirrored into `subtitleCues` while the CC track is active.
+    /// AE#1383 video frame tap; nil when none is installed. Torn down by stopInternal.
+    var videoFrameTapController: VideoFrameTapController?
+
+    /// Whether the video frame tap delivers, and if not, why. See `installVideoFrameTap(maxFPS:maxWidth:)`.
+    @Published public internal(set) var videoFrameTapState: VideoFrameTapState = .off
+
+    /// #77: in-band closed-caption tap state. The tap owns one cue buffer per caption track and publishes
+    /// snapshots; `ccCueSnapshots` holds the latest of each by track id, mirrored into `subtitleCues`
+    /// while that track is active.
     var closedCaptionTap: ClosedCaptionTap?
-    var ccCueSnapshot: [SubtitleCue] = []
-    var ccLastSnapshotSeq: Int = 0
+    var ccCueSnapshots: [Int32: [SubtitleCue]] = [:]
+    var ccLastSnapshotSeqs: [Int32: Int] = [:]
 
     /// AE#359: SUBTITLES renditions the live master declared, ordinal-aligned with the track ids
     /// published from `liveSubtitleRenditionTrackIDBase`. The fetch task exists only while such a
@@ -3556,6 +3635,11 @@ public final class DaxEngine: ObservableObject {
     /// Test seam: suspends at the start of `loadSoftware` before host creation so tests can exercise
     /// pre-host supersession while `loadSoftware` owns `preopenedDemuxer`.
     var beforeSoftwareHostBuildForTesting: (@MainActor () async -> Void)?
+    /// Test seam: off joins a raw live source as before burst joins, on both routes. The software path
+    /// sizes a cushion-only ring as the cushion plus its margin and never starts deep for a source that
+    /// stopped flowing; the loopback serves its first manifest without judging that. A short fixture
+    /// that goes quiet on purpose can then still overrun the ring (AE#1267).
+    var liveBurstJoinsForTesting = true
     /// Test seam: suspends at the start of `loadAudio` before host creation so tests can exercise
     /// pre-host supersession while `loadAudio` owns `preopenedDemuxer`.
     var beforeAudioHostBuildForTesting: (@MainActor () async -> Void)?
@@ -3610,12 +3694,6 @@ public final class DaxEngine: ObservableObject {
         /// answered "not yet" rather than held.
         func markPending() { targets.forEach { $0.store.markExternalFillPending() } }
     }
-
-    /// Native WebVTT rendition store for the in-band CEA-608 track (#98). The CC tap feeds it (via
-    /// `updateClosedCaptionCues`) so 608 captions ride a native AVKit-selectable rendition and
-    /// survive PiP / AirPlay, not just the overlay. Nil when there is no 608 track or native
-    /// subtitles are off. Set in the load path, cleared with the tap.
-    var ccNativeStore: NativeSubtitleCueStore?
 
     /// Last ordinal the host requested via setNativeSubtitleSelected (nil after a deselect).
     /// The #93 stage-2 recovery reload swaps AVPlayerItems and legible selection is per-item,
@@ -4405,7 +4483,9 @@ public final class DaxEngine: ObservableObject {
         // moment. Read right after each wait, because the next swap replaces the item, and the AE#535 /
         // AE#667 guards have to judge the refusal's moment, not the fallback's seconds later.
         var refusal: (code: Int, eligible: Bool, switching: Bool)?
+        var refusedByReceiver = false   // AE#1356
         func noteRefusal() {
+            if host.startupReceiverRefused { refusedByReceiver = true }
             if let code = host.startupDisplayRejectionCode {
                 refusal = (code, AVPlayer.eligibleForHDRPlayback, displayCriteria.displayModeSwitchInProgress)
             }
@@ -4439,7 +4519,8 @@ public final class DaxEngine: ObservableObject {
                 hasMediaFallbackURL: session.mediaPlaylistURL != nil,
                 dataWaitRounds: dataWaitRounds,
                 productionFinished: productionFinished,
-                refusedByDisplay: refusal != nil
+                refusedByDisplay: refusal != nil,
+                refusedByReceiver: refusedByReceiver
             ) {
             case .proceed:
                 return
@@ -4480,11 +4561,12 @@ public final class DaxEngine: ObservableObject {
                 // may start where the cold DV handshake did not. This case is terminal (returns/throws),
                 // so it runs at most once per gate; no guard needed.
                 let masterVerdict = refusal.map { "the display refused the master (code=\($0.code))" }
-                    ?? "master never produced tracks"
+                    ?? (refusedByReceiver ? "the AirPlay receiver refused the master" : "master never produced tracks")
                 // AE#1143: after a refusal the reduced master is only worth its 3 s when it differs from
                 // the refused one, i.e. when the master carried DV in SUPPLEMENTAL-CODECS. Otherwise it is
                 // the same HDR variant on the same panel.
-                if let reducedURL = session.reducedHDRMasterPlaylistURL,
+                // AE#1356: a receiver's refusal is not about the DV signaling, so it skips this step too.
+                if !refusedByReceiver, let reducedURL = session.reducedHDRMasterPlaylistURL,
                    refusal == nil || session.masterCarriesSupplementalCodecs {
                     EngineLog.emit(
                         "[DaxEngine] #35 readiness gate: \(masterVerdict); trying the "
@@ -4508,7 +4590,7 @@ public final class DaxEngine: ObservableObject {
                     }
                 }
                 guard let mediaURL = session.mediaPlaylistURL else {
-                    throw StartupGateFailure(message: startupGateFailureMessage(host))
+                    throw startupGateFailure(host)
                 }
                 masterFallbackUsed = true
                 session.notePanelPresentsHDR(false)   // AE#1018
@@ -4532,6 +4614,9 @@ public final class DaxEngine: ObservableObject {
                         masterCarriesSupplementalCodecs: session.masterCarriesSupplementalCodecs)
                     + ")",
                     category: .session)
+                if refusedByReceiver { rememberReceiverRefusal(session) }
+                airPlayServedMasterToReceiver = false
+                watchMediaStartIfRefusedOutLoud(refusedByReceiver)
                 host.swapItem(url: gateItemURL(mediaURL), startPosition: position)
                 host.play()
                 // The media playlist is the universal-compatible route, so only a dead item ends the
@@ -4541,14 +4626,24 @@ public final class DaxEngine: ObservableObject {
                 let mediaOutcome = await host.awaitStartupReadiness(timeoutSeconds: Self.startupGateMediaSeconds)
                 try checkLoadCurrent(gen)
                 if mediaOutcome == .dead {
-                    throw StartupGateFailure(message: startupGateFailureMessage(host))
+                    throw startupGateFailure(host)
                 }
                 return
 
             case .giveUp:
-                throw StartupGateFailure(message: startupGateFailureMessage(host))
+                throw startupGateFailure(host)
             }
         }
+    }
+
+    @MainActor
+    private func startupGateFailure(_ host: NativeAVPlayerHost) -> StartupGateFailure {
+        let message = startupGateFailureMessage(host)
+        let error = host.avPlayer.currentItem?.error
+        return StartupGateFailure(
+            message: message,
+            receiverRefusal: AirPlayPlaylistDecision.isReceiverRefusal(error as NSError?)
+                ? PlaybackErrorInfo(kind: .airPlayReceiverRefused, message: message, underlying: error) : nil)
     }
 
     /// The message for a terminal gate failure: prefer the real startup error the gate suppressed
@@ -4690,6 +4785,11 @@ public final class DaxEngine: ObservableObject {
         guard Self.stalledConsumerRecoveryAllowed(
             consumerIsPaused: player.timeControlStatus == .paused,
             allowPausedConsumer: allowPausedConsumer) else { return }
+        if let session = nativeVideoSession, Self.lostServerNeedsRebuild(
+            serverListening: session.ensureServerListening(), refusal: sessionReloadRefusal) {
+            reloadAfterLostServer()
+            return
+        }
         // AE#422: mirror, not `currentTime()`. See `reengageStalledConsumer`; this path runs one
         // grace window deeper into the same stall.
         let anchor = Self.recoveryAnchorPosition(
@@ -5222,6 +5322,9 @@ public final class DaxEngine: ObservableObject {
     var bitstreamReconcileOwed = false
     /// The MAT detour is playing (`BitstreamOutput.prepare`). Its own route changes are no news.
     var bitstreamPrepareInFlight = false
+    /// The load that prepare belongs to.
+    var bitstreamPrepareGeneration: UInt64?
+    let bitstreamEngineID = UUID()
     /// The bursts were stopped for a speed other than 1, so speed 1 brings them back. Item-scoped, like
     /// `desiredRate`.
     var bitstreamYieldedToSpeed = false
@@ -5832,7 +5935,7 @@ public final class DaxEngine: ObservableObject {
             backend: playbackBackend, nativeHostSurvives: nativeHost != nil,
             mediaServicesWereReset: mediaServicesResetPending)
         stopInternal(resetDisplayCriteria: false, keepNativeHost: keepNativeHost,
-                     keepCurrentItem: keepNativeHost && pendingInPlaceItemHandover)
+                     keepCurrentItem: keepNativeHost && (pendingInPlaceItemHandover || pictureInPictureHoldsNativeItem))
         endSourceByteStore()
         pendingInPlaceItemHandover = false
         state = .idle
@@ -5926,7 +6029,9 @@ public final class DaxEngine: ObservableObject {
         // (inPlaceSwap). The host request is consumed here so it can affect only this load. The
         // RUNNING session is the right question here, unlike the host above: a background teardown
         // has already unloaded the item, so there is nothing left to hand over in place.
-        let handOverInPlace = consumeInPlaceItemHandoverRequest(priorBackendWasNative: priorBackendWasNative)
+        // AE#1334: unless a PiP window still shows an item a failed or superseded load left attached.
+        let handOverInPlace = consumeInPlaceItemHandoverRequest(
+            priorBackendWasNative: priorBackendWasNative || pictureInPictureHoldsNativeItem)
         cancelPendingAudioSelection()
         releaseHeldPicture(reason: "new load")
         pendingInPlaceItemHandover = handOverInPlace
@@ -5993,7 +6098,9 @@ public final class DaxEngine: ObservableObject {
         loadedOptions = options
         // AE#1260: a rebuild of the same source declares the box the first session showed.
         if !loadKeepsDynamicRange { detectedPictureArea = nil }
-        bitstreamCheckedTransports = [:]
+        bitstreamCheckedTransports = Dictionary(uniqueKeysWithValues: bitstreamRefusedForRebuild.map { ($0, false) })
+        bitstreamRefusedForRebuild = []
+        bitstreamStepDownRefusals = []
         bitstreamTransportChangedUnderHost = false
         bitstreamRemoteIORetryOwed = false
         // Kept across a rebuild of the same source, which is what the first failure asks for.
@@ -6606,6 +6713,8 @@ public final class DaxEngine: ObservableObject {
         // the criteria handshake; see panelHDRAfterHandshake below).
         // The capability pair is assigned before its publishing peers so their sinks read it current.
         sourceDVBLCompatID = detectedDVBLCompatIDNum
+        sourceOpensProfile5InSoftware = probe.stream(at: probe.videoStreamIndex)
+            .map { HEVCDolbyVision.opensProfile5(stream: $0) } ?? false
         sourceDolbyVisionBaseLayerPresentable = detectedDVBaseLayerPresentable
         // Before `sourceDVProfile`: its sinks may read `sessionDolbyVisionHandling`, which needs both.
         if detectedHDR10Plus { sourceCarriesHDR10PlusMetadata = true }
@@ -6682,15 +6791,36 @@ public final class DaxEngine: ObservableObject {
         #if !os(tvOS)
         // AE#923: started here so the registration overlaps the display criteria and routing; `loadNative`
         // waits for what is left of it.
-        if !options.audioOnly, needsAtmosDecoderBeforeLoad(audioStreamIndex: nil, isLive: options.isLive) {
+        if !options.audioOnly, await needsAtmosDecoderBeforeLoad(audioStreamIndex: nil, isLive: options.isLive) {
             AtmosDecoderPrimer.shared.begin()
         }
         #endif
+        // Read once: the route can change between the checks below, and they must agree. Off the main actor,
+        // the audio server can take seconds to answer (AE#1287).
+        #if os(iOS)
+        let wirelessAirPlayRoute = await AudioRouteDescription.readOffMain { Self.isWirelessAirPlayRoute() }
+        #else
+        let wirelessAirPlayRoute = false
+        #endif
+        if loadGeneration != gen {
+            probe.markClosed()
+            BlockingWork.detached { [probe] in probe.close() }
+            try checkLoadCurrent(gen)
+        }
+        let airPlayVideoReceiver = Self.airPlayVideoReceiverHoldsRoute(
+            wirelessAirPlayRoute: wirelessAirPlayRoute, receiverShowsVideo: airPlayReceiverShowsVideo)
         // #853: decided here, before the criteria, because inverse telecine changes the rate they ask for.
         let inverseTelecine = try await decideInverseTelecine(
             options: options, probe: probe, probeOpened: probeOpened, codecID: detectedCodecID,
             fieldOrder: detectedFieldOrder, frameRate: detectedRate,
-            codedHeight: probedGeometry?.height ?? 0, startPosition: startPosition, generation: gen)
+            geometry: (probedGeometry?.width ?? 0, probedGeometry?.height ?? 0),
+            interlacedH264TakesSoftware: !airPlayVideoReceiver
+                && probe.stream(at: probe.videoStreamIndex)?.pointee.codecpar.map {
+                    VideoRoutingPolicy.routesSoftwareForDeclaredInterlace(
+                        codecID: detectedCodecID, fieldOrder: detectedFieldOrder,
+                        spsIndicatesInterlaced: VideoRoutingPolicy.spsIndicatesInterlaced(codecParameters: $0))
+                } == true,
+            startPosition: startPosition, generation: gen)
         let presentationRate = Self.presentationFrameRate(source: detectedRate, inverseTelecine: inverseTelecine)
         let snappedRate = FrameRateSnap.snap(presentationRate ?? 0)
         lastRequestedDisplayRate = snappedRate
@@ -6723,6 +6853,12 @@ public final class DaxEngine: ObservableObject {
                                                profile: audioPar?.pointee.profile ?? AV_PROFILE_UNKNOWN,
                                                sampleRate: audioRate),
                 sourceSampleRate: audioRate)
+            // Below, the native host goes: a replaced load must not take the newer load's.
+            if loadGeneration != gen {
+                probe.markClosed()
+                BlockingWork.detached { [probe] in probe.close() }
+                try checkLoadCurrent(gen)
+            }
             let route = Self.audioOnlyRoute(
                 probe: probe, probeOpened: probeOpened, streamIndex: resolvedInitialAudio,
                 isCustomSource: isCustomSource, url: url, preferred: options.preferredDecodePath,
@@ -6733,8 +6869,9 @@ public final class DaxEngine: ObservableObject {
             EngineLog.emit("[DaxEngine] audio dispatch: codec=\(route.audioCodecID.rawValue) -> \(useNativeAudio ? "AVPlayer" : "FFmpeg")\(route.dispatchLogNote)", category: .engine)
             // A preserved video NativeAVPlayerHost from a native->native reload must be released before an audio
             // session; otherwise the old AVPlayer stays alive in currentAVPlayer and the volume setter writes into it.
-            if nativeHost != nil {
-                nativeHost?.tearDown()
+            if let host = nativeHost {
+                // A PiP session decides about its window itself. Any other window closes with the item.
+                if pictureInPictureSession == nil || !keepForPictureInPicture(host) { host.tearDown() }
                 nativeHost = nil
                 currentAVPlayer = nil
             }
@@ -7114,10 +7251,6 @@ public final class DaxEngine: ObservableObject {
                 frameRate: Self.detectFrameRate(stream: vStream))
         }
         let dualLayerSeekable = probeOpened && probe.videoStreamIndex >= 0 && probe.isSourceSeekable
-        // Read once: the route can change between the pre-probe check and the decision, and the two must agree.
-        let wirelessAirPlayRoute = Self.isWirelessAirPlayRoute()
-        let airPlayVideoReceiver = Self.airPlayVideoReceiverHoldsRoute(
-            wirelessAirPlayRoute: wirelessAirPlayRoute, receiverShowsVideo: airPlayReceiverShowsVideo)
         if DualLayerRouteDecision.blockingReasonBeforeProbe(
             codecID: detectedCodecID,
             dvProfile: detectedDVProfileNum,
@@ -7235,7 +7368,11 @@ public final class DaxEngine: ObservableObject {
         // inconclusive keeps today's routing. VOD + seekable only: the sample moves the read position of
         // the demuxer the session reuses, and live 1080i broadcast (the case the rule exists for) is
         // neither seekable nor mis-declared.
-        if useSoftwarePath, probeOpened, !options.isLive, probe.isSourceSeekable,
+        // AE#1348: the inverse telecine decision already asked the display for the film rate, and its
+        // sample may have seen interlaced frames itself. Either way the route is settled.
+        let telecineSampleSettlesInterlace = inverseTelecine
+            || lastInverseTelecineVerdict?.report.sawInterlacedFrame == true
+        if useSoftwarePath, !telecineSampleSettlesInterlace, probeOpened, !options.isLive, probe.isSourceSeekable,
            probe.videoStreamIndex >= 0, !multiviewCarriage,
            VideoRoutingPolicy.routesSoftwareForDeclaredInterlace(
                codecID: detectedCodecID,
@@ -7285,8 +7422,8 @@ public final class DaxEngine: ObservableObject {
         // (libavcodec), which decodes these profiles. VOD only for H.264 / HEVC: forced-native live keeps its
         // verified path, and broadcast H.264 / HEVC is HW-decodable. AV1 is judged on live too (audit HLS-5).
         // Apple Silicon HW-decodes these, so the probe keeps them native.
-        // #176: DV Profile 5 is exempt inside the policy; the raw-hvcC probe misjudges the dvh1 route and the
-        // software path decodes IPT-PQ-c2 with a green/purple cast, so P5 must stay native unconditionally.
+        // #176: DV Profile 5 is exempt inside the policy; the raw-hvcC probe misjudges the dvh1 route, and
+        // libavcodec, which this gate falls back to, shows IPT-PQ-c2 with a green/purple cast.
         if !useSoftwarePath, probeOpened,
            VideoRoutingPolicy.consultsUndecodableFormatGate(codecID: detectedCodecID, isLive: options.isLive),
            let vStream = probe.stream(at: probe.videoStreamIndex),
@@ -7411,6 +7548,42 @@ public final class DaxEngine: ObservableObject {
         }
         useSoftwarePath = VideoRoutingPolicy.usesSoftwarePath(
             routedSoftware: useSoftwarePath, preferred: options.preferredDecodePath)
+        let initialAudioPar = probeOpened && resolvedInitialAudio >= 0
+            ? probe.stream(at: resolvedInitialAudio)?.pointee.codecpar : nil
+        // `upscaleYieldsToAtmos`: a track that goes out as a bitstream takes the software path either way, so
+        // giving way gains nothing. For a title that would, the bitstream questions are asked here, not below.
+        var upscaleCostsAtmos = false
+        if options.upscaleYieldsToAtmos, options.upscalesLowResolutionVideo || options.upscalesFullHDVideo,
+           let apar = initialAudioPar {
+            upscaleCostsAtmos = await SpatialBedFormat.resolve { format in
+                UpscaleRouteDecision.costsAtmos(
+                    audioCodecID: apar.pointee.codec_id, audioProfile: apar.pointee.profile,
+                    routedSoftware: useSoftwarePath, shapingActive: options.audioShaping.isActive,
+                    softwareRoute: SoftwareAtmosRoute.route(
+                        codecID: apar.pointee.codec_id, profile: apar.pointee.profile,
+                        sampleRate: apar.pointee.sample_rate, channels: apar.pointee.ch_layout.nb_channels,
+                        framesPerPacket: apar.pointee.frame_size, isLive: options.isLive,
+                        rendering: options.objectAudioRendering, confirmedJOC: true, routeFormat: format))
+            }
+            if loadGeneration != gen {
+                probe.markClosed()
+                BlockingWork.detached { [probe] in probe.close() }
+                try checkLoadCurrent(gen)
+            }
+        }
+        var bitstreamAsked = false
+        if upscaleCostsAtmos, options.sendsAnyBitstream, !options.isLive, let apar = initialAudioPar {
+            await askBitstreamRoute(for: apar)
+            if loadGeneration != gen {
+                probe.markClosed()
+                BlockingWork.detached { [probe] in probe.close() }
+                try checkLoadCurrent(gen)
+            }
+            bitstreamAsked = true
+            upscaleCostsAtmos = bitstreamPolicy.codec(
+                for: apar.pointee.codec_id, profile: apar.pointee.profile,
+                sampleRate: Int(apar.pointee.sample_rate)) == nil
+        }
         // #846: after every other routing decision, because this one only ever adds the software path and
         // the interlace refute probe above can take that path away again.
         let upscaleDecision = !options.upscalesLowResolutionVideo && !options.upscalesFullHDVideo
@@ -7423,7 +7596,8 @@ public final class DaxEngine: ObservableObject {
                 demuxedAudioLive: SessionOptionCorrection.isDemuxedAudioLive(
                     isLive: options.isLive,
                     hasCompanionAudioReader: (customReader as? LiveIngestSourceInfo)?.companionAudioReader != nil),
-                outputFrameRate: inverseTelecine ? presentationRate : nil)
+                outputFrameRate: inverseTelecine ? presentationRate : nil,
+                costsAtmos: upscaleCostsAtmos)
         if let line = upscaleDecision.logLine {
             EngineLog.emit(line, category: .engine)
         }
@@ -7463,21 +7637,31 @@ public final class DaxEngine: ObservableObject {
         if options.transcodesVideoForAirPlayReceiver, probeOpened,
            let vStream = probe.stream(at: probe.videoStreamIndex), let cp = vStream.pointee.codecpar {
             let receiverHoldsRoute = airPlayVideoReceiver || Self.forceAirPlayTranscodeRouteForTesting
-            let receiverUID = Self.currentAirPlayReceiverUID()
-            let cannotRepresent = Self.dvConfig(stream: vStream).map {
-                VideoRoutingPolicy.softwarePathCannotRepresent(
+            let receiverUID = await AudioRouteDescription.readOffMain { Self.currentAirPlayReceiverUID() }
+            if loadGeneration != gen {
+                probe.markClosed()
+                BlockingWork.detached { [probe] in probe.close() }
+                try checkLoadCurrent(gen)
+            }
+            // The encoder has no display management, so an RPU on the frame does not help it.
+            let decodesToIPT = Self.dvConfig(stream: vStream).map {
+                VideoRoutingPolicy.decodesToIPT(
                     codecID: detectedCodecID, dvProfile: correctedDVProfile ?? $0.profile,
                     dvBlCompatID: $0.blCompatID, presentsDolbyVisionBaseLayer: presentsDolbyVisionBaseLayer)
             } ?? false
+            let routing = AirPlayTranscodeDecision.softwareRouting(
+                routedSoftware: useSoftwarePath, upscaled: sourceUpscalePlan != nil,
+                onlyForUpscale: sourceSoftwareOnlyForUpscale && sourceVideoProcessingPlan == nil,
+                receiverHoldsRoute: receiverHoldsRoute)
             let source = AirPlayTranscodeDecision.Source(
                 codecpar: cp,
-                routedSoftware: useSoftwarePath,
+                routedSoftware: routing.routedSoftware,
                 isLive: options.isLive,
                 isSeekable: probe.isSourceSeekable,
                 hostAskedForSoftware: options.preferredDecodePath == .software,
                 softwareOnlyStage: dualLayerDecision.isTaken || multiviewCarriage || containerStereoType != nil
-                    || sourceUpscalePlan != nil || sourceVideoProcessingPlan != nil,
-                softwareCannotRepresent: cannotRepresent)
+                    || routing.upscalerStage || sourceVideoProcessingPlan != nil,
+                softwareCannotRepresent: decodesToIPT)
             let decision = AirPlayTranscodeDecision.decide(
                 enabled: true, source: source,
                 refusals: receiverUID.flatMap { airPlayReceiversRefusingTranscode[$0] }?
@@ -7523,15 +7707,15 @@ public final class DaxEngine: ObservableObject {
         sessionVideoTranscodeCodec = videoTranscodeCodec
         // Bitstream passthrough needs the software host: AVPlayer decodes every codec it carries. Not for
         // a picture only the native route can show (a Dolby Vision layer the software path drops).
-        let initialAudioPar = probeOpened && resolvedInitialAudio >= 0
-            ? probe.stream(at: resolvedInitialAudio)?.pointee.codecpar : nil
         // Asked on the software path too: the host it builds reads the answer through `bitstreamPolicy`.
-        if options.sendsAnyBitstream, !options.isLive, videoTranscodeCodec == nil, let apar = initialAudioPar {
-            let rate = Int(apar.pointee.sample_rate)
-            await resolveBitstreamContinuousAudio()
-            await checkBitstreamTransport(
-                for: bitstreamPolicy.candidate(for: apar.pointee.codec_id, profile: apar.pointee.profile, sampleRate: rate),
-                sourceSampleRate: rate)
+        if options.sendsAnyBitstream, !options.isLive, videoTranscodeCodec == nil, !bitstreamAsked,
+           let apar = initialAudioPar {
+            await askBitstreamRoute(for: apar)
+            if loadGeneration != gen {
+                probe.markClosed()
+                BlockingWork.detached { [probe] in probe.close() }
+                try checkLoadCurrent(gen)
+            }
         }
         if options.sendsAnyBitstream, !useSoftwarePath, !options.isLive, videoTranscodeCodec == nil,
            let apar = initialAudioPar,
@@ -7541,7 +7725,8 @@ public final class DaxEngine: ObservableObject {
             let cannotRepresent = vStream.flatMap { Self.dvConfig(stream: $0) }.map {
                 VideoRoutingPolicy.softwarePathCannotRepresent(
                     codecID: detectedCodecID, dvProfile: correctedDVProfile ?? $0.profile,
-                    dvBlCompatID: $0.blCompatID, presentsDolbyVisionBaseLayer: presentsDolbyVisionBaseLayer)
+                    dvBlCompatID: $0.blCompatID, presentsDolbyVisionBaseLayer: presentsDolbyVisionBaseLayer,
+                    opensProfile5: sourceOpensProfile5InSoftware)
             } ?? false
             if cannotRepresent {
                 EngineLog.emit("[DaxEngine] bitstream passthrough: \(passthroughCodec) stays decoded, the "
@@ -7563,10 +7748,8 @@ public final class DaxEngine: ObservableObject {
         // and the refute probe decodes a real sample, which is work worth showing.
         recordStartupCheckpoint(.routed, generation: startupGen)
 
-        // #176 follow-up: IPT-only DV (HEVC P5, AV1 P10.0) must never start on the software path; the
-        // decoded IPT-PQ-c2 signal renders as YCbCr (green/purple cast). AV1 P10.0 without HW AV1 decode
-        // has no native fallback (AVPlayer HLS requires HW AV1), and HEVC P5 reaches here only off
-        // forward-only sources the native path cannot serve. Fail fast instead of playing wrong color.
+        // #176 follow-up: Profile 5 the software host cannot open (`HEVCDolbyVision.opensProfile5`), and Profile 20, would
+        // render as YCbCr (green/purple cast) there. Fail fast instead of playing wrong color.
         if useSoftwarePath, probeOpened,
            let vStream = probe.stream(at: probe.videoStreamIndex),
            let dvConfig = Self.dvConfig(stream: vStream),
@@ -7576,11 +7759,12 @@ public final class DaxEngine: ObservableObject {
                // carry. Its base layer is plain HEVC and decodes correctly.
                dvProfile: correctedDVProfile ?? dvConfig.profile,
                dvBlCompatID: dvConfig.blCompatID,
-               presentsDolbyVisionBaseLayer: presentsDolbyVisionBaseLayer) {
+               presentsDolbyVisionBaseLayer: presentsDolbyVisionBaseLayer,
+               opensProfile5: sourceOpensProfile5InSoftware) {
             closeFailedLoadLiveIngest()
             probe.markClosed()
             BlockingWork.detached { [probe] in probe.close() }
-            let profileLabel = detectedCodecID == AV_CODEC_ID_AV1 ? "10.0" : "5"
+            let profileLabel = "\(correctedDVProfile ?? dvConfig.profile)"
             EngineLog.emit(
                 "[DaxEngine] DV Profile \(profileLabel) routed to the software path; IPT-PQ-c2 has "
                 + "no compatible base layer and would render green/purple, failing fast (#176)",
@@ -7619,8 +7803,8 @@ public final class DaxEngine: ObservableObject {
                 // SW path reuses the probe demuxer (single AVFormatContext open); do not close here.
                 // Release a preserved NativeAVPlayerHost from a native->native reload: the SW pipeline
                 // renders into its own layer and currentAVPlayer must publish nil to drop AVKit's stale player.
-                if nativeHost != nil {
-                    nativeHost?.tearDown()
+                if let host = nativeHost {
+                    if !keepForPictureInPicture(host) { host.tearDown() }
                     nativeHost = nil
                     currentAVPlayer = nil
                 }
@@ -7645,13 +7829,10 @@ public final class DaxEngine: ObservableObject {
                 // AE#550: the one thing a viewer on a receiver needs said out loud. This backend's
                 // picture cannot leave the device, so a wireless route carries the sound alone, and
                 // the report that opened this was someone hearing a film they could not see.
-                if Self.isWirelessAirPlayRoute() {
-                    EngineLog.emit(
-                        "[DaxEngine] AE#550: software path with a wireless receiver on the audio route; "
+                AudioRouteDescription.log(category: .engine, read: { Self.isWirelessAirPlayRoute() ? "" : nil }) { _ in
+                    "[DaxEngine] AE#550: software path with a wireless receiver on the audio route; "
                         + "the sound goes to the receiver and the picture stays on this device "
-                        + "(screen mirroring is what carries it)",
-                        category: .engine
-                    )
+                        + "(screen mirroring is what carries it)"
                 }
                 activeVideoDecoder = Self.videoDecoderLabel(
                     codecID: detectedCodecID,
@@ -7874,11 +8055,12 @@ public final class DaxEngine: ObservableObject {
                         nativeHost?.play()
                     }
                     state = .playing
-                    // #227: a receiver that refuses the playlist it was handed neither fails the item nor
-                    // reports a rejection, so the gate above cannot see it. Watch the clock instead.
-                    armAirPlayProgressWatchdog(gen: gen, position: startPosition ?? 0)
                 }
-                // Also for a paused mount: the watch waits for play (AE#1217 review).
+                // #227: a receiver that refuses the playlist it was handed neither fails the item nor
+                // reports a rejection, so the gate above cannot see it. Watch the clock instead.
+                // Both also for a paused mount: the media watch (AE#1356) and the transcode watch
+                // (AE#1217 review) wait for play.
+                armAirPlayProgressWatchdog(gen: gen, position: startPosition ?? 0)
                 armAirPlayTranscodeWatchdog(gen: gen)
                 // The receiver answer can change while a load runs (the host learns that this output
                 // is audio-only), and the recheck only acts on a settled session: ask again now, so a
@@ -8530,12 +8712,12 @@ public final class DaxEngine: ObservableObject {
         //
         // An item that answers nothing reads as not placed, which is the behaviour this rule had
         // before, so a failed read costs the axis and never the session.
-        let landingIsPlaced = nativeVideoSession != nil && nativeHost != nil
-            ? await avPlayerLoadedRanges().contains { clockTarget >= $0.0 && clockTarget <= $0.1 }
-            : false
+        let landingRange = nativeVideoSession != nil && nativeHost != nil
+            ? await avPlayerLoadedRanges().first { clockTarget >= $0.0 && clockTarget <= $0.1 }
+            : nil
         guard loadGeneration == loadGen, seekGeneration == seekGen else { return }
         nativeVideoSession?.snapAxisAfterSeek(
-            landingItemSeconds: clockTarget, landingIsPlaced: landingIsPlaced)
+            landingItemSeconds: clockTarget, landingIsPlaced: landingRange != nil, landingRange: landingRange)
         // AE#481: and what the landing's run carries is a READING, not the composition it inherits. A
         // seek that opens a new run at a segment written on its planned position lands on a source-true
         // stretch, which nothing else in the session ever looks at: measured on the #418 chain with the
@@ -8984,19 +9166,14 @@ public final class DaxEngine: ObservableObject {
     }
 
     /// #112 rework: the playhead jumped (seek landing or wedge reconcile). Reset the PGS
-    /// stale-arrival gates (#100: a held stale arrival belongs to the old position) and reset the
-    /// CC tap at the discontinuity. Drained overlay channels keep their retained cues: a backward
+    /// stale-arrival gates (#100: a held stale arrival belongs to the old position). Closed captions
+    /// keep every cue (AE#1380): nothing reads a cached segment's captions again, and the tap resets
+    /// its decoder itself when a producer starts. Drained overlay channels keep their retained cues: a backward
     /// in-window seek re-displays instantly (the old retained-coverage semantics), and the drainer's
     /// jump detection rebuilds its decoder and re-decodes the window around the new position on the
     /// next tick.
     func reanchorSubtitleOverlays() {
         pgsStaleArrivalGates = [:]
-        if activeEmbeddedSubtitleStreamIndex >= 0,
-           activeSubtitleStreamIsClosedCaption(activeEmbeddedSubtitleStreamIndex) {
-            subtitleCues = []
-            ccCueSnapshot = []
-            closedCaptionTap?.requestReset()
-        }
     }
 
     /// Re-base the loopback producer onto the recovery position after a seek deadline, so the
@@ -9167,6 +9344,7 @@ public final class DaxEngine: ObservableObject {
         resetDynamicRangeState(publishing: !keepsPublishedDynamicRange)
         videoFormat = .sdr
         sourceDVBLCompatID = nil
+        sourceOpensProfile5InSoftware = false
         sourceDolbyVisionBaseLayerPresentable = false
         sourceVideoFormat = .sdr
         sourceDVProfile = nil
@@ -9178,6 +9356,7 @@ public final class DaxEngine: ObservableObject {
         sourceUpscalePlan = nil
         sourceUpscaleDisabled = nil
         sourceSoftwareOnlyForUpscale = false
+        upscaleRouteReceiverAnswer = false
         sourceUpscaleFrameRate = nil
         sourceVideoProcessingPlan = nil
         sourceVideoProcessingDisabled = nil
@@ -9627,6 +9806,8 @@ public final class DaxEngine: ObservableObject {
     /// the offer has to be made once and remembered. Per process on purpose: a user who switches the
     /// receiver's output format to HDR gets the offer again on the next launch.
     private var airPlayReceiversRefusingHDRMaster: Set<String> = []
+    /// AE#1356: receivers that failed an item with -11870 this process (`watchMediaStartIfRefusedOutLoud`).
+    private var airPlayReceiversRefusingOutLoud: Set<String> = []
     /// AE#1217 review: receivers that started on an HDR master this process. They keep getting it
     /// in the background, where a refusal could not be repaired, so they keep their subtitle renditions.
     private var airPlayReceiversAcceptingHDRMaster: Set<String> = []
@@ -9641,25 +9822,34 @@ public final class DaxEngine: ObservableObject {
         #endif
     }
 
-    /// Arm the progress watchdog for a load that handed the receiver a playlist with subtitle renditions.
-    /// No-op otherwise: the media playlist is the fallback itself, and a local session cannot be refused.
+    /// Arm the progress watchdog for a load that handed the receiver a playlist with subtitle renditions, or
+    /// the media playlist after a refusal (AE#1356). No-op otherwise: a local session cannot be refused.
     @MainActor
     func armAirPlayProgressWatchdog(gen: UInt64, position: Double) {
         airPlayProgressWatchdog?.cancel()
         airPlayProgressWatchdog = nil
-        guard airPlayActive, airPlayServedMasterToReceiver else { return }
-        let baseline = currentTime
-        let receiverRequestsAtArm = nativeVideoSession?.receiverMediaRequestCount ?? 0
+        guard airPlayActive, airPlayServedMasterToReceiver || airPlayWatchesMediaStart else { return }
+        let servedMaster = airPlayServedMasterToReceiver
+        var baseline = currentTime
+        let receiverRequestsAtArm = servedMaster
+            ? nativeVideoSession?.receiverMediaRequestCount ?? 0 : airPlayRequestsBeforeMedia
         airPlayProgressWatchdog = Task { @MainActor [weak self] in
             // AE#1150: polled instead of one flat wait. A receiver that refuses drops the player to
             // paused at once, so the refusal is called after `refusalGraceSeconds` of that.
-            let armedAt = DispatchTime.now().uptimeNanoseconds
+            var armedAt = DispatchTime.now().uptimeNanoseconds
             var pausedSince: UInt64?
             while true {
                 try? await Task.sleep(nanoseconds: UInt64(DaxEngine.airPlayProgressPollSeconds * 1_000_000_000))
                 guard let self, !Task.isCancelled, self.loadGeneration == gen,
-                      self.airPlayActive, self.airPlayServedMasterToReceiver,
+                      self.airPlayActive, self.airPlayServedMasterToReceiver == servedMaster,
                       let host = self.nativeHost else { return }
+                // The media watch outlives a pause and the background, where iOS refuses a start, and counts
+                // anew after them: nothing else would answer for this receiver (AE#1356).
+                if !servedMaster, !host.transportIntentIsPlaying || self.isBackgrounded {
+                    armedAt = DispatchTime.now().uptimeNanoseconds
+                    baseline = self.currentTime
+                    continue
+                }
                 // A paused session gives no verdict: its receiver fetches nothing and its clock stands
                 // still exactly like a refusal, and the fallback would resume it against the viewer's
                 // pause. The rebuild armed this only for an autostart load for the same reason.
@@ -9673,24 +9863,32 @@ public final class DaxEngine: ObservableObject {
                 let pausedAgainstIntent = host.timeControlStatus == .paused
                 if pausedAgainstIntent { pausedSince = pausedSince ?? now } else { pausedSince = nil }
                 let receiverRequests = self.nativeVideoSession?.receiverMediaRequestCount ?? 0
-                let verdict = AirPlayPlaylistDecision.receiverStart(
-                    elapsed: Double(now - armedAt) / 1e9,
-                    clockAdvanced: self.currentTime - baseline,
-                    receiverFetchedSegment: receiverRequests > receiverRequestsAtArm,
+                let elapsed = Double(now - armedAt) / 1e9
+                let clockAdvanced = self.currentTime - baseline
+                let fetched = receiverRequests > receiverRequestsAtArm
+                let verdict = servedMaster ? AirPlayPlaylistDecision.receiverStart(
+                    elapsed: elapsed, clockAdvanced: clockAdvanced, receiverFetchedSegment: fetched,
                     pausedAgainstIntentFor: pausedSince.map { Double(now - $0) / 1e9 } ?? 0,
                     deadline: DaxEngine.airPlayProgressWatchdogSeconds)
+                    : AirPlayPlaylistDecision.mediaReceiverStart(
+                        elapsed: elapsed, clockAdvanced: clockAdvanced, receiverFetchedSegment: fetched)
                 switch verdict {
                 case .keepWatching:
                     continue
                 case .started:
-                    if self.nativeVideoSession?.servedSourceIsHDR == true,
+                    if servedMaster, self.nativeVideoSession?.servedSourceIsHDR == true,
                        let receiverUID = Self.currentAirPlayReceiverUID() {
                         self.airPlayReceiversAcceptingHDRMaster.insert(receiverUID)
                     }
                     return
                 case .refused:
-                    self.handleRefusedAirPlayMaster(baseline: baseline, position: position,
-                                                    elapsed: Double(now - armedAt) / 1e9)
+                    guard servedMaster else {
+                        self.endSessionTheReceiverNeverStarted(elapsed: elapsed)
+                        return
+                    }
+                    self.handleRefusedAirPlayMaster(
+                        "did not start in \(String(format: "%.1f", elapsed))s (clock advanced "
+                        + "\(String(format: "%.2f", clockAdvanced))s, no segment fetched)", position: position)
                     return
                 }
             }
@@ -9708,7 +9906,7 @@ public final class DaxEngine: ObservableObject {
     }
 
     /// The receiver never started on the playlist it was handed (#227): reload the LAN media playlist, which
-    /// every receiver takes, and remember an HDR refusal so the same receiver is not made to wait again.
+    /// asks the least of a receiver, and remember an HDR refusal so the same receiver is not made to wait again.
     ///
     /// A second master attempt was tried and dropped. The idea was that the first, refused attempt is what
     /// makes a Match-Dynamic-Range receiver switch its output to HDR, the way the #35 cold-DV gate's failed
@@ -9716,29 +9914,19 @@ public final class DaxEngine: ObservableObject {
     /// only doubled the wait before the picture appeared, so the honest answer for such a receiver is the
     /// media playlist plus a host telling the user to set the format to HDR or Dolby Vision.
     @MainActor
-    private func handleRefusedAirPlayMaster(baseline: Double, position: Double, elapsed: Double) {
+    private func handleRefusedAirPlayMaster(_ what: String, position: Double, outLoud: Bool = false) {
         guard airPlayActive, airPlayServedMasterToReceiver else { return }
-        guard let host = nativeHost, host.transportIntentIsPlaying, let session = nativeVideoSession,
+        guard let host = nativeHost, let session = nativeVideoSession,
               let mediaURL = session.mediaPlaylistURL else { return }
         // Deliberately NOT gated on `state`: a refused session parks at paused, which is exactly the case
         // this exists for, and an earlier version guarded on `state == .playing` and therefore never fired
         // (device log 2026-07-27, where the #65 wedge recovery then nudged six times and gave up). The
         // verdict is the watchdog's (`AirPlayPlaylistDecision.receiverStart`): a receiver that refuses the
         // manifest fetches playlists and never a segment, while one that took it fetched its init segment.
-        let advanced = currentTime - baseline
-
-        let receiverUID = Self.currentAirPlayReceiverUID()
-        if let receiverUID, session.servedSourceIsHDR {
-            airPlayReceiversRefusingHDRMaster.insert(receiverUID)
-            airPlayReceiversAcceptingHDRMaster.remove(receiverUID)
-        }
+        let remembered = rememberReceiverRefusal(session)
         EngineLog.emit(
-            "[AirPlay] receiver did not start in "
-            + "\(String(format: "%.1f", elapsed))s (clock advanced "
-            + "\(String(format: "%.2f", advanced))s, no segment fetched); the playlist it was handed is "
-            + "refused, falling back to the LAN media playlist (subtitle renditions dropped"
-            + (receiverUID != nil && session.servedSourceIsHDR
-               ? ", and this receiver is remembered as refusing HDR masters" : "") + ")",
+            "[AirPlay] receiver \(what); the playlist it was handed is refused, falling back to the LAN media playlist (subtitle renditions dropped"
+            + (remembered ? ", and this receiver is remembered as refusing HDR masters" : "") + ")",
             category: .session)
         session.markServingMediaAfterFallback()
         // The receiver now mounts media.m3u8, which drops a cross-compatible Dolby Vision's brand, as the
@@ -9746,13 +9934,67 @@ public final class DaxEngine: ObservableObject {
         noteSessionLeftPrimaryMaster(session)
         nativeSubtitleRenditionsServed = false
         airPlayServedMasterToReceiver = false
+        watchMediaStartIfRefusedOutLoud(outLoud)
         // A live session rejoins its playlist at the player's join point (`LiveReloadPolicy`): a seek to the
         // armed position would point the item at the start of the window.
         holdExternalPlaybackEdgesForItemSwap()
         host.swapItem(url: airPlayHostSwapped(mediaURL),
                       startPosition: loadedOptions.isLive ? nil : position,
                       skipInitialSeek: LiveReloadPolicy.skipInitialSeek(isLive: loadedOptions.isLive, isRejoin: true))
-        host.play()
+        // A receiver can refuse a session the viewer has paused (AE#1356); it stays paused.
+        if host.transportIntentIsPlaying { host.play() }
+        armAirPlayProgressWatchdog(gen: loadGeneration, position: position)
+    }
+
+    /// AE#1356: only after a refusal that named itself. A silent one is a guess from the clock, which a slow
+    /// source produces too, and a wrong guess here would end a session that was about to start. The
+    /// transcode route has its own watch, which answers with another codec.
+    @MainActor
+    private func watchMediaStartIfRefusedOutLoud(_ outLoud: Bool) {
+        airPlayWatchesMediaStart = outLoud && airPlayActive && !sessionTranscodesForAirPlay
+        airPlayRequestsBeforeMedia = nativeVideoSession?.receiverMediaRequestCount ?? 0
+        if outLoud, let receiverUID = Self.currentAirPlayReceiverUID() {
+            airPlayReceiversRefusingOutLoud.insert(receiverUID)
+        }
+    }
+
+    private var sessionTranscodesForAirPlay: Bool { sessionVideoTranscodeCodec != nil }
+
+    /// An HDR refusal is kept for the process, so the next title goes to this receiver as media at once.
+    @MainActor
+    @discardableResult
+    private func rememberReceiverRefusal(_ session: HLSVideoEngine) -> Bool {
+        guard session.servedSourceIsHDR, let receiverUID = Self.currentAirPlayReceiverUID() else { return false }
+        airPlayReceiversRefusingHDRMaster.insert(receiverUID)
+        airPlayReceiversAcceptingHDRMaster.remove(receiverUID)
+        return true
+    }
+
+    /// AE#1356: the receiver failed the item instead of staying silent.
+    @MainActor
+    func answerReceiverRefusal(_ refusal: DisplayRejection, expectedGeneration: UInt64) {
+        guard loadGeneration == expectedGeneration else { return }
+        // This runs a hop after the failure. When AirPlay ended meanwhile, or the item was replaced, the
+        // refusal belongs to an item nobody plays any more.
+        guard airPlayActive, airPlayServedMasterToReceiver,
+              nativeHost?.avPlayer.currentItem?.status == .failed else { return }
+        guard nativeVideoSession?.mediaPlaylistURL != nil else {
+            publishError(PlaybackErrorInfo(kind: .airPlayReceiverRefused, message: refusal.message,
+                                           underlyingDomain: refusal.domain, underlyingCode: refusal.code))
+            return
+        }
+        handleRefusedAirPlayMaster("refused the master (code=\(refusal.code))", position: currentTime,
+                                   outLoud: true)
+    }
+
+    /// AE#1356: the receiver took neither playlist. Nothing would follow from here, so the host is told.
+    @MainActor
+    private func endSessionTheReceiverNeverStarted(elapsed: Double) {
+        EngineLog.emit(
+            "[AirPlay] receiver did not start on the media playlist either in "
+            + "\(String(format: "%.1f", elapsed))s; it does not play this stream", category: .session)
+        publishError(.airPlayReceiverRefused, "The AirPlay receiver did not start this stream.")
+        nativeHost?.pause()
     }
 
     /// AE#1150: hold external-playback edges while an AirPlay item swap settles, then read the route once.
@@ -9952,6 +10194,7 @@ public final class DaxEngine: ObservableObject {
             served = airPlayAdjustedPlayback(url: loopback, session: session)
         } else if let localItem, !loadedOptions.isLive {
             airPlayServedMasterToReceiver = false
+            airPlayWatchesMediaStart = false
             served = (localItem.url, localItem.servedMaster)
             airPlayLocalItem = nil
         } else {
@@ -10078,6 +10321,7 @@ public final class DaxEngine: ObservableObject {
     /// serves it.
     func airPlayAdjustedPlayback(url: URL, session: HLSVideoEngine) -> (url: URL, subtitleRenditionsServed: Bool) {
         airPlayServedMasterToReceiver = false
+        airPlayWatchesMediaStart = false
         #if os(iOS) || os(macOS)
         guard airPlayActive else { return (url, session.servingMasterPlaylist) }
         // A flag kept through a teardown (`externalPlaybackEdgeIsTeardown`) whose route has since left the
@@ -10103,6 +10347,9 @@ public final class DaxEngine: ObservableObject {
             return (url, session.servingMasterPlaylist)
         }
         airPlayServedMasterToReceiver = carriesRenditions
+        airPlayRequestsBeforeMedia = session.receiverMediaRequestCount
+        airPlayWatchesMediaStart = !carriesRenditions && !sessionTranscodesForAirPlay
+            && receiverUID.map { airPlayReceiversRefusingOutLoud.contains($0) } ?? false
         EngineLog.emit("[AirPlay] loadNative serving via \(lanURL.absoluteString) (playlist=\(playlist) "
                        + "sourceIsHDR=\(session.servedSourceIsHDR) refusedBefore=\(refusedBefore) "
                        + "background=\(isBackgrounded) "
@@ -10117,6 +10364,12 @@ public final class DaxEngine: ObservableObject {
     /// startup-readiness gate on that hop: the sender cannot read the receiver's HDR mode, so a rejected or
     /// silently parked master has to be caught and downgraded to the LAN media playlist.
     private(set) var airPlayServedMasterToReceiver = false
+
+    /// AE#1356: the receiver refused a master and holds the media playlist, so the watchdog judges that.
+    private var airPlayWatchesMediaStart = false
+    /// The receiver's segment requests before it was handed the media playlist. Taken at the swap, since
+    /// the readiness gate waits on that playlist before the watchdog is armed.
+    private var airPlayRequestsBeforeMedia = 0
 
     /// The same loopback URL on the device's LAN IP, path untouched (master, reduced master, media). For the
     /// readiness gate's reloads while AirPlaying, which otherwise hand the receiver a 127.0.0.1 URL it cannot
@@ -10843,9 +11096,11 @@ public final class DaxEngine: ObservableObject {
         outcome == .lastOut(releaseSession: true)
     }
 
-    /// Sodalite#175: a scheduled release is stale once another engine has joined in the meantime.
-    nonisolated static func releaseStillWanted(coordinatorIsEmpty: Bool) -> Bool {
-        coordinatorIsEmpty
+    /// A scheduled release is stale once another engine has joined in the meantime (Sodalite#175) or this one
+    /// started a newer load. `generation` is nil when the host let the engine go right after `stop()`: that
+    /// engine loads nothing any more, so its release still runs (AE#1302).
+    nonisolated static func releaseStillWanted(coordinatorIsEmpty: Bool, scheduledAt: UInt64, generation: UInt64?) -> Bool {
+        coordinatorIsEmpty && (generation == nil || generation == scheduledAt)
     }
 
     #if os(iOS) || os(tvOS)
@@ -10905,10 +11160,11 @@ public final class DaxEngine: ObservableObject {
     private func scheduleAudioSessionDeactivation() {
         let generation = loadGeneration
         audioSessionDeactivationTask = enqueueAudioSessionTransition { [weak self] in
-            guard let self else { return }
-            guard !Task.isCancelled, await self.loadGeneration == generation else { return }
-            guard await Self.releaseStillWanted(coordinatorIsEmpty: SharedOutputCoordinator.shared.isEmpty) else {
-                EngineLog.emit("[SharedOutput] release dropped: another engine joined before it ran", category: .engine)
+            guard !Task.isCancelled else { return }
+            let current = await self?.loadGeneration
+            guard await DaxEngine.releaseStillWanted(coordinatorIsEmpty: SharedOutputCoordinator.shared.isEmpty,
+                                                        scheduledAt: generation, generation: current) else {
+                EngineLog.emit("[SharedOutput] release dropped: a newer load or another engine came first", category: .engine)
                 return
             }
             DaxEngine.deactivateSharedAudioSession()
@@ -10957,6 +11213,10 @@ public final class DaxEngine: ObservableObject {
     ///   poll; capped at ~2 s since #117, but still worth skipping).
     func stopInternal(resetDisplayCriteria: Bool = true, keepNativeHost: Bool = false, keepCustomReader: Bool = false, keepCurrentItem: Bool = false, finalTeardown: Bool = false,
                       cacheCleanupReason: SessionCacheCleanupReason = .sourceChanged, keepsStashedSeek: Bool = false) {
+        #if canImport(AVKit) && !os(watchOS)
+        pictureInPictureSession?.engineReleasesContent(final: finalTeardown)
+        #endif
+        if finalTeardown { releasePictureInPictureOutgoingHost() }
         // AE#560: a recording never outlives its session. This covers stop(), a new load() and
         // every reload, all of which pass through here before the demuxer goes away.
         endRecordingIfRunning(reason: .sessionEnded)
@@ -11026,6 +11286,7 @@ public final class DaxEngine: ObservableObject {
         }
         audioTapController?.teardown()
         audioTapController = nil
+        removeVideoFrameTap()
         // #214 follow-up: the confirmation ledger is NOT cleared here. It is keyed to the source and a
         // session-preserving reload runs through stopInternal too; clearing would re-pay the pass on
         // every audio switch. A new item invalidates it in startAtmosConfirmation().
@@ -11082,6 +11343,7 @@ public final class DaxEngine: ObservableObject {
         playbackPanelProbe?.cancel()
         playbackPanelProbe = nil
         airPlayServedMasterToReceiver = false
+        airPlayWatchesMediaStart = false
         extractorYieldState.deactivate()
         sideReaderLinkGate.setVideoBufferedAhead(nil)
         setPendingRecoverySeekTarget(nil)
@@ -11120,6 +11382,7 @@ public final class DaxEngine: ObservableObject {
         // against this one's rectangle for as long as it takes its own first frame to arrive.
         softwareDisplaySize = nil
         activeUpscale = nil
+        if upscalerHoldsSoftwarePath { upscalerHoldsSoftwarePath = false }
         activeVideoProcessing = nil
         decodedVideoFormat = nil
         // #314: same detach on the software path, where the outgoing renderer's decode thread is what
@@ -11127,11 +11390,18 @@ public final class DaxEngine: ObservableObject {
         // The window shows this session's layer: close it while the host still feeds that layer, and
         // drop the host-set flag so the keepalive policy does not treat a gone window as live (a host
         // that drops its controller with the source never sees a did-stop).
-        if let pipSource = softwarePiPSource {
-            pipSource.endPictureInPicture()
+        // A host that built its own controller can put the next session's layer into the open window.
+        // The flag stays its business until playback ends: cleared here, a next episode loaded in the
+        // background dropped its video and the window kept its spinner over running sound.
+        let pipSource = softwarePiPSource
+        if pipSource?.madeController == true
+            || (finalTeardown && (pipSource != nil || pictureInPictureFlagOutlivedSoftwareSession)) {
+            pipSource?.endPictureInPicture()
             isResettingPictureInPictureForStop = true
             pictureInPictureActive = false
             isResettingPictureInPictureForStop = false
+        } else if pipSource != nil, pictureInPictureActive {
+            pictureInPictureFlagOutlivedSoftwareSession = true
         }
         softwareHost?.setVideoFrameTimeObserver(nil)
         softwareHost?.stop()
@@ -11349,9 +11619,10 @@ public enum DaxEngineError: Error, LocalizedError {
     /// custom `IOReader`, which has no playlist URL for the engine to ingest from: re-point the reader,
     /// or hand the playlist URL to `load(url:)` (with `isLive: true`) and let the engine route it.
     case hlsPlaylistOnRawLivePath
-    /// #176 follow-up: HEVC P5 / AV1 P10.0 carry only an IPT-PQ-c2 signal (no compatible base layer);
-    /// the software path would decode it as YCbCr (green/purple cast), so the load fails instead.
-    /// AV1 P10.0 requires hardware AV1 decode; HEVC P5 requires a seekable source for the native path.
+    /// #176 follow-up: Dolby Vision without a base layer that the software path cannot show, so the load
+    /// fails instead of rendering green and purple. That is Profile 20, and a Profile 5 VideoToolbox does not
+    /// open there: no HEVC hardware decode, parameter sets only in-band or in Annex-B, or a VUI that names a
+    /// YCbCr matrix or no full range. Such a Profile 5 needs a seekable source, for the native path.
     case dolbyVisionUnplayableOnSoftwarePath(profile: String)
     /// AE#460: `reloadAtCurrentPosition(applying:)` was handed a change to a `LoadOptions` field
     /// that names the session rather than tunes it. The session is untouched and still playing;

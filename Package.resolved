@@ -1,5 +1,5 @@
 {
-  "originHash" : "eb95928beebab09f0db86834e4d1944bec488f4c8366d8555ef64efcad687004",
+  "originHash" : "a7e7dab12ba3b69101f3abf6f26528e1aefa6b98b0b3f258ae109f007724cdc3",
   "pins" : [
     {
       "identity" : "ffmpegbuild",
@@ -17,6 +17,15 @@
       "state" : {
         "revision" : "61a67e6b8dce9b2bd2dda53423a1ae5137d57b0e",
         "version" : "2.2.0-dax.1"
+      }
+    },
+    {
+      "identity" : "libtruehd",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/daxplayer19-collab/LibTrueHD",
+      "state" : {
+        "revision" : "c5661340ada0898f6535261fa5e849d6f33582e6",
+        "version" : "3.2.1-dax.1"
       }
     },
     {

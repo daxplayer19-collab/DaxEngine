@@ -17,7 +17,7 @@ struct OptionalComponentFallbackTests {
     func runtimeQueryMatchesTheBuild() {
         #expect(DaxEngine.OptionalComponent.allCases.map(\.traitName)
                 == ["TrueHDObjectAudio", "DTSXObjectAudio", "DualLayerDolbyVision", "DolbyVisionStillReshaping",
-                    "DolbyVisionFelCurves"])
+                    "DolbyVisionFelCurves", "BitstreamMediaClock"])
         #if TrueHDObjectAudio
         #expect(DaxEngine.OptionalComponent.trueHDObjectAudio.isBuiltIn)
         #else
@@ -42,6 +42,11 @@ struct OptionalComponentFallbackTests {
         #expect(DaxEngine.OptionalComponent.dolbyVisionFelCurves.isBuiltIn)
         #else
         #expect(!DaxEngine.OptionalComponent.dolbyVisionFelCurves.isBuiltIn)
+        #endif
+        #if BitstreamMediaClock
+        #expect(DaxEngine.OptionalComponent.bitstreamMediaClock.isBuiltIn)
+        #else
+        #expect(!DaxEngine.OptionalComponent.bitstreamMediaClock.isBuiltIn)
         #endif
         #expect(DaxEngine.linksTrueHDObjectDecoder == DaxEngine.OptionalComponent.trueHDObjectAudio.isBuiltIn)
         #expect(DualLayerRouteDecision.isBuiltIn == DaxEngine.OptionalComponent.dualLayerDolbyVision.isBuiltIn)

@@ -69,7 +69,7 @@ Source URL ──► Demuxer ──┬─► video decoder ──► [UpscalingF
 
 **The demux loop reads every stream the demuxer delivers.** Unlike the native route, this host does not call `discardAllStreamsExcept`, so streams it does not play still come through `av_read_frame` and are dropped there. One kind would hold the whole read: an MPEG-TS data track FFmpeg could only call `bin_data`, whose first packet starts a content check that queues every later packet. The demuxer therefore keeps such tracks at `AVDISCARD_ALL` for the whole MPEG-TS session, including tracks a later PMT version adds. See [formats › Raw live MPEG-TS and the live join](formats.md#raw-live-mpeg-ts-and-the-live-join) (AE#1087).
 
-**Inverse telecine on VOD.** Hard-telecined NTSC MPEG-2 film is sampled before the display criteria are written (`TelecineCadenceProbe`, #853). On film the deinterlace graph becomes `fieldmatch`, the deinterlacer for frames left combed, then `decimate`, and the session runs at 23.976 fps. On the GPU engine the two run after the upload as `fieldmatch_videotoolbox` and `decimate_videotoolbox` (AE#1108), with the CPU filters before the upload as the fallback. See [formats › Inverse telecine](formats.md#inverse-telecine).
+**Inverse telecine on VOD.** Interlaced NTSC-rate MPEG-2, VC-1 and H.264 is sampled for hard-telecined film before the display criteria are written (`TelecineCadenceProbe`, #853, HD and H.264 since AE#1348). A sample that saw interlaced frames also settles the route of declared-interlaced H.264, so `InterlaceProbe` does not run after it. On film the deinterlace graph becomes `fieldmatch`, the deinterlacer for frames left combed, then `decimate`, and the session runs at 23.976 fps. On the GPU engine the two run after the upload as `fieldmatch_videotoolbox` and `decimate_videotoolbox` (AE#1108), with the CPU filters before the upload as the fallback. See [formats › Inverse telecine](formats.md#inverse-telecine).
 
 **Interlace check on VOD.** Interlaced H.264 comes here to be deinterlaced. On seekable VOD (#232) the declared field order is first checked against decoded frames (`InterlaceProbe`). The deinterlace filter engages on `AV_FRAME_FLAG_INTERLACED` alone. So if that flag never appears in a sample, the detour would do nothing, and the stream goes back to the native path.
 
@@ -308,7 +308,9 @@ These all follow that holdback:
 - the live-edge tolerance,
 - a rebuffer's resume cushion (`newest source PTS - clock`, on top of the audio lead, since the pump caps that lead at `targetLeadSeconds`).
 
-A continuous source keeps the values above.
+A continuous source keeps the values above. A raw source that turns out to send in bursts gets the same holdback, sized from the longest recent gap the ring reader saw without new media (`LiveBurstCadenceMeter`, gaps under 2 s do not count). The reader runs ahead of playback whatever the transport does, so its gaps are the source's. A wait the engine puts on it (a DVR recovery or a seek window) closes no gap.
+
+Before the first gap is measured, the unit comes from one of two places. An origin seen before brings its remembered unit (`LiveSourceCadenceMemory`, kept in the caches directory). A join on an unknown origin whose source no longer flows once the connect burst has landed assumes a 10 s unit (`SoftwareLiveHoldback.assumedBurstUnitSeconds`) and starts that holdback back. The check runs at the moment the join decides anyway, so it adds no time. A measured gap always replaces either, and 12 s of steady delivery drops an assumed unit and records the origin as continuous. See [formats.md › Raw MPEG-TS that arrives in bursts](formats.md#raw-live-mpeg-ts-and-the-live-join).
 
 **Resume after a source pause.** A paused source comes back in one of two ways:
 
@@ -354,7 +356,12 @@ With `LoadOptions.upscalesLowResolutionVideo` (#846, AE#1039), `load()` asks `Up
 - VT can hand back another 8-bit format than the decoder's (420f against 420v). The planes hold the same codes, so Lanczos reads them as they are and writes the decoder's format (`LanczosPlaneScaler.encode(outputFormat:)`), with no copy. Only an ML output that is the target already is copied, to change its format.
 - SD stays on the separable Lanczos-3 even where its ratio repeats (`UpscalePlan.ewaAboveSD`): it runs Lanczos only as the automatic route's fallback.
 - The simulator builds no stage, so the load refuses the automatic route there (`stageNotBuilt`).
-- `.lineArt`: Anime4K's networks as Metal compute kernels, the mode and size `LoadOptions.lineArt` asks for (`LineArtStage` runs any network's pass graph, `LineArtNetwork` and the generated `LineArtNetwork+*.swift` hold them), then a bilinear resample. Each network compiles on first use (`LineArtKernels`), so a session never compiles the large networks it does not run.
+- `.lineArt`: Anime4K's networks as Metal compute kernels, the mode and size `LoadOptions.lineArt` asks for (`LineArtStage` runs any network's kernel graph, `LineArtNetwork` and the generated `LineArtNetwork+*.swift` hold them), then a bilinear resample. Each network compiles on first use (`LineArtKernels`), so a session never compiles the large networks it does not run.
+  - **Shared kernels.** Passes that read the same textures share one kernel (the L networks' pairs). An upscale network's residual passes run inside its output kernel, which also applies the highlight clamp, so neither the residuals nor a separately clamped 2x picture are stored.
+  - **Blocks per thread.** Most 3x3 passes of the S and M networks write a block of 2x2, 2x1 or 1x2 samples per thread and share the reads between them (`LineArtNetwork.Pass.block`).
+  - **Odd sizes.** A picture with an odd width or height runs pipelines of its own, whose last blocks handle the edge. A mid-stream change to a size whose pipelines are not compiled builds the stage on the build queue, and frames pass through until it is in, as for EWA.
+  - **Same output.** The picture is the same, bit for bit, as with one kernel per pass and one sample per thread, shown on an M1 and an M1 Max. `LineArtFusedKernelTests` checks it for all 12 networks and both output kernels, on whatever GPU runs the suite.
+  - **When that test fails on a GPU.** The block shapes are measured, since a compiler may group a sum differently in a block. Give the failing kernel a smaller block in `BLOCKS` in `Scripts/generate-line-art-shader.py` and run the generator again.
 - `.lanczos`: Lanczos-3 on the Y'CbCr planes, rows then columns in one kernel per plane, straight to the target (`LanczosPlaneScaler`, taps from `LanczosTaps`). No RGB texture and no colour arithmetic.
 - `.lanczos` with `LoadOptions.ewaLanczos`: libplacebo's EWA Lanczos on the same planes, one radial pass per plane (`EWAPlaneScaler`, weights from `EWATaps`). Only where the ratio repeats every 4 outputs or fewer (`EWATaps.repeats`), with a kernel generated for the plan and its weights compiled in; a target within 8 samples of such a ratio takes it, centered with a black border. Every other ratio runs the separable Lanczos-3, since EWA there costs ten times as much. See [api.md, `ewaLanczos`](api.md#ewalanczos).
 - The stage returns nil whenever the original frame should go out instead. Its VideoToolbox session is built off the decode thread (about 4 s cold on Apple TV), and frames pass through unchanged until it is ready.
@@ -370,6 +377,8 @@ With `LoadOptions.upscalesLowResolutionVideo` (#846, AE#1039), `load()` asks `Up
 
 **Under a fill zoom the stage scales only what is on screen** (Sodalite#118). `setFillPictureArea` sends the stage the zoom and the view's size in pixels (`UpscaleWindowRequest`). `UpscaleRouteDecision.windowPlan` turns that into one separable Lanczos-3 pass from the visible part of the frame (fractional start and size, held in `LanczosTaps`) to the screen pixels it covers. The kernel is the same; taps at the window's edge read the real neighbours. The stage builds that plan next to the whole-frame one and parks the latter until the zoom ends. A switch is not a rung: no degraded flag and no cost memory, but an overrun or a failed build hands the zoom back to the compositor for the session.
 
+Only a Lanczos stage does this (EWA included, which runs the separable kernel for the window). Line art and the ML pass for SD stay on the whole frame, and the compositor zooms their picture: a window would replace the scaler. `FrameUpscaler.windowsUnderZoom` says which case it is, so a zoom out does not wait for wider frames that never come.
+
 - Each windowed frame carries an `UpscaleWindowTag` (the window and the whole picture's size). The renderer reports the whole picture's size for it, so `softwareDisplaySize` and the zoom do not move, and records where the window changes.
 - `DaxPlayerView` lays the layer out to the window's part of the unzoomed plane, and the unchanged zoom carries it onto the screen pixels it was scaled for. Under a zoom the layer lies on its exact rectangle with `.resize`: the layer refits a frame of another shape when it is enqueued, not when it shows.
 - The engine switches the layout when the layer reads back a frame of the new window (`displayedPixelBuffer()`, mapped back to its tag by IOSurface, since the readback drops attachments). A plain layer with the frame on screen covers the switch from 50 ms before until the layout is there. Measured: [One pass under a zoom](measurements.md#one-pass-under-a-zoom-sodalite118).
@@ -384,6 +393,7 @@ With `LoadOptions.upscalesLowResolutionVideo` (#846, AE#1039), `load()` asks `Up
 - That kernel is `frameChainRoundTripWide` when the width and the picture's x origin are multiples of 4: it reads and writes four luma samples per texel and folds the colour arithmetic, 2.7 ms per 4K frame on the A12. Otherwise `frameChainRoundTrip`, one sample per access, 4.0 ms.
 - Every other chain keeps the two passes: a stage reads its neighbours from that texture.
 - Both paths give the same picture: luma unchanged, chroma within one code value.
+- Working textures are `rgba16Float`, except line art's two highlight-clamp statistics textures, which hold one luma maximum per sample and are `r16Float`: a quarter of the bytes, the same values ([Measurements › Line-art statistics in one channel](measurements.md#line-art-statistics-in-one-channel)).
 
 **Chroma siting.** Every scaler reads the 4:2:0 chroma where the frame's tag puts it and writes it back at the same spot (`ChromaSiting`, from `kCVImageBufferChromaLocationTopFieldKey`, else the bottom-field key). The output buffer keeps the input's tag, so the two have to agree.
 
@@ -555,6 +565,16 @@ The channel layout and timestamp rules of the PCM decode are under [Audio channe
 - Before, a session that moved here (for example for upscaling) played quieter than the same title on the native path. On an E-AC-3 5.1 film it was -18.6 LUFS against Apple's -16.8, with peaks 1.5 dB lower, and -16.6 LUFS once the compression was off.
 - A host that wants a compressed sound sets it with `AudioShaping`, the same on both paths.
 - E-AC-3 JOC on this host goes through Apple's converter (`SoftwareEAC3AtmosDecoder`) or stays compressed, so it was never affected.
+
+## Video frame tap
+
+`installVideoFrameTap()` (AE#1383) gives the host small pictures of the running title. On this path `SampleBufferRenderer` offers every frame the display queue accepted to `VideoFrameTapWorker`, before subtitles are drawn on it.
+
+- The worker takes at most one frame per `1/maxFPS` of source time and shrinks it at once on its own queue, so the decoder gets its buffer back. It holds two decoder buffers at most and drops frames beyond that.
+- Frames are handed over before they are due. The small copies wait until the master clock reaches them. A flush (a seek) drops the waiting ones by its generation number.
+- The colour conversion is done with tables in `VideoFrameTapColour`. Going through a `CGImage` cost about 20 ms of CPU per frame on an M1, because its colour pipeline is set up again for every image.
+
+The native path pulls from an `AVPlayerItemVideoOutput` that stays on the item while the tap may read. What the host sees is in [API › The video frame tap](api.md#the-video-frame-tap).
 
 ## Audio tap
 

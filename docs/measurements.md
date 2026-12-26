@@ -104,7 +104,22 @@ What decides now is where the reading came from: a run that overlaps nothing the
 
 **AE#1211: the range starts where BOTH tracks have samples.** A segment's first audio packet usually presents a little after its first video frame, up to one audio packet, because audio is routed to a segment by its own timestamp. AVPlayer then reports a run as held from the audio start while the picture sits exactly on the seam, and the reading took the gap for a displacement. Measured on `tc-bframes.mkv` (44.1 kHz) resumed at 33 s, gate at 30.500: FLAC in 4096-sample frames opens its audio at 30.557 and AAC at 30.511, and the reading published -0.057 and -0.011 against a picture that had not moved. The fix takes that gap off before the reading. The muxer measures each segment's lead-in when it cuts it, and the segment cache keeps it on the segment's `SegmentLineage`, so it is re-adopted, parked for a Resume and evicted with the bytes. The local server hands the value on with every segment it serves, and the placement reading, its run search and the #481 landing reading use the value of the bytes AVPlayer got. It is kept for every segment, not only an epoch's first, because a landing can open a run on a segment cut inside an epoch.
 
-Both placement lines name it: `AVPlayer holds it from item 30.557s (audio from 0.057s after the picture)`. `axisErr` stays at its value through this defect, because it compares the picture with AVPlayer's own item time and AVPlayer placed the segment correctly. Only `capErr`, which compares the picture with the engine's `sourceTime`, moves by the logged amount. On the FLAC clip at 20.5 s the `capErr` tail went from `+0.064`..`+0.164` to `+0.017`/`-0.025` (three runs each). A resume at 55 with seeks to 37, 24, 120, 15 and 95 now confirms every placement, where before it composed up to `+0.136`.
+Both placement lines name it: `AVPlayer holds it from item 30.557s (0.057s after its keyframe)`. `axisErr` stays at its value through this defect, because it compares the picture with AVPlayer's own item time and AVPlayer placed the segment correctly. Only `capErr`, which compares the picture with the engine's `sourceTime`, moves by the logged amount. On the FLAC clip at 20.5 s the `capErr` tail went from `+0.064`..`+0.164` to `+0.017`/`-0.025` (three runs each). A resume at 55 with seeks to 37, 24, 120, 15 and 95 now confirms every placement, where before it composed up to `+0.136`.
+
+**AE#1319: an open GOP's range starts before its keyframe.** In an open GOP, some B-frames follow the keyframe in the file but are shown before it (leading pictures). A segment cut inside a running epoch contains them, and AVPlayer reports the run from the first of them, while the playlist advertises the keyframe. Only an epoch's first segment has them dropped, so this shows where a run opens on a segment cut mid-epoch: a Resume into segments kept by `retainsSessionCacheAfterStop`. Measured with `stopreopen` at 7, 11 and 14 s on a 24 fps HEVC clip (four B-frames, 100-frame GOP, FLAC): held from 4.000 against an advertised 4.167, published as an axis of +0.167 with `axisErr` at 0.000 and `capErr` up to -0.175, three runs of three. The same clip with closed GOPs read 0.000. The segment's offset is now measured from its keyframe and can be negative. After the change all three runs confirm the placement and `capErr` stays between -0.025 and +0.100.
+
+The same clip in MP4 needs a second term. Only a Matroska plan is cut on presentation times; every other container advertises the keyframe's decode time, 0.25 s before it presents on this clip. AVPlayer still puts the keyframe at the advertised start (held from 3.833 against 4.000, keyframe written at 4.250), so the run shows 0.25 s more source than its bytes say. An epoch's gate has that distance in its shift, an adopted start did not: `capErr` read +0.224 to +0.324, and +0.071 to +0.175 with closed GOPs. With the distance added to the item's first placement, both read between -0.034 and +0.091 (stops at 7 and 11 s).
+
+**AE#1319: AVPlayer puts a segment's first video sample on the advertised start, keyframe or not.** An MKV whose audio blocks sit 0.6 s ahead of the picture opened its segments on the last pictures of the previous GOP. Measured with `stopreopen` and `--picture-probe` on a 24 fps open-GOP HEVC clip. The advertised start of seg3 is 12.375 s, its first sample presents at 11.875 s, and the whole run showed 0.500 s less source than its item time.
+
+| Stop at | `axisErr` before | Engine's own reading before | `capErr` before | `capErr` after |
+| --- | --- | --- | --- | --- |
+| 14 s (seg3) | -0.500 | 0.000, "confirmed" | -0.417 to -0.517 | +0.025 |
+| 19 s (seg4) | -0.167 | +0.167 | -0.292 | +0.066 |
+
+The reading could confirm a wrong axis, because it measured from the earliest picture and not from the first sample. DTS and Opus, which go through the FLAC bridge, read `axisErr` -0.417 before and 0.000 after. With the audio 5 s ahead, past the holding limit, the segment still opens early: `axisErr` is -4.875, and the axis now says so (`capErr` +0.058).
+
+**A seek out of the buffer on open-GOP MP4.** The same distance matters in an ordinary session. The axis carries the distance of the segment that opened the session (0.083 s on this clip), while a segment that opens on an open GOP's keyframe has 0.25 s. A seek to a position AVPlayer does not hold rebuilds its timeline there, with that keyframe on the advertised start, and the picture then read 0.167 s ahead of the item clock for the rest of the stretch (`axisErr` +0.167, `capErr` +0.183). The #481 landing reading stayed silent, because it tells its two answers apart by half a second. It now also publishes when the landing left the buffer and the run opens on the segment's own position to within 20 ms, or when the target lies at most half a second into that segment and AVPlayer only reports the run from the target (a seek to 50.0 into the segment at 49.833). After the change a seek to 60 reads +0.016 to +0.058, and the closed-GOP MP4 and the MKV publish nothing, as before.
 
 **AE#1247: after an exact seek the first range opens at the seek target.** AVPlayer reports the run as held from where it was asked to go, and fills it in down to the segment's start later, on some landings never. On `tc-bframes.mkv` (seg24 at 99.500) a seek to 100.3 waited and read `99.521` (the segment plus its audio lead-in), while seeks to 99.7 and 100.0 read their first range at `99.700` and `100.000`. Those lay within `placementSeamToleranceSeconds` of the seam, so the reading published bases of -0.179 and -0.479 s, and `capErr` stayed at +0.204 and +0.496 for the stretch. A resume at 99.7 did the same. `NativeAVPlayerHost.lastSeekItemSeconds` records every seek target: the host's own seeks, the mount seek, and the jumps AVPlayer reports itself (`timeJumpedNotification`, for AVKit, Control Center and the lock screen). A target at item 0 is not recorded, since nothing lies below it to fill in. The placement sampler takes the value that stood when its placement was published, so a later seek does not change what it filters. A run that opens there (within 2 ms, the CMTime rounding) is left out of the placement reading and the #481 landing reading. The one exception is a target on the seam this session's axis predicts, where the target and the segment's start are the same number; on the playlist position of a timeline that carries an axis they are not, so the raw pass never makes it. A placement whose only run is that one counts as held, so it ends on `opened no run of its own to measure, but AVPlayer holds those bytes` and keeps the composed axis. After the change all five arms read `capErr` within one frame, and a clip whose video starts 83 ms after its audio keeps its 0.083 s axis.
 
@@ -134,7 +149,7 @@ Each `placed` line names what it composed with (`sitting 0.083s below its axis`)
 
 **AE#481: the axis belongs to the RUN.** A seek burst heals this case inside a second, so those ten rounds could not see it. The axis belongs to the RUN a re-aimed segment opened, not to the timeline from its advertised start on. Run the same chain with the re-anchoring seek LAST (`--seek-count 5 --seek-pattern 65,60,70,58,75`, served through `Scripts/slowrange.py` at 600 kbps / 300 ms): the picture reads `pic - picItem` of -9.000 at item 53.000 and 0.000 everywhere the landing goes, while the session keeps mapping with -9.000 and `capErr` sits at +9.017 to the end of the run.
 
-A seek landing now reads what its run carries, and says so: `#481 the run holding the landing at item Xs opens at Ys, which is segN's own playlist position, so it carries Zs and not the Ws this session was mapping with`.
+A seek landing now reads what its run carries, and says so: `#481 the run holding the landing at item Xs (AVPlayer holds it from Ys) opens with segN at its own playlist position, so it carries Zs and not the Ws this session was mapping with`.
 
 - The discriminator is that opening, asked of ONE segment: the first one the local server answered after the seek, whose content opens that run. It goes into a timeline carrying an axis at the seam that axis predicts, and into a timeline carrying nothing at its own position. Those are round 7's two admissible answers.
 - Asked of the whole plan, the same rule publishes on a coincidence (31 boundaries over 120 s against a half-second tolerance: measured, a 0.000 axis written into a timeline carrying -27.875 s).
@@ -331,7 +346,7 @@ Measured: what `vodSegmentDuration`, `vodStartsPromptly`, `sourceTailPrefetchByt
 
 Current rule: [api.md › Buffering and caching](api.md#buffering-and-caching) and [api.md › Source and network](api.md#source-and-network).
 
-Taken 2026-12-13 with `daxctl play` (release build) on a Mac with macOS 27.2.1, against a local HTTP/1.1 origin that shares one rate between its connections, adds 45 ms per request and 150 ms per new connection. No Apple TV was measured. Source: H.264 1080p24 at 35 Mbit/s with a keyframe every second, in Matroska. Times are medians in seconds until the `playing` phase.
+Taken 2026-12-13 with `daxctl play` (release build) on a Mac with macOS 27.2.1, against a local HTTP/1.1 origin that shares one rate between its connections, adds 45 ms per request and 150 ms per new connection. That was before 7.85.0 (AE#1312), so the prompt start could not yet read a first segment that arrives whole. Apple TV numbers from after that fix are at the end of this section. Source: H.264 1080p24 at 35 Mbit/s with a keyframe every second, in Matroska. Times are medians in seconds until the `playing` phase.
 
 A start resumed at 40 s, video only, 3 runs per arm:
 
@@ -362,6 +377,18 @@ The two fetch options, on a source whose Cues start 184 KB before the end (H.264
 | 300 Mbit/s | 0.83 | 0.77 | 0.66 | 0.61 |
 
 The bounded head opened one connection less at 300 Mbit/s and as many as before on the slower links, where 4 MB had not arrived by the time of the seek.
+
+**The prompt start on an Apple TV (AE#1312).** Measured by the reporter on 7.85.0, on an Apple TV 4K (3rd generation) over a wired LAN ([their numbers](https://github.com/superuser404notfound/DaxEngine/issues/1312#issuecomment-7922366959)). Source: H.264 1080p25 in Matroska over HTTP, started from the beginning, with the panel already at 50 Hz so no display switch was needed.
+
+| `vodStartsPromptly` | Starts | First frame ready to playing | `load` to playing |
+| --- | --- | --- | --- |
+| off | 3 | 2.45 to 2.48 s | 2.58 to 2.63 s |
+| on | 4 | 0.34 to 0.35 s | 0.47 to 0.50 s |
+
+- On a link limited to 20 Mbit/s, a 25 fps file resumed at 600 s went from 3.48 and 3.45 s to 2.23 and 2.29 s, `load` to playing.
+- A 23.976 fps film that switched the display mode gained nothing (3.55 s off, 3.63 s on). The switch takes about 2.9 s and hides the hold.
+- A far seek in that film took 0.31 s either way.
+- No stall followed the LAN starts or the 20 Mbit/s starts with the option on.
 
 ### `customio --live` spool (AE#445, AE#460, AE#461, AE#1117)
 
@@ -460,6 +487,24 @@ Samples were taken at the start position and, for the comparison below, at the m
 - Counting user time alone, as the issue did on an M1 Max, understates the GPU chain's cost: the Metal submissions show up as system time (1.5 s against 0.4 s over 3000 frames of 576i).
 - With an MPEG-2 decode in the same process, the totals move by up to 0.6 ms from run to run, because the decoder's threads are counted too. The raw-input runs above repeat within 0.1 ms after the first.
 - Not measured on an Apple TV yet.
+
+**HD and interlaced H.264 (AE#1348).** Measured on 2026-12-24 on an M1 with a release `daxctl play`. The 1080i clips were made from 2160p film and from 1080p50 video shot at 50 Hz, with light noise added, put on 29.97i and coded as interlaced H.264 at up to 30 Mbit/s. No real 1080i film disc has been tested, and nothing in VC-1.
+
+| Clip | Verdict | Sample, whole picture | Sample, middle quarter |
+|---|---|---|---|
+| 3:2 film, daylight scene | film | 575 ms | 255 ms |
+| 3:2 film, quiet scene | film | 1511 ms | 471 ms |
+| Same daylight clip in MPEG-2 | film | | 230 ms |
+| 1080i video, two stretches | video in both | 427-454 ms | 217-220 ms |
+| Film motion-interpolated to 59.94 fields, two scenes | video in both | | 184-244 ms |
+| 25p film on 29.97i, two scenes | video in both | 366-2076 ms | 212-1397 ms |
+| 30p in interlaced coding | video | 829 ms | 439 ms |
+
+- **Why the steady repeat decides alone.** `idet` read the quiet scene 0% progressive over the 138 decided frames of its sample, while the repeated frame sat at one phase in nearly every cycle. The progressive share alone delayed that verdict to frame 210 in the whole picture. None of the seven clips that are not 3:2 film had a single cadence hit.
+- **Why the middle quarter.** `idet` takes about 10 ms of a 1080 frame, `fieldmatch` about 3, the decode 3.5. On the quarter the two filters take under 2 ms together.
+- **Why a still opening decides nothing.** A dark film opening read as video after one moving cycle. Now the sample reads on to its ceiling (0.9 s here) and ends inconclusive, which keeps the deinterlacer.
+- **What it costs over a network**, `FIRSTFRAME` with a shared rate and a delay per response (`Scripts/slowrange.py`), two runs each: 1080i video at 80 Mbit/s and 10 ms 0.19-0.30 s without the sample and 0.51-0.52 s with it, at 30 Mbit/s and 40 ms 0.30 s and 1.07 s. The 3:2 clip: 0.22 s and 0.77 s, then 0.38 s and 1.67 s. The film clip runs at 14 Mbit/s, the video at 10.
+- **Playback.** The GPU chain held the decoder thread 6.2 ms per 1080i frame, the deinterlacer alone at field rate 5.7 ms.
 
 ### DASH subsegment fetches (AE#1212)
 
@@ -659,6 +704,8 @@ Current rule: [architecture-software.md › Deinterlace timing log](architecture
 - `decode` is this thread's wait in libavcodec, not the decode itself: MPEG-2 decodes on frame threads.
 - None of this is an Apple TV figure. The decoder thread's share of a 16.7 ms field interval is what an Apple TV log should be read against.
 - The table predates FFmpegBuild 4.0.1 (AE#1193), whose `bwdif_videotoolbox` reads integer texture views and runs one lane for luma. Run through the FFmpeg CLI on an M1, that took 1080i NV12 at field rate from about 6.1 to 3.7 ms per input frame, with the same frames. FFmpegBuild 4.2.2 (AE#1193 round two) runs two luma samples per thread and cut the GPU time per 1080i NV12 field from 0.189 to 0.131 ms on an M1 Max; through the FFmpeg CLI on an M1, upload and download included, 1080i NV12 got 22% faster. The `pull` column above has not been measured again.
+- tvOS accepts the half-width luma views that FFmpegBuild 4.2.2 reads through. The reporter of AE#1193 [ran a 1080i MPEG-2 channel](https://github.com/superuser404notfound/DaxEngine/issues/1193) for about three minutes on 2026-12-21 (Apple TV 4K with A15, tvOS 27.3, DaxEngine 7.85.0): the GPU filter stayed on to the end, with no graph error and no dropped frame.
+- That run does not show whether 4.2.2 is faster on an Apple TV. `pull` had a median of 12.42 ms per input frame and the decoder thread was held for 15.59 ms, against 11.10 ms (one window) and 14.4 ms (median) on the same box with DaxEngine 7.83.1, [measured for AE#1230](https://github.com/superuser404notfound/DaxEngine/issues/1230). The upscaler had changed from Lanczos to EWA Lanczos in between, and `pull` includes the wait for the GPU they share. A clean comparison needs the upscaler off on both builds.
 
 ### Segment cutting by decode time
 
@@ -858,6 +905,98 @@ Measured on a MacBook Air (M1, 8-core GPU, 8 GB, macOS 27.2.1) on 2026-12-21 wit
 - The times follow the networks' multiply-adds per pixel (`LineArtNetwork.multiplyAdds`): the small upscale is 972, mode A large 8352, and the GPU time grows by 7.2x for 8.6x the work.
 - The base M1 is 1.5 to 1.7 times as fast as an A15 Apple TV on the small rungs (5.0 against 8.6 ms, 10.1 against 15.6 ms).
 - The Lanczos case in the same run took 0.74 ms GPU, so line art costs 7 to 50 times as much.
+- These readings are from before AE#1363. The same Mac with the faster kernels is under [Line-art kernels on a base M1](#line-art-kernels-on-a-base-m1).
+
+### Line-art kernels fused
+
+AE#1363. Measured on an M1 Max (macOS 27.3) on 2026-12-21: GPU time per frame (`gpuEndTime - gpuStartTime`), median of 200 runs, three runs of each build alternated, the median of the three quoted. Before is `b8fd5115`. **The L rungs are 12 to 15% faster at 1080p and 15 to 22% at 720p, the S rungs 4 to 8%, the M rungs 2 to 3%, with the same output bit for bit.**
+
+What changed: an upscale network's residual passes run inside the output kernel instead of writing one (S, M) or three (L) source-size textures; the L networks' pairs of passes with the same inputs run as one kernel; and where the stage writes a 2x texture (720p to 2160p), the highlight clamp runs in the depth-to-space kernel instead of a pass over the 2x picture.
+
+| Rung | 1080p to 2160p, before | after | change | 720p to 2160p, before | after | change |
+|---|---|---|---|---|---|---|
+| restore, small (the default) | 2.033 ms | 1.943 ms | -4.4% | 1.483 ms | 0.993 ms | -33% (before was noisy: 1.24 to 1.49 ms) |
+| restore, medium | 4.325 | 4.225 | -2.3% | 2.234 | 2.072 | -7.3% |
+| restore, large | 7.599 | 6.644 | -12.6% | 3.782 | 3.089 | -18.3% |
+| denoise, small | 1.239 | 1.137 | -8.2% | 0.803 | 0.626 | -22.0% |
+| denoise, large | 4.072 | 3.578 | -12.1% | 2.143 | 1.681 | -21.6% |
+| upscale only, small | 0.994 | 0.929 | -6.5% | 0.570 | 0.543 | -4.7% |
+| upscale only, medium | 2.108 | 2.037 | -3.4% | 1.080 | 1.084 | 0% |
+| upscale only, large | 3.858 | 3.285 | -14.9% | 1.872 | 1.597 | -14.7% |
+
+- Soft restore matches restore within a point; denoise medium is -3.0% and -11.3%.
+- Byte check: 4,032 cases (every mode and size, 7 source sizes, 8 and 10-bit, both ranges, 4 synthetic pictures, direct 2x, 2x through a texture and 1.5x) give the same output as before.
+- `LineArtFusedKernelTests` keeps this in the suite: every network's kernels against one kernel per pass, built at test time from the same pass functions, at 61x37 and 128x72, both output kernels, with and without the clamp. Each pass function must have one caller in the library it is compiled in: with a second caller the compiler kept it out of line on the M1 Max, and that alone moved bits in 7 of the 12 networks.
+- Folding an M network's last 3x3 pass into the 1x1 pass after it was tried and not kept: it moved up to 1 code in 0.1 to 1.3% of samples.
+- Mode A large at 1080p holds 4 source-size feature textures instead of 5; mode A medium 7 instead of 8.
+- Not measured on an Apple TV. The changes remove whole-texture writes and reads, which should weigh more on an A15's narrower memory.
+
+### Line-art statistics in one channel
+
+AE#1363. Measured on an M1 Max (macOS 27.3) on 2026-12-21, on top of the fused kernels: GPU time per frame, median of 200 runs, six runs of each build alternated, the median of the six quoted. **The two highlight-clamp statistics textures (`statsRows`, `stats`) are `r16Float` instead of `rgba16Float`: 4.1 instead of 16.6 MB each at 1080p, the same output bit for bit, 1 to 5% less GPU time in the modes that clamp.** The kernels write one value per sample and read only `.r`, so three of the four channels were never read.
+
+| Rung | 1080p to 2160p, before | after | change | 720p to 2160p, before | after | change |
+|---|---|---|---|---|---|---|
+| restore, small (the default) | 1.942 ms | 1.871 ms | -3.7% | 0.994 ms | 0.959 ms | -3.6% |
+| restore, medium | 4.236 | 4.141 | -2.2% | 2.087 | 2.032 | -2.6% |
+| restore, large | 6.670 | 6.578 | -1.4% | 3.087 | 3.053 | -1.1% |
+| denoise, small | 1.139 | 1.061 | -6.9% (-2.5% by the fastest run) | 0.632 | 0.597 | -5.5% |
+| denoise, medium | 2.236 | 2.136 | -4.4% | 1.182 | 1.129 | -4.4% |
+| denoise, large | 3.583 | 3.510 | -2.0% | 1.681 | 1.646 | -2.1% |
+| upscale only, any size | | | within 0.3% | | | within 0.1% |
+
+- The saving is the same 0.03 to 0.1 ms in every clamping rung, so it is a larger share of the small ones.
+- Soft restore matches restore within 0.3 points.
+- Byte check: the same 4,032 cases as above, all identical. Quantizing the statistics to 8 bits (`r8Unorm`) changed all 144 cases of restore small and denoise large and none of upscale only small, so the check can fail.
+- Not timed on an Apple TV.
+
+### Line-art blocks of samples per thread
+
+AE#1363. Measured on an M1 Max (macOS 27.3) on 2026-12-22, on top of the two sections above: GPU time per frame, median of 60 frames, three runs of each build alternated, the median of the three quoted. "Before" is the fused kernels with the one-channel statistics; `main` is `ab7e2e47`, without either. **The S and M rungs take 9 to 14% less GPU time at 1080p and 5 to 9% less at 720p, with the same output bit for bit. The L rungs are unchanged.**
+
+What changed: a thread of a 3x3 pass writes a block of neighbouring samples instead of one. A 2x2 block reads 16 samples for 4 outputs instead of 36, and takes the positive and negative half of each once.
+
+| Rung | 1080p to 2160p, before | after | change | against `main` | 720p to 2160p, before | after | change | against `main` |
+|---|---|---|---|---|---|---|---|---|
+| restore, small (the default) | 1.865 ms | 1.662 ms | -10.9% | -18.1% | 0.951 ms | 0.884 ms | -7.0% | -28.8% |
+| restore, medium | 4.129 | 3.645 | -11.7% | -15.7% | 2.015 | 1.825 | -9.4% | -18.7% |
+| restore, large | 6.578 | 6.543 | -0.5% | -13.3% | 3.041 | 3.038 | -0.1% | -18.7% |
+| denoise, small | 1.048 | 0.936 | -10.7% | -23.5% | 0.582 | 0.544 | -6.5% | -38.5% |
+| denoise, medium | 2.126 | 1.838 | -13.5% | -19.5% | 1.111 | 1.014 | -8.7% | -25.1% |
+| denoise, large | 3.502 | 3.489 | -0.4% | -13.7% | 1.628 | 1.624 | -0.2% | -26.0% |
+| upscale only, small | 0.922 | 0.844 | -8.5% | -13.0% | 0.528 | 0.501 | -5.1% | -14.7% |
+| upscale only, medium | 2.033 | 1.759 | -13.5% | -16.4% | 1.063 | 0.975 | -8.3% | -10.5% |
+| upscale only, large | 3.284 | 3.269 | -0.5% | -14.9% | 1.574 | 1.569 | -0.3% | -17.6% |
+
+- Soft restore matches restore within 1.6 points.
+- **The order of the reads decides the bits.** The compiler groups a sum by the order its inputs appear. Reading in the order the pass adds its taps up keeps the grouping of one sample per thread; the other orders tried moved 13 to 80% of the feature samples.
+- Even so, 2x2 is not exact for every pass. Those run as 2x1 or 1x2 (`BLOCKS` in `Scripts/generate-line-art-shader.py`).
+- **The writes must not sit under a condition.** Guarding the samples past the edge of an odd-sized picture with an `if` lost a third to a half of the gain on S and M and made the L rungs 2 to 7% slower than before. The edge code is therefore compiled only for odd sizes (`LineArtKernels`, function constant 1).
+- The L networks' pairs of 16-channel passes stay at one sample per thread: a 2x1 block was 4% slower and a 2x2 block more than three times as slow (registers). The small restore networks' last pass was 12 to 23% faster in blocks but had no exact form.
+- Byte check: the same 4,032 cases as above, 576 of them at an odd size, all identical to `main`.
+- Compiling the restore small kernels takes 0.63 instead of 0.53 s, restore medium 0.79 instead of 0.62 s, the median of five.
+- Not timed on an Apple TV. Blocks need more registers, so another GPU may gain less, or more where memory is tighter.
+
+### Line-art kernels on a base M1
+
+AE#1363. Measured on a MacBook Air (M1, 8-core GPU, 8 GB, macOS 27.2.1) on 2026-12-25: GPU time per frame, median of 30 frames, three runs of each build alternated, the median of the three quoted. Before is `main` at `76fd68e6d`, after is all three changes above together. **Every rung takes 17 to 27% less GPU time at 1080p and 13 to 42% less at 720p. Mode A large goes from 36.7 to 30.4 ms, which leaves 7 ms of the 37.5 ms budget at 23.976 instead of 1.**
+
+| Rung | 1080p to 2160p, before | after | change | 720p to 2160p, before | after | change |
+|---|---|---|---|---|---|---|
+| restore, small (the default) | 10.21 ms | 8.03 ms | -21% | 6.66 ms | 4.40 ms | -34% |
+| restore, medium | 22.11 | 18.19 | -18% | 11.92 | 9.37 | -21% |
+| restore, large | 36.67 | 30.36 | -17% | 18.16 | 13.83 | -24% |
+| denoise, small | 6.51 | 4.77 | -27% | 5.01 | 2.93 | -42% |
+| denoise, medium | 12.18 | 9.35 | -23% | 7.53 | 5.36 | -29% |
+| denoise, large | 19.98 | 16.34 | -18% | 10.92 | 7.63 | -30% |
+| upscale only, small | 5.05 | 4.22 | -17% | 3.39 | 2.71 | -20% |
+| upscale only, medium | 10.77 | 8.82 | -18% | 5.86 | 5.09 | -13% |
+| upscale only, large | 18.57 | 15.16 | -18% | 9.32 | 7.39 | -21% |
+
+- Soft restore matches restore within 1.3 points.
+- The gain is larger than on the M1 Max, most of all in the large networks (17 to 18% against 13 to 15% at 1080p). The base M1 has less memory bandwidth, which fits, but it was not tested as the cause.
+- Byte check: the same 4,032 cases are identical to `main` here too.
+- These are back-to-back frames at full clock. Playback reads higher, because the GPU lowers its clock under a load that leaves it idle part of each frame.
 
 ### Hardware decode under the upscaler (Sodalite#276)
 
@@ -1039,7 +1178,7 @@ Line art on the same box and source size reads 20 to 22 ms of GPU at 24 fps. The
 
 - On an M1 (2026-12-07, `daxctl bench`), the GPU median went from 1.90 to 1.05 ms per frame and the wall time from 2.38 to 1.43 ms.
 - Exact at 1916x1036, 1920x800, 1440x1080, 1919x1079 and 1281x721 sources, and a 2560x1440 target, 8 and 10-bit. Not one sample differs. `LanczosFusedKernelTests` keeps that check in the suite (since AE#1264 for the two-samples-per-thread kernels, below, which replaced the per-device tile height).
-- The saving is mostly memory traffic. The temp textures were 25 MB per frame written and read back at 3840 wide. An Apple TV has far less bandwidth than an M1 Max, so its gain may differ either way. Not measured there yet.
+- The saving is mostly memory traffic. The temp textures were 25 MB per frame written and read back at 3840 wide. An Apple TV has far less bandwidth than an M1 Max, so its gain may differ either way. The A15 reading for this step and the next one together is below, under "Two samples per thread".
 
 **Two samples per thread.** Measured on 2026-12-12, M1 Max, macOS 27.2.1. Each thread of the fused kernels now computes two neighbouring output samples and writes them as one texel of a two-sample view of the output plane (`rg16Unorm` for luma, `rgba16Unorm` for CbCr, 8-bit alike). The output is the same bit for bit, and the GPU time falls by 25 to 31% on every geometry.
 
@@ -1059,8 +1198,8 @@ GPU median per frame, one frame per command buffer, 300 frames, both versions ru
 - **Shape.** 16 x 16 threads for luma and 8 x 32 for CbCr, both tiles 8,960 bytes at 64 rows. A CbCr plane of odd width (a target width of 4n + 2) keeps one sample per thread.
 - **Tile heights.** The pair kernels take 64-row tiles. The one-sample CbCr kernel takes 32 rows on every GPU: at 64 rows it was 5 to 13% slower over five odd-width targets, 8 and 10-bit, and needed 17,920 bytes. Every tile now fits the 16 KB of A8 and A10X GPUs (8,960, 8,960 and 9,728 bytes), so they run the same kernels as every other GPU. Before, they took a 32-row tile for both kernels (0.248 ms at 1080p to 2160p on the M1 Max with that tile forced, against 0.172 now). Not timed on an A8 or A10X.
 - **Exact** against the previous kernels in the contributor's harness: 16 geometries (cropped and odd sizes included), three chroma sitings, 8 and 10-bit, noise with hard edges at codes 0 and 1023 and a real frame, on the M1 Max. In the suite, `LanczosFusedKernelTests` checks 8 geometries against the two-pass reference and covers both CbCr kernels.
-- **The output planes are bound as wider texels at half or a quarter of the width** (the same bytes per row). That view has only run on macOS so far. If a device refused it, the stage would fail its first frames and switch itself off (`[Upscale] disabled`), so frames would go out unscaled.
-- Not timed on an Apple TV.
+- **The output planes are bound as wider texels at half or a quarter of the width** (the same bytes per row). An A15 and an A19 Apple TV accept it on tvOS 27.3 ([reporter's logs](https://github.com/superuser404notfound/DaxEngine/issues/1264)). iOS and older GPUs are not checked. If a device refused it, the stage would fail its first frames and switch itself off (`[Upscale] disabled`), so frames would go out unscaled.
+- **On an Apple TV 4K (A15, tvOS 27.3)** the GPU median fell from 7.75 ms (engine 7.75.0) to 3.70 ms (7.83.1), 52% less, on the same 1080p23.976 H.264 file to 3840x2160 ([reporter's numbers](https://github.com/superuser404notfound/DaxEngine/issues/1264), 2026-12-17). That covers this change and the fused kernel of AE#1225 together. It was two boxes of the same model, one per version.
 
 ### EWA Lanczos (`ewaLanczos`)
 
@@ -1121,7 +1260,18 @@ Current rule: [api.md › ewaLanczos](api.md#ewalanczos).
 - **One concurrent encoder.** Luma, CbCr and the border write disjoint samples and read only the input, so they need no order. 4 to 5% at 2x and 3x, 8% for a snapped picture, whose border fill then overlaps the planes, and 9% at 4/3.
 - **Exact.** Every byte of both planes matches a43ce427 over 7,904 runs: 16 geometries (2x, 3x, 4/3, 2x by 3x, snapped, cropped, odd and tiny sizes, the any-ratio kernel), every filter, anti-ringing and sigmoid, 8 and 10-bit, video and full range, two chroma sitings, noise, hard edges and a real frame, at the device's threadgroup memory and at 16 KB. `EWAUpscalerTests` compares paired and single writes on every test size.
 - **Why not more.** The shader is compiled with fast math, so the compiler may factor equal weights out of a sum, and how it groups them depends on the whole function. Restructuring the tap sums (splitting a repeat's phases over several threads, loading the taps once into registers, a pair at 4/3) changed the last bit of some samples, so none of that is here. Splitting a 3x repeat over three threads measured 34 to 52% faster for `ewa_lanczos4sharpest` and anti-ringing at 720p to 2160p, with some samples one code off.
-- Not timed on an Apple TV.
+
+**On an Apple TV, in playback.** An Apple TV 4K (A15, tvOS 27.3) ran `ewa_lanczos` to 3840x2160 on 2026-12-21 without falling back to Lanczos-3 or losing a frame on the live channels ([reporter's numbers](https://github.com/superuser404notfound/DaxEngine/issues/1272)). Sodalite 1.2.0 (18), engine 7.85.0, medians of the `gpu` value in the `[Upscale] timing` lines, 48 frames per window:
+
+| Source | `ewa_lanczos` | Windows | Lanczos-3, engine 7.83.1 |
+|---|---|---|---|
+| 1080i29.97 MPEG-2 live, deinterlaced to 59.94p | 7.45 ms | 10 | 4.2 ms |
+| 720p59.94 MPEG-2 live | 6.9 ms | 10 | not measured |
+| 1080p23.976 H.264 file | 5.3 ms | 2 | 3.70 ms |
+
+- A frame at 59.94 fps has 16.7 ms, so the slowest case uses less than half of it.
+- `gpu` runs from the start to the end of the command buffer and includes other GPU work in between, such as the deinterlacer on the 1080i channel. Compare it with other runs on the same box, not with the M1 Max table.
+- This is EWA against Lanczos-3, not before and after AE#1272.
 
 ### Which scaler below 1080p (AE#1229)
 
@@ -1185,6 +1335,7 @@ VMAF NEG (`vmaf_v0.6.1neg`) against the reference, means over the 13 scenes:
 
 - PSNR-Y moves the same way, about 0.2 dB.
 - The scenes are clean camera originals, as in the 1080p measurement. Compressed sources were not measured.
+- Only Lanczos was compared. Line art and the SD ML pass were not measured under a zoom, so they keep the whole frame.
 - The compositor being bilinear is the 1080p measurement's finding, taken over for the zoom. The simulation does not run on a device.
 
 **Getting the window onto the screen.** Measured on 2026-12-18 on an M1 Max Mac (macOS 27.2), AetherPlayer playing a 1280x720 test picture with painted bars, the picture size cycled every 3 s through 2.39, Original, 2.00, 2.39, 4:3 and Original. The screen was recorded at 60 fps, and every frame unlike both its neighbours, while the two were alike, counted as a wrong frame.
@@ -1359,6 +1510,46 @@ Current rule: [architecture-native.md › Writers that push timestamps to keep t
 | `p-run-clamped.mp4` (x264 CLI only, twelve P pictures opening every GOP) | 99 of 239 backward steps | 0 |
 
 The repaired fixtures now demux to the healthy twin's timestamps, including the GOP whose keyframe the clamp pushed.
+
+### H.264 MP4 with a damaged first sample
+
+Measured 2026-12-21 on a 58-minute recording written by VLC 2.0.3's stream output in 2012, and on a generated 60-second clip of the same shape: the #409 repair stayed off, and every video packet kept `PTS == DTS`. These readings are why the demuxer drops a unit that cannot be a slice, and why the stated rate is also compared with the unrounded average (AE#1387).
+
+Current rule: [architecture-native.md › A first sample with a damaged unit](architecture-native.md#a-first-sample-with-a-damaged-unit).
+
+**The file.** H.264 High at 720x480, 29.97 fps, x264 with three B pictures in a pyramid, no `ctts`, time base `1/1001`. The first sample holds two units: x264's version SEI without its NAL header byte (it starts `05 ff ff`), then the real IDR slice.
+
+| Reading | Value |
+| --- | --- |
+| Picture order of the first packet, as libavcodec's parser reports it | -1 (every later IDR reads 0) |
+| The engine's line | `left the stream untouched: sample does not start on a picture-order origin (samples=12)` |
+| The verdict on the same head with the first packet at 0 | `anchors do not agree on a step` |
+| A picture at the stated rate, 30000/1001 | 33.40003 ticks |
+| A picture at the clip's average rate, 257114/8579 | 33.39989 ticks, rounded to 33 |
+| A picture at the recording's average rate, 105252147/3511913 | 33.40003 ticks, rounded to 33 |
+| Stated rate against the rounded average | 1.2% apart, over the 1% it is allowed |
+| Stated rate against the unrounded average | 0.0004% apart on the clip, 0.00001% on the recording |
+
+**Before and after.** The packets were read through `Demuxer` on macOS 26.7 (Apple M5 Pro).
+
+| File | Video packets | With `PTS == DTS` before | With the repair's timestamps after |
+| --- | --- | --- | --- |
+| The recording | 105,147 | 105,147 | 105,147 |
+| The clip | 1,798 | 1,798 | 1,798 |
+
+The timestamps after the change were compared, packet by packet, with ones worked out from the picture order counts outside the engine. The engine logs `repair step=33 lead=67 shift=0 pocStep=2 ladder=nominal-rate` for both files. After a seek, tried at three positions in each file, the packets carry the timestamps they have when played up to.
+
+**A seek onto an open-GOP keyframe.** Measured on a generated 45-picture clip of the same shape with `open-gop=1`. Its second keyframe is decoded at tick 434 and shown at 501, behind two leading pictures. Read as a pushed ladder, a seek put it at 400, 100 ms early. Read from its decode slot, it lands within a tick of the healthy twin.
+
+**The picture at the start (AE#1388).** The same clip, played for 13 s with `daxctl play` on an M1 on 2026-12-25. The clip's second keyframe is at 8.342 s.
+
+| Route | Before | With the unit dropped |
+| --- | --- | --- |
+| Native, pictures AVPlayer presented (`--present-times`) | 129, none in seconds 1 to 8 | 357, none in second 1 only |
+| Software with VideoToolbox (`--upscale`), first frame | 8.342 s, after six packets failed with -12909 | 0.000 s, decoded by VideoToolbox |
+| Software with libavcodec (`--sw`), first frame | 0.000 s | 0.000 s |
+
+A native run from 20 s that seeks back to 0 presents 29 pictures in the first second after the seek.
 
 ### Matroska slots in coding order
 
@@ -1706,21 +1897,35 @@ golfista's bare-AVPlayer runs on tvOS 27 and macOS 27 match the first and third 
 
 A sidecar that takes exactly 120 s sits on `SidecarTextFetch`'s 120 s idle budget. In one run it was cut off, the rendition stayed unselected, and playback carried on with the buffer filling to 300 s.
 
+### What the network service type changes on a socket
+
+Measured 2026-12-24 on macOS 27.2 for AE#1352: one process per row reads a slow response from a server on the same Mac, and `nettop` prints the traffic class of its TCP connection. It decided that `EngineNetwork.networkServiceType` is set on the session configuration only; the current rule is [api.md › Network service type](api.md#network-service-type).
+
+| Set on | Task | Traffic class |
+| --- | --- | --- |
+| nothing | data task | `BE` |
+| session, `.avStreaming` | data task, request left at `.default` | `AV` |
+| session, `.avStreaming` | stream task | `AV` |
+| request, `.avStreaming` | data task, session left at `.default` | `AV` |
+| session, `.background` | data task | `BK` |
+
+So a session's type holds for requests that name none, and for stream tasks, which have no request. The engine itself showed the same: two `daxctl play` runs of one H.264 MKV over HTTP, side by side, had every source connection at `BE` without the setting and at `AV` with it. This shows the marking of the local socket only. It says nothing about buffering on a busy network.
+
 ### Which hosts a proxy configuration takes
 
 Measured 2026-12-05 on macOS 27.2 for AE#1196: a `URLSession` whose configuration carries one `ProxyConfiguration(socksv5Proxy:)` pointing at a SOCKS5 listener on loopback, asked for `http://<host>:<port>/` where the listener connects every request to a local origin. A host name that exists nowhere can then only be answered through the proxy. It decided `EngineNetwork.proxies(host:configurations:)`, which the native remote HLS route reads; the current rule is [api.md › Proxy configurations](api.md#proxy-configurations).
 
 | List | Host asked | Result |
 | --- | --- | --- |
-| no `matchDomains` | `media.dax-proxy.test` | `CONNECT` with a domain address, name resolved by the proxy |
+| no `matchDomains` | `media.aether-proxy.test` | `CONNECT` with a domain address, name resolved by the proxy |
 | no `matchDomains` | `127.0.0.1`, `localhost` | answered directly, nothing at the proxy |
-| `matchDomains` `dax-proxy.test` | `dax-proxy.test`, `media.…`, `a.b.…`, `DAX-PROXY.TEST` | through the proxy |
-| same | `xdax-proxy.test`, `other.test` | not sent to the proxy (`NSURLErrorCannotFindHost`, the name does not exist) |
-| `matchDomains` `*.dax-proxy.test` or `.dax-proxy.test` | `dax-proxy.test`, `media.dax-proxy.test` | through the proxy, both spellings |
+| `matchDomains` `aether-proxy.test` | `aether-proxy.test`, `media.…`, `a.b.…`, `AETHER-PROXY.TEST` | through the proxy |
+| same | `xaether-proxy.test`, `other.test` | not sent to the proxy (`NSURLErrorCannotFindHost`, the name does not exist) |
+| `matchDomains` `*.aether-proxy.test` or `.aether-proxy.test` | `aether-proxy.test`, `media.aether-proxy.test` | through the proxy, both spellings |
 | `matchDomains` `10.9.8.7` | `10.9.8.7` | `CONNECT` with an IPv4 address |
-| `excludedDomains` `cdn.dax-proxy.test` | `cdn.…`, `a.cdn.…` | not sent to the proxy |
-| same | `media.dax-proxy.test`, `xcdn.dax-proxy.test` | through the proxy |
-| `matchDomains` and `excludedDomains` together | `cdn.dax-proxy.test` | not sent to the proxy: the exclusion wins |
+| `excludedDomains` `cdn.aether-proxy.test` | `cdn.…`, `a.cdn.…` | not sent to the proxy |
+| same | `media.aether-proxy.test`, `xcdn.aether-proxy.test` | through the proxy |
+| `matchDomains` and `excludedDomains` together | `cdn.aether-proxy.test` | not sent to the proxy: the exclusion wins |
 
 The getter of `excludedDomains` does not return what was set, which is why the engine's own check reads `matchDomains` only (same date and system, Xcode 27.1):
 
