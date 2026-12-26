@@ -526,7 +526,7 @@ extension UpscaleRouteDecision.Reason {
         case .displayNotLarger: return "display is not larger than the source"
         case .wirelessAirPlayRoute: return "a wireless AirPlay receiver holds the audio route"
         case .demuxedAudioLive: return "live stream with demuxed audio"
-        case .atmosOnNativePath: return "the Dolby Digital Plus track carries Atmos, which only the native path would keep"
+        case .atmosOnNativePath: return "the E-AC-3 track carries JOC spatial audio, which only the native path would keep"
         case .stageFailedEarlier: return "the stage disabled itself for this plan earlier in this process"
         }
     }

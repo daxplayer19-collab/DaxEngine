@@ -200,7 +200,7 @@ final class SubtitleFrameCompositor: @unchecked Sendable {
         // Dolby Vision 5 and AV1 10.0: the planes are IPT, which CoreImage would read and write as YCbCr. The
         // picture stays right and goes without its subtitles here.
         if AV1DolbyVisionRPU.isIPT(buffer) {
-            logFailureOnce("IPT picture (Dolby Vision without a base layer)")
+            logFailureOnce("IPT picture (DV without a base layer)")
             return buffer
         }
 

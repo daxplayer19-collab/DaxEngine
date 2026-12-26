@@ -89,7 +89,7 @@ struct HEVCDolbyVision: Equatable {
             allocator: kCFAllocatorDefault, formatDescription: format, decoderSpecification: hardware,
             imageBufferAttributes: nil, outputCallback: nil, decompressionSessionOut: &session)
         if let session { VTDecompressionSessionInvalidate(session) }
-        EngineLog.emit("[VTProbe] Dolby Vision 5 session -> \(session != nil) (status=\(status))", category: .engine)
+        EngineLog.emit("[VTProbe] DV 5 session -> \(session != nil) (status=\(status))", category: .engine)
         return session != nil
     }
 

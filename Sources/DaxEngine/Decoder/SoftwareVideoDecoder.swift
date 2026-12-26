@@ -476,7 +476,7 @@ final class SoftwareVideoDecoder: VideoDecodingPipeline, @unchecked Sendable {
         // Release-visible log (no #if DEBUG): needed for TestFlight users and DrHurt #4 black-screen reports.
         EngineLog.emit("[SWDecoder] Opened: \(codecpar.pointee.width)x\(codecpar.pointee.height), codec=\(String(cString: codec.pointee.name)), threads=\(ctx.pointee.thread_count), \(use10Bit ? "10-bit" : "8-bit")"
                        + (videoToolboxParameters != nil ? ", VideoToolbox hwaccel" : "")
-                       + (av1DolbyVision.map { ", Dolby Vision \($0.label) (RPU attached per frame)" } ?? "")
+                       + (av1DolbyVision.map { ", DV \($0.label) (RPU attached per frame)" } ?? "")
                        + (gpuConverter != nil ? ", P010 and film grain on the GPU" : "")
                        + (conversionPipeline != nil ? " (\(GPUFrameConverter.slotCount) frames in flight)" : ""),
                        category: .swPlayback)

@@ -1851,7 +1851,7 @@ final class SoftwarePlaybackHost {
             videoDecoder.close()
             videoDecoder = HardwareVideoDecoder()
             EngineLog.emit(
-                "[SWHost] selected HardwareVideoDecoder (VT AV1 Dolby Vision) for codec_id="
+                "[SWHost] selected HardwareVideoDecoder (VT AV1 DV) for codec_id="
                 + "\(vStream.pointee.codecpar?.pointee.codec_id.rawValue ?? 0)",
                 category: .swPlayback
             )

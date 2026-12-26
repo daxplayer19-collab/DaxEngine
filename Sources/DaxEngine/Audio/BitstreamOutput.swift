@@ -264,7 +264,7 @@ enum BitstreamOutput {
         guard stillCurrent() else { return .unreached }
         if first == .hdmi { return .alreadyThere }
         guard clockClipFailedLoad != load else {
-            EngineLog.emit("[Passthrough] output clock: the Atmos clip did not bring it back on this load", category: .engine)
+            EngineLog.emit("[Passthrough] output clock: the silent spatial clip did not bring it back on this load", category: .engine)
             return .unreached
         }
         for clip in [clockClip, clockClipRetry] {
@@ -289,7 +289,7 @@ enum BitstreamOutput {
             let clock = await HDMIClockCheck.run(channels: transport.channels, sampleRate: session.sampleRate,
                                                  patience: clockPatienceSeconds, stillCurrent: stillCurrent)
             guard stillCurrent() else { return .unreached }
-            EngineLog.emit("[Passthrough] output clock after \(clip.play) s of silent Atmos: \(clock), session "
+            EngineLog.emit("[Passthrough] output clock after \(clip.play) s of silent spatial: \(clock), session "
                            + "\(session.outputNumberOfChannels) ch \(Int(session.sampleRate)) Hz", category: .engine)
             if clock == .hdmi { return .afterClip }
         }
@@ -333,7 +333,7 @@ enum BitstreamOutput {
             guard await sleep(0.5, stillCurrent: stillCurrent) else { return false }
         }
         guard session.outputNumberOfChannels > 8 else { return true }
-        EngineLog.emit("[Passthrough] the output stays in Dolby MAT (\(session.outputNumberOfChannels) channels)",
+        EngineLog.emit("[Passthrough] the output stays in MAT (\(session.outputNumberOfChannels) channels)",
                        category: .engine)
         return false
     }

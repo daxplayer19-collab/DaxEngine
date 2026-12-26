@@ -341,7 +341,7 @@ final class HardwareVideoDecoder: VideoDecodingPipeline, @unchecked Sendable {
             // The host's probe asked for plain HEVC. A device that refuses only the Dolby Vision description
             // still shows the base layer; Profile 5 has none.
             guard let refused = hevcDolbyVision, refused.kind != .ipt else { throw error }
-            EngineLog.emit("[HardwareVideoDecoder] Dolby Vision \(refused.label) session refused (\(error)), "
+            EngineLog.emit("[HardwareVideoDecoder] DV \(refused.label) session refused (\(error)), "
                            + "opening its base layer", category: .swPlayback)
             wantsHEVCDolbyVision = false
             try openSession(stream: stream, onFrame: onFrame)
@@ -477,8 +477,8 @@ final class HardwareVideoDecoder: VideoDecodingPipeline, @unchecked Sendable {
         guard logsOpen else { return }
         EngineLog.emit(
             "[HardwareVideoDecoder] opened \(codecName) \(width)x\(height) "
-            + (av1DolbyVision.map { "Dolby Vision \($0.label) (RPU attached per frame) " } ?? "")
-            + (hevcDolbyVision.map { "Dolby Vision \($0.label) " } ?? "")
+            + (av1DolbyVision.map { "DV \($0.label) (RPU attached per frame) " } ?? "")
+            + (hevcDolbyVision.map { "DV \($0.label) " } ?? "")
             + "\(use10Bit ? "10-bit" : "8-bit") "
             + "transfer=\(codecpar.pointee.color_trc.rawValue)",
             category: .swPlayback
